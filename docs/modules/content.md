@@ -29,6 +29,8 @@ Content là controller duy nhất cho chọn chữ, popup dịch/Full Dictionary
 
 ## 4. Hợp đồng và quy tắc cần giữ
 
+- Thanh Keepit: `onScroll` bỏ qua target trong `#dashboardSettingsDialog` khi ở Dashboard trước khi cập nhật bất kỳ trạng thái cuộn nào. Không chặn event hoặc nhận Settings làm page scroller; giữ vị trí/thanh ẩn-hiện/nút lên đầu phía sau, còn cuộn trang bình thường vẫn hoạt động.
+
 - `notesEnabled`, `translateEnabled`, `askAIEnabled` tắt thì tool tương ứng không có/không chạy; cả ba tắt không tạo icon. Đừng ghi đè preference icon để thực hiện master.
 - Giữ 8 style, dạng 0 chỉ logo, `data-layout/labels/collapsible/slot`, action fallback và logo default. Full dict bật + một từ English phải đi `allowDictionary:true`; cụm từ dùng popup dịch.
 - Field annotation theo `PERSISTED_FIELDS`; `dictionaryOnly` và optional `documentAnchor` là cờ/ngữ cảnh rõ ràng. Web records không tự có document fields.

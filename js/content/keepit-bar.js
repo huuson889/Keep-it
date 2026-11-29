@@ -1408,6 +1408,7 @@
     if (!mounted) return;
     const target = event.target === document ? document.scrollingElement : event.target;
     if (!(target instanceof Element) || isOwnUi(target)) return;
+    if (DASHBOARD && target.closest("#dashboardSettingsDialog")) return;
     const main = (DOCUMENTS_HOST && target === document.getElementById("stage")) || target === document.scrollingElement || target === document.documentElement || target === document.body || target.clientHeight >= innerHeight * 0.5;
     if (!main) return;
     scroller = target;
