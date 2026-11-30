@@ -10,7 +10,7 @@
 | [Background](modules/background.md) | Service worker, runtime router, IndexedDB annotations, usage, TTS | Sửa router message, annotation storage, usage hoặc TTS. |
 | [Content](modules/content.md) | Tương tác trang: highlight, note, Sidebar trang, selection, restore | Sửa luồng website, DOM observer, sidebar trang hoặc annotation UI. |
 | [Drive thủ công](drive-sync.md) | OAuth appData/consent/immutable REST688, deferred originals/thumbnail/progress, không autosync | Sửa Connect/Sync now/account check/transport. |
-| [Nhận vào thư viện](sync-library.md) | Live-source adapter688, waiting/exact-import/thumbnail, family saga/DB6/conflict fence; caller Drive riêng | Sửa mapping/receive/retry/anti-echo giữa replica và kho nguồn. |
+| [Nhận vào thư viện](sync-library.md) | Live-source adapter689, causal repair Word/import conflict cũ, waiting/exact-import/thumbnail, family saga/DB6; caller Drive riêng | Sửa mapping/receive/retry/anti-echo giữa replica và kho nguồn. |
 | [Nhận gói/merge thử nghiệm](sync-inbox.md) | Replica IDB, causal common-base/conflict/recovery; deferred binary688 opt-in, không live apply | Sửa incoming schema/merge/history/retry trong hai kho giả lập. |
 | [Portable batch/ACK](sync-batch.md) | Allowlisted source snapshots, binary dependencies, durable offer/hash và ACKrevision680; không transport | Sửa serializer/source snapshot/receipt hoặc nối transport tương lai. |
 | [Account/dataset fence](sync-scope.md) | Identity/proposal/context679+target dataset687; consent ở Drive | Sửa Auth identity, adoption consent hoặc guard tác vụ sync tương lai. |

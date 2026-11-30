@@ -51,7 +51,19 @@
         for(const row of sources.rows)if(row.record.entityType==='document'&&row.record.entityId===descriptor.sha256&&row.blob&&row.record.data?.file?.sha256===descriptor.sha256){hydrated.push({sha256:descriptor.sha256,blob:row.blob});break;}
       }
       if(hydrated.length)await replica.receive(pending.packet,hydrated,ctx);
-      const state=await replica.state(ctx),out=await replica.export(ctx),files=new Map(out.blobs.map(b=>[b.sha256,b.blob])),blocked=[],applied=[],waiting=[];
+      let state=await replica.state(ctx),out=await replica.export(ctx);
+      const files=new Map(out.blobs.map(b=>[b.sha256,b.blob])),blocked=[],applied=[],waiting=[];
+      let reconciled=false;
+      for(const item of state.entities){
+        if(item.key[0]!=='document'||!item.projection.conflict||!files.has(item.key[1]))continue;
+        const events=new Map(out.packet.events.map(e=>[e.opId,e])),resolution=M.documentImportResolution(events,item.heads);
+        if(!resolution)continue;
+        // Exact heads CAS and the normal inbox writer preserve history/hash/scope.
+        // Also repairs cached pre-688 import conflicts without deleting receipts.
+        await replica.write(resolution.record,ctx,{expectedHeads:item.heads,intent:resolution.intent});
+        reconciled=true;
+      }
+      if(reconciled){state=await replica.state(ctx);out=await replica.export(ctx);}
       const families=new Map(),ordinary=[];
       for(const item of state.entities){
         const record=item.projection.record||item.record||item.projection.conflict?.candidates?.[0]?.record;

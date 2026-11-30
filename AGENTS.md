@@ -85,7 +85,7 @@
 Các quy tắc dưới đây **chỉ áp dụng khi tác nhân thực hiện là Arena.ai Agent** và ưu tiên hơn quy tắc chung nếu có mâu thuẫn:
 - Code Keepit app lưu ở: `Workspace/Keep-it`
 - Code Keepit app thử nghiệm lưu ở: `Workspace/Keepit-Check`
-- File uploads lưu ở `Workspace/Upload`
+- Tệp mẫu người dùng ở **`Uploads`** (có s): https://github.com/huuson889/Workspace/tree/main/Uploads — repo https://github.com/huuson889/Workspace, branch `main`. Tra link này trước khi yêu cầu tải lại; bản local có thể thiếu thư mục. Chỉ đọc public không suy ra quyền ghi/push.
 - File zip đóng gói Keepit test app lưu ở: `Workspace/Keepit-Check-Zip`
 - File zip demo lưu ở: `Workspace/Keepit-Demo-Zip`
 

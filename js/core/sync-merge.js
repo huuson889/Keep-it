@@ -7,7 +7,7 @@
   // Re-importing byte-identical originals on separate devices is the same document,
   // not two different documents. Only default import metadata may coalesce without
   // ancestry. Divergent custom titles, reading positions or lifecycle stay conflicts.
-  function sameOriginal(records,heads){
+  function sameOriginal(records,heads,{docxLayout=false}={}){
     const first=records[0],id=first.entityId;
     if(!/^[a-f0-9]{64}$/.test(id)||records.some(r=>r.entityType!=='document'||r.entityId!==id||r.operation!=='upsert'||r.data.file.sha256!==id||!equal(r.data.file,first.data.file)))return null;
     const values=records.map(r=>r.data),data={},baseName=name=>String(name||'').replace(/\.[^.]+$/,''),root=i=>!heads[i].parents.length&&heads[i].intent==='edit';
@@ -21,7 +21,7 @@
     // independent import may yield its default to the other device's edit.
     if(titles.length&&values.some((d,i)=>!root(i)&&d.title!==titles[0]))return null;
     if(positions.length&&values.some((d,i)=>!root(i)&&(d.at||1)!==positions[0]))return null;
-    const ignored=new Set(['title','at','opened','imported','updatedAt','deletedAt']);
+    const layout=['width','height','pages','scan'],ignored=new Set(['title','at','opened','imported','updatedAt','deletedAt',...(docxLayout?layout:[])]);
     for(const key of [...new Set(values.flatMap(d=>Object.keys(d)))].sort()){
       if(ignored.has(key))continue;
       const variants=values.filter(d=>Object.hasOwn(d,key)).map(d=>d[key]);
@@ -31,6 +31,13 @@
     if(values.some(d=>Object.hasOwn(d,'title')))data.title=titles[0]||baseName(data.name);
     if(values.some(d=>Object.hasOwn(d,'at')))data.at=positions[0]||1;
     if(trashed[0])data.deletedAt=trashed[0];
+    if(docxLayout){
+      // These values come from the renderer, not user edits. Keep one complete,
+      // deterministic layout tuple instead of mixing dimensions across profiles.
+      const layouts=values.map(d=>Object.fromEntries(layout.filter(k=>Object.hasOwn(d,k)).map(k=>[k,d[k]])));
+      layouts.sort((a,b)=>P.canonical(a)<P.canonical(b)?-1:P.canonical(a)>P.canonical(b)?1:0);
+      Object.assign(data,layouts[0]);
+    }
     const record={...first,data};try{return P.validate(record);}catch{return null;}
   }
   function evaluator(events,{sameOriginals=true}={}) {
@@ -95,5 +102,23 @@
     }
     return Object.freeze({ ancestors, frontier, project });
   }
-  globalThis.KeepitSyncMerge = Object.freeze({ evaluator });
+  // Do NOT change evaluator semantics: existing immutable events hash their
+  // projected bases. Offer a narrowly checked new causal event instead.
+  function documentImportResolution(events,ids){
+    const evaluation=evaluator(events),heads=evaluation.frontier(ids);
+    if(heads.length<2)return null;
+    const versions=heads.map(id=>events.get(id)),records=versions.map(e=>e.record);
+    if(records.some(r=>r.entityType!=='document'))return null;
+    let common=new Set(evaluation.ancestors(heads[0]));
+    for(const head of heads.slice(1)){const ancestors=evaluation.ancestors(head);common=new Set([...common].filter(id=>ancestors.has(id)));}
+    // Never auto-resolve divergent edits after a shared base, purge/edit,
+    // unknown-base history, or a conflict in annotation/OCR content.
+    if(common.size)return null;
+    const projected=evaluation.project(heads);
+    if(projected.conflict&&projected.conflict.reason!=='concurrent-create')return null;
+    const docxLayout=records.every(r=>r.operation==='upsert'&&r.data.type==='docx'&&String(r.data.format).toUpperCase()==='DOCX');
+    const record=sameOriginal(records,versions,{docxLayout});
+    return record?{record,intent:projected.conflict?'resolve':'edit'}:null;
+  }
+  globalThis.KeepitSyncMerge = Object.freeze({ evaluator, documentImportResolution });
 })();

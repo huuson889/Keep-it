@@ -1,4 +1,4 @@
-# Google Drive thủ công — hướng dẫn kỹ thuật688
+# Google Drive thủ công — hướng dẫn kỹ thuật689
 
 ## 1. Phạm vi
 
@@ -26,7 +26,7 @@ appData file bất biến `keepit-<packetId>.bin`, appProperties protocol/accoun
 
 Dedup remote/upload theo contentHash, không packetId: cùng metadata có thể được bổ sung binary sau. Pull/capture/export union không overwrite remote. Receive một phần rồi lỗi không rollback toàn lượt; retry idempotent. Conflicts/blocked và waiting báo riêng.
 
-Sau import đúng hash, ATTACH chỉ sender extension Dashboard/Documents + documentId hợp lệ, bound/current scope; recover đã-consent, không OAuth/network/upload. Warnings chỉ tính imported family; lỗi không undo file đã lưu. Khác bytes cùng tên không attach. Existing exact file được hydrate tại manual receive. Merge không bỏ xung đột người dùng; xem [inbox](sync-inbox.md).
+Sau import đúng hash, ATTACH chỉ sender extension Dashboard/Documents + documentId hợp lệ, bound/current scope; recover đã-consent, không OAuth/network/upload. Warnings chỉ tính imported family; lỗi không undo file đã lưu. Khác bytes cùng tên không attach. Existing exact file được hydrate tại manual receive.689 bổ sung causal repair cho independent DOCX import khác layout và cached conflict cũ; manual sync thử lại không cần reimport/bật originals. Không xóa history hoặc ghi đè conflict thật; [library](sync-library.md). Merge không bỏ xung đột người dùng; xem [inbox](sync-inbox.md).
 
 Progress thực: checking → downloading gói n/N → merging n/N → preparing → uploading. Tổng chưa biết dùng indeterminate; không giả byte%, speed hoặc overall%. RequestId/sequence/sender guard bỏ stale progress; hoàn tất/lỗi/auth change ẩn track.
 
@@ -36,4 +36,4 @@ Progress thực: checking → downloading gói n/N → merging n/N → preparing
 
 ## 5. Xác minh
 
-User đã cấu hình Google và báo687 sync thủ công thành công hai profiles; không yêu cầu cấu hình lại. QA688 dùng production modules/IDB/WebLocks thật, hai HTTP origins nhưng OAuth/REST tổng hợp. Kiểm pending/reload/relay, exact-import/OCR/no network, existing renamed file/two-way notes, thumbnail migration, progress và conflict/lifecycle regressions; số cuối tại PROJECT/release-validation. Chưa assistant unpacked/MV3 termination/Firefox/ảnh1512/390 sáng-tối/crop4×/hai thiết bị thật. Không dùng mock làm native acceptance.
+User đã cấu hình Google và báo687 sync thủ công thành công hai profiles; không yêu cầu cấu hình lại. QA689 dùng tệp Weekly Operations DOCX+renderer thật và production modules/IDB/WebLocks, hai HTTP origins nhưng OAuth/REST tổng hợp; tái hiện688 và nâng cấp nhận note, giữ five-waiting và conflict thật. Kiểm pending/reload/relay, exact-import/OCR/no network, existing renamed file/two-way notes, thumbnail migration, progress và conflict/lifecycle regressions; số cuối tại PROJECT/release-validation. Chưa assistant unpacked/MV3 termination/Firefox/ảnh1512/390 sáng-tối/crop4×/hai thiết bị thật. Không dùng mock làm native acceptance.
