@@ -23,7 +23,7 @@ Soft-delete là upsert của record có deletedAt/parent marker; hard-delete đ�
 
 Marker chỉ có identity/parent/operation/revisions và timestamp chẩn đoán, không payload/file/cache/settings/token. File gốc vẫn ở files, OCR vẫn ở ocr; không nhân đôi binary. Translation cache và thumbnail-only patch không tạo marker. Timestamp không quyết định thắng thua.
 
-Replica ID là UUID riêng từng DB, **không phải device/dataset/account identity toàn app**; accountId luôn null, chưa tự gán dữ liệu cho tài khoản đăng nhập. Tombstone không tự GC. Không có API ACK/drain/clear, không upload/pull/remote apply; không coi marker là immutable operation log hay snapshot khôi phục. Future sender phải recover saga và chụp source+revision cùng read transaction, lọc payload portable/cache/URL; cần thiết kế ACK có revision fence, field bases/conflicts và account binding trước khi bật mạng. Không hydrate marker đang có lifecycle pending.
+Replica ID là UUID riêng từng DB, **không phải device/dataset/account identity toàn app**; accountId luôn null, chưa tự gán dữ liệu cho tài khoản đăng nhập. Tombstone không tự GC. Không có API ACK/drain/clear, không upload/pull/remote apply; không coi marker là immutable operation log hay snapshot khôi phục. Future sender phải recover saga và chụp source+revision cùng read transaction, lọc payload portable/cache/URL; cần thiết kế ACK có revision fence, field bases/conflicts và account binding trước khi bật mạng.679 có [guard nội bộ](../sync-scope.md) riêng; chưa caller/UI bind, không stamp hay sửa các marker accountnull hiện có. Không hydrate marker đang có lifecycle pending.
 
 ## 5. Kiểm tra và xác minh
 

@@ -3,9 +3,14 @@
 Tách từ `PROJECT.md` mục 2 để mục 2 ngắn (quy định: tối đa ~20 dòng).
 Đây là **ghi chú chi tiết**: việc đã làm xong rồi thì ghi vào mục 5 «Nhật ký» của `PROJECT.md`, không ghi ở đây.
 
+## Scopeguard679 — chưa là account isolation hoặc quyền mạng
+
+- Có internal proposal/confirmCAS/contextguard, nhưng chưa opt-inUI hoặc caller bind production; localdataset mặc địnhunbound. Cần kiểm cloud/localadoption consent, accountSupabase↔GoogleDriveprovider match, identitymapping/accountstampportablepayload/ACKrevisionfence. Không tự lấy SupabaseID làm GoogleDriveID; không tự gán pendingmarkers sang account. Source vẫn dùng chungnhưcũ, chưa namespace/hide/switch/reset/rebase dataset.
+- Contextvalidate không khóa auth/sourceDB chungtx và không hủy request đã gửi. Khi có transport phải check trướcgửi/sauresponse/trướccommit, tích hợp atomicguardedapply/revisionfence và crashrecovery; không gọi helper là engine đã được cô lập hoàn chỉnh. Chưa nativeOAuth/workertermination/Firefox/quota/latency/hai thiết bị/ảnhnative; user đã xác nhận678ổn,679 vẫn cần thử.
+
 ## Storage owner678 — còn mở
 
-- Known writers học/yêu thích đã qua owner; chưa portable payload/field bases/ACK/account fence/remote apply/Drive, không gọi fullphaA hoàn tất. Native storage/quota/worker restart/YouTubeNói-Chép/import thiết bị và latency kho lớn cần đo; mockfault/reload không thay acceptance.
+- Known writers học/yêu thích đã qua owner; chưa portable payload/field bases/ACK/guard integration/remote apply/Drive, không gọi fullphaA hoàn tất. Native storage/quota/worker restart/YouTubeNói-Chép/import thiết bị và latency kho lớn cần đo; mockfault/reload không thay acceptance.
 - Conflicts giữ candidate local, chưa màn chọn/GC. Receipt chỉ256gần nhất, không replaydedupe vô hạn. Lesson và sessionindex vẫn2intent; cap500 không là remote delete. DictationTrash vẫn purgeindex như baseline, lesson/source normalization/webhashcollision/SpeakingTrash/optimistic error UX còn ngoài vòng này. Writer không hợp tác (tabcode cũ) không có crossAPIatomicity; onChanged/startup reconcile chỉ bổ trợ.
 
 ## Outbox677 — phạm vi còn mở

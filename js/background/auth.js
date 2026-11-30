@@ -3,6 +3,7 @@
   const BASE = 'https://drpfvxmcxgwlfpotnebh.supabase.co';
   const KEY = 'sb_publishable_76Ao67snoLxIvvarO5PNqA_2nK3QRbV';
   const DB = 'KeepitAuth', STORE = 'credentials';
+  let identityEpoch = crypto.randomUUID(), identityBlocked = false;
   let generation = 0, loginFlight = null, refreshFlight = null, writeQueue = Promise.resolve(), popupFlow = null;
   const fail = code => Object.assign(new Error(code), { authCode:code });
   function transaction(mode, operation) {
@@ -19,10 +20,12 @@
   }
   const read = () => transaction('readonly', store => store.get('supabase'));
   function write(session, epoch) {
+    const stamp = identityEpoch = crypto.randomUUID();
+    identityBlocked = true;
     const job = writeQueue.catch(() => {}).then(() => {
       if (epoch !== generation) throw fail('authCancelled');
       return transaction('readwrite', store => session ? store.put(session, 'supabase') : store.delete('supabase'));
-    });
+    }).then(value => { if (stamp === identityEpoch) identityBlocked = false; return value; });
     writeQueue = job; return job;
   }
   async function request(path, body, access) {
@@ -208,6 +211,8 @@
     return refreshFlight;
   }
   async function logout() {
+    identityBlocked = true;
+    identityEpoch = crypto.randomUUID();
     const epoch = ++generation;
     popupFlow?.finish(fail('authCancelled'));
     const session = await read();
@@ -215,6 +220,17 @@
     let revoked = true;
     if (session?.access) { try { await request('logout?scope=local', {}, session.access); } catch { revoked = false; } }
     return { profile:null, revoked };
+  }
+  // Background-only identity view. Never returns credentials or performs network refresh.
+  async function localIdentity() {
+    const pending = writeQueue, stamp = identityEpoch;
+    await pending.catch(() => {});
+    const session = await read();
+    if (identityBlocked || pending !== writeQueue || stamp !== identityEpoch || !session?.profile?.id || !Number.isFinite(session.expires) || session.expires <= Date.now()) return null;
+    return { accountId:session.profile.id, expiresAt:session.expires, sessionEpoch:stamp };
+  }
+  function isIdentityCurrent(identity) {
+    return !identityBlocked && identity?.sessionEpoch === identityEpoch && Number.isFinite(identity.expiresAt) && identity.expiresAt > Date.now();
   }
   function notify() { browser.runtime.sendMessage({ type:'KEEPIT_AUTH_CHANGED' }).catch(() => {}); }
   async function handle(message, sender) {
@@ -235,5 +251,5 @@
       return { ok:true, ...value };
     } catch (error) { return { ok:false, error:error.authCode || 'authFailed', ...(error.authCode === 'authRedirect' ? { redirect:browser.identity.getRedirectURL() } : {}) }; }
   }
-  globalThis.LHN_AUTH = Object.freeze({ handle });
+  globalThis.LHN_AUTH = Object.freeze({ handle, localIdentity, isIdentityCurrent });
 })();
