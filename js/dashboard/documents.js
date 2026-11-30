@@ -172,9 +172,9 @@ async function importFiles(files){
    const type=kindOf(file.name)||kindByMime(file.type);if(!type){outcome.error=outcome.error||'unsupported';showError(new Error('unsupported'),file.name);$('#errMsg').textContent=t('unsupported');continue;}
    if(!file.size||file.size>(type==='image'?30:50)*MB){outcome.error=outcome.error||'fileLimit';showError(new Error('fileLimit'),file.name);$('#errMsg').textContent=t('fileLimit');continue;}
    let engine=null;try{
+    const id=await Store.fingerprint(file);check();const old=await Store.get('meta',id);check();if(old){first||=id;outcome.skipped++;continue;}
     importNote({phase:'start',name:file.name,bytes:file.size,kind:type});
     $('#oName').textContent=file.name;$('#oIco').innerHTML=LHN_ICONS.render('file-kind-'+type);$('#oIco').dataset.fileKind=type;$('#oMeta').textContent=fmtSize(file.size);$('#oSteps').innerHTML=`<li class="run"><i></i>${t('opening')}</li>`;$('#oFill').style.width='0%';showModal('#openWrap',true);
-    const id=await Store.fingerprint(file);check();const old=await Store.get('meta',id);if(old){first||=id;outcome.skipped++;continue;}
     engine=await KeepitDocumentRenderers.prepare(file,type,{password:reason=>{importNote({phase:'password'});return askPassword(reason,file.name);},check,progress:n=>{$('#oFill').style.width=Math.round(n*95)+'%';importNote({phase:'progress',percent:Math.round(n*95)});}});check();
     let thumbnail='';try{if(!engine.passwordProtected)thumbnail=await engine.thumbnail();}catch{}
     const pages=engine.pages,meta={id,name:file.name,title:file.name.replace(/\.[^.]+$/,''),type,image:type==='image',format:extOf(file.name).toUpperCase(),bytes:file.size,pages:pages.length,at:1,opened:Date.now(),imported:Date.now(),width:pages[0].width,height:pages[0].height,scan:type!=='image'&&!pages.some(p=>p.texts.length),hl:0,notes:0,thumbnail,thumbnailVersion:thumbnail?KeepitDocumentRenderers.thumbnailVersion:0};
