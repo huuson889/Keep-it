@@ -4,6 +4,8 @@ The extension continues to use IndexedDB as its local learning-data source of tr
 
 Build666 derives the redirect from `browser.identity.getRedirectURL()` and requires exact equality with `https://${browser.runtime.id}.chromiumapp.org/` plus a valid Chromium ID. A new installation ID no longer needs a source-code edit, but its exact URL must be registered in Supabase Redirect URLs. Foreign host/path/query/fragment/credentials/port redirects are rejected before OAuth opens. Firefox authentication remains blocked pending separate redirect/disclosure review. Do not disable PKCE or callback checks. No real browser sign-in has been accepted solely from mocked tests.
 
+Build667 adds a public manifest.key to pin unpacked Chromium test ID `llccaghalhdccagffjggkjjfghjcphbm`. Allow `https://llccaghalhdccagffjggkjjfghjcphbm.chromiumapp.org/` once for this test line. Existing666 user confirmed Google login and persistence after Dashboard reload; switching IDs creates a separate extension origin, not a data/session migration. Keep the old extension and backups until verified. Store publication later may have another key/ID; align with the store public key and plan that transition.
+
 ## Compact cloud shape
 
 - Store each page once in `public.pages`, unique by `(user_id, url)`. This avoids repeating URL, hostname, title, and thumbnail for every highlight on that page.
