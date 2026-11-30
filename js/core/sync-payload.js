@@ -96,5 +96,42 @@
     }
     return { schema:1, entityType:type, entityId, parentId:parentId || null, operation:deleted ? 'delete' : 'upsert', data };
   }
-  globalThis.KeepitSyncPayload = Object.freeze({ project, canonical, hash, digest });
+  // Incoming records must round-trip EXACTLY through the portable allowlist.
+  // Unlike outgoing projection, unknown fields are rejected, never silently applied.
+  function validate(record) {
+    let nodes = 0;
+    function json(value, depth = 0) {
+      if (++nodes > 200000 || depth > 32) fail('payload-complexity');
+      if (value === null || typeof value === 'string' || typeof value === 'boolean') return;
+      if (typeof value === 'number' && Number.isFinite(value)) return;
+      if (Array.isArray(value)) { if (value.length > 100000) fail('payload-list'); for (const item of value) json(item, depth + 1); return; }
+      object(value); for (const item of Object.values(value)) json(item, depth + 1);
+    }
+    json(record); object(record);
+    if (!['upsert','delete'].includes(record.operation)) fail('payload-operation');
+    const { entityType:type, entityId:id, parentId, data } = record;
+    let localId = id, value = data, source = null;
+    if (type === 'study-lesson' || type === 'study-session') {
+      if (typeof id !== 'string') fail('payload-source-id');
+      if (id.startsWith('web:')) { source = { url:id.slice(4) }; localId = type === 'study-session' ? 'web:web-0' : 'web-0'; value = data && { ...data, url:source.url }; }
+      else if (id.startsWith('youtube:')) localId = type === 'study-session' ? id : id.slice(8);
+      else fail('payload-source-id');
+    } else if (type === 'annotation' && data) {
+      if (data.source?.kind === 'web') value = { ...data, url:data.source.url };
+      else if (data.source?.kind !== 'document') fail('payload-source');
+      if (data.parentDeleted) value = { ...value, _keepitDocumentTrash:parentId };
+    } else if (['favorite-page','favorite-note'].includes(type)) value = id;
+    const expected = project(type, localId, value, { deleted:record.operation === 'delete', parentId, source });
+    if (type === 'document' && record.operation === 'upsert') {
+      const file = data?.file;
+      if (!file || Object.keys(file).sort().join(',') !== 'bytes,mime,sha256' || !/^[a-f0-9]{64}$/.test(file.sha256) ||
+          !Number.isSafeInteger(file.bytes) || file.bytes < 0 || file.bytes > 64 * 1024 * 1024 || typeof file.mime !== 'string' || !/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(file.mime)) fail('payload-file');
+      if (data.bytes !== undefined && data.bytes !== file.bytes) fail('payload-file-size');
+      expected.data.file = { ...file };
+    }
+    if (canonical(record) !== canonical(expected)) fail('payload-nonportable-fields');
+    if (new TextEncoder().encode(canonical(record)).byteLength > 8 * 1024 * 1024) fail('payload-size');
+    return structuredClone(expected);
+  }
+  globalThis.KeepitSyncPayload = Object.freeze({ project, canonical, hash, digest, validate });
 })();
