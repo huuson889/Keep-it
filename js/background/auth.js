@@ -76,10 +76,17 @@
   }
   function popupNavigation(details) {
     const flow = popupFlow;
-    if (!flow || flow.settled || flow.epoch !== generation || details.tabId !== flow.tabId || details.frameId !== 0) return;
+    if (!flow || flow.settled || flow.callbackCaptured || flow.epoch !== generation || details.tabId !== flow.tabId || details.frameId !== 0) return;
     let url; try { url = new URL(details.url); } catch { return; }
     if (url.hostname !== flow.host) return;
-    flow.finish(null, details.url);
+    try { callbackCode(details.url, flow.redirect); }
+    catch (error) { flow.finish(error); return; }
+    flow.callbackCaptured = true;
+    // Interrupt the network-only chromiumapp URL. Never forward its code/query to the local page.
+    browser.tabs.update(flow.tabId, { url:browser.runtime.getURL('pages/auth-completing.html') }).then(
+      () => flow.finish(null, details.url),
+      () => flow.finish(fail('authPopup'))
+    );
   }
   // Register synchronously: only the owned login tab's top-frame callback is consumed.
   if (browser.webNavigation) {
@@ -108,7 +115,7 @@
     let resolve, reject;
     const returned = new Promise((yes, no) => { resolve = yes; reject = no; });
     returned.catch(() => {});
-    const flow = { epoch, host:new URL(redirect).hostname, settled:false,
+    const flow = { epoch, redirect, host:new URL(redirect).hostname, settled:false,
       finish(error, url) {
         if (flow.settled) return;
         flow.settled = true;
@@ -169,14 +176,18 @@
       if (completedPopup !== flow) closePopup(flow);
     }
   }
-  async function completeLogin(returned, redirect, verifier, epoch) {
-    if (epoch !== generation) throw fail('authCancelled');
+  function callbackCode(returned, redirect) {
     let callback; try { callback = new URL(returned); } catch { throw fail('authFailed'); }
     const expected = new URL(redirect);
     if (callback.protocol !== expected.protocol || callback.host !== expected.host || callback.pathname !== expected.pathname || callback.username || callback.password || callback.hash) throw fail('authFailed');
     if (callback.searchParams.has('error')) throw fail('authCancelled');
     const code = callback.searchParams.get('code');
     if (!code || callback.searchParams.getAll('code').length !== 1) throw fail('authFailed');
+    return code;
+  }
+  async function completeLogin(returned, redirect, verifier, epoch) {
+    if (epoch !== generation) throw fail('authCancelled');
+    const code = callbackCode(returned, redirect);
     const data = await request('token?grant_type=pkce', { auth_code:code, code_verifier:verifier });
     const session = await verifiedSession(data);
     await write(session, epoch);

@@ -25,6 +25,8 @@ Background điều phối runtime messages cho annotation, usage, TTS, cache, Yo
 
 ## 4. Hợp đồng và quy tắc cần giữ
 
+- 672: callback đúng owned tab/top-frame được kiểm URL/code trước khi `tabs.update` sang `pages/auth-completing.html` không query/hash. Guard bắt một lần; update thất bại báo authPopup, đóng window. Sau update mới đổi code/verify; ACK670 giữ nguyên. HTML/CSS/`js/pages/auth-completing.js` chỉ hiển thị, dùng settings/i18n/theme chung, không đọc callback/DB hay gửi auth/network; CSP connect-src none. Không website/DNS/config mới.
+
 - 670: không đóng window ngay khi bắt callback. Sau token+/user/DB verified, trả profile + completionId ngẫu nhiên (không credential, không persist). Dashboard ẩn form rồi gửi KEEPIT_AUTH_CLOSE_POPUP với ticket; Background chỉ đóng completed popup khớp ticket, fallback1.5s nếu Dashboard mất. Logout dọn completed popup. KEEPIT_AUTH_FOCUS chỉ owned Dashboard, chờ window creation nếu cần, active tab và windows.update focused/restore minimized; không tạo login mới, lỗi focus không hủy flow gốc. Request Google trùng join flight và focus.
 
 - 669: login nhận sender.tab.windowId từ runtime sender đã kiểm; đọc windows.get của cửa sổ đó, thiếu windowId thì getLastFocused normal. Tính left/top căn giữa, giữ tọa độ âm, thu nhỏ popup khi parent nhỏ hơn520×680. Bounds lỗi/không hợp lệ dùng vị trí mặc định để không chặn login. Sau await local bounds kiểm generation/settled trước create, tránh orphan khi logout. Không chờ crypto/network để mở.
@@ -41,6 +43,8 @@ Background điều phối runtime messages cho annotation, usage, TTS, cache, Yo
 - ArrayBuffer không qua được message Chrome; giữ chuyển base64.
 
 ## 5. Kiểm tra và xác minh
+
+- 672:460 Background VM/mock assertions PASS;272 local-page HTTP/mock assertions PASS (520×680/390×600/844×390 × en/vi/ko × light/dark), errors[]. Chưa native redirect/error-flash/OS/ảnh extension; cần người dùng kiểm đăng nhập thực.
 
 - 670:386 service assertions VM/fake IndexedDB/mock APIs PASS, gồm delayed verification/ack ticket/wrong-sender/replay/fallback/focus/minimized/early focus và hồi quy669.122 HTTP Dashboard assertions PASS1512/390 sáng-tối/mock Background: form display:none trước ACK, busy click refocus, mở lại style bình thường, errors[]. Chưa extension670 thật/OS focus/timing/Google callback.
 
