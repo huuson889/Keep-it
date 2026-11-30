@@ -1,11 +1,11 @@
 # Keepit - Hồ sơ dự án
 
 ## 1. Trạng thái hiện tại
-- **3.5.663 — sửa đúng lỗi ảnh37 từ nguồn660:** cuộn Cài đặt không còn đưa vào bộ xử lý cuộn ẩn/hiện thanh Keepit phía sau. Không đổi kính mờ, bố cục, nội dung hay cách mở Cài đặt.
-- `keepit-bar.js:onScroll` bỏ qua target bên trong `#dashboardSettingsDialog` chỉ trên Dashboard, trước khi chọn scroller/tính delta/cập nhật bar/nút lên đầu/checkOverlap. Không preventDefault/stopPropagation; Cài đặt vẫn cuộn bình thường. Cuộn trang bên ngoài giữ hành vi cũ.
-- Account656/660, auth/Drive659 mô phỏng RAM, DOCX658 và toàn bộ runtime660 khác giữ nguyên. Không triển khai lại chụp nền hay tối ưu kính; đây không phải bản sửa lag.
-- QA:27 kiểm controller PASS, tái hiện lỗi660;83 kiểm HTTP Dashboard/thanh thật với API/protocol shim PASS, sáng/tối và trạng thái thanh đang ẩn/hiện, sidebar+nội dung cuộn, đóng lại/trang cuộn vẫn hoạt động, errors[]. Chưa kiểm extension thật/thiết bị cảm ứng/ảnh390/crop4×; không coi HTTP là nghiệm thu extension.
-- Nguồn/ZIP lưu GitHub theo quyền ghi hiện có; khóa cache mới chưa được cấp quyền, chưa thể push. Không coi commit local là đã phát hành. Báo cáo ở `/home/user/Important/qa-3.5.663/`.
+- **3.5.665 — bản test Google login thật qua Supabase Auth:** provider phía server đã kiểm bằng settings API công khai: Google enabled, signup enabled. Nút Google giữ UI gốc, gọi Background PKCE + identity; chưa nghiệm thu đăng nhập trên extension thật của người dùng.
+- Dùng Project URL/publishable key công khai người dùng cung cấp, không có Google secret/service-role trong app. Supabase token lưu DB riêng KeepitAuth, UI chỉ nhận profile đã kiểm `/user`, refresh khi cần; đăng xuất xóa session riêng, không xóa/ghi đè học liệu hoặc profile cục bộ cũ. Không xin Drive scopes/provider tokens.
+- Ngắt email demo và Drive demo để không trộn đăng nhập thật với backup giả: form/eyes/terms/Account giữ HTML/CSS; email báo chưa kết nối, remote edit/delete disabled; Sync/Auto/files Drive disabled/off và trạng thái chỉ-local. Drive/đồng bộ dữ liệu chưa làm; không upload notes/docs/settings.
+- QA:68 kiểm auth service với fake IndexedDB/identity/fetch PASS;94 kiểm Dashboard HTTP 1512/390 sáng/tối/mock Background PASS, errors[], guest/cancel/busy/signin/signout/reload/profile cũ bảo toàn. 5JS syntax và catalogue3ngôn ngữ kiểm riêng. Mock không chứng minh OAuth/CSP/OS/Firefox/ảnh4× hoặc đăng nhập Google thật.
+- Chỉ cho redirect Chromium ID đã cấu hình `chdechjlibblkhjdpdmheffdmmmioemk`; phải cập nhật đúng thư mục unpacked cũ rồi Reload để giữ ID. ID mới/Firefox cần thêm redirect và chỉnh allowlist + rà disclosure trước khi test. Git metadata/tools/khóa ghi đã xóa theo yêu cầu dọn chỉ giữ source; chưa có quyền push/kiểm remote. Không coi ZIP local là phát hành GitHub.
 
 ## 2. Việc đang mở / Tiếp theo (sửa đè)
 ### OCR — chặn nghiệm thu
@@ -23,7 +23,7 @@
 - DOCX658 đã được người dùng xác nhận; tiếp tục kiểm font/layout phức tạp, chọn chữ + notes cũ/mới, dịch/TTS/AI trên extension thật; HTTP đã qua nhưng chưa có ảnh/crop4×/CSP/OS drop.
 - Home/dashboard: giữ hay tắt popup giới thiệu thanh; Documents 3.5.503: thử lại mở/nhập/bôi đen để đóng lỗi 3.5.483–502; kéo-thả: xác nhận lại 3.5.491+.
 ### Tiếp theo
-- Account660/Drive659: thử UI Tài khoản phục hồi656 và luồng đã duyệt trên extension thật; vẫn chỉ RAM mô phỏng. Triển khai thật cần OAuth/ID ổn định, version/merge/tombstone/conflict, tệp gốc tùy chọn, auto60s/5phút và kiểm cài lại/2thiếtbị/Drive thật; xem `docs/pending-notes.md`.
+- Auth665: người dùng test Google thật trên extension giữ ID đã cấu hình; cần hủy/từ chối, đăng nhập, reload/restart worker, hết phiên/offline/đăng xuất/đổi user và dữ liệu local không đổi. Email/Drive chưa làm; Drive cần merge/tombstone/conflict/remote-first bảo vệ bản cũ; xem docs/pending-notes.md.
 - Speaking vào danh sách Thùng rác sau Dictation; Documents Batch 3 bỏ VIEWPORT/đo cao, thêm OPEN_RESULT và chuyển entry sang dashboard.
 ### Các việc mở cũ khác
 - Kiểm Documents 3.5.597–611, UI 3.5.593, popup 3.5.586 và Dictation thực; giữ toàn bộ điều kiện cũ tại `docs/pending-notes.md`.
@@ -43,7 +43,7 @@
 
 ## 4. Cấu trúc và kiến trúc dự án
 
-Account660 dùng lại nguyên section/render656; review profile edits chỉ RAM, không đổi storageAPI. Sign-in/Drive659: form gốc + shared `auth-popup.js` → RAM bridge trong `settings-ui.js:drive()`; `dashboard.js` giữ native entry/form/profile presentation; link Drive độc lập identity, generation token hủy việc cũ. Không nối OAuth/backend/storage. Xem `docs/modules/dashboard.md`.
+Auth665: Dashboard form/Account656–660 → core/messaging → Background `auth.js:LHN_AUTH` → Supabase authorize(PKCE)/identity callback/token/user. Credential chỉ DB riêng KeepitAuth, UI nhận profile tối thiểu. Không nối kho học liệu/cloud/Drive hoặc chạy SQL sync. `settings-ui.js:drive({authOnly:true})` bỏ qua mô phỏng. Chi tiết docs/modules/background.md và dashboard.md.
 
 DOCX: `documents-renderers.office()` → parser local `vendor/office/docx-preview-keepit.mjs` + `documents-docx.mjs:createDocxLayout`; secure detached DOM/CSS → measurement/layout → app `.para/.en`. Xem `docs/documents.md` cho lifecycle/guard/limits.
 
@@ -195,6 +195,18 @@ Các mũi tên qua `core/messaging` là runtime messages. Settings giao diện �
 ## 5. Nhật ký
 
 Nhật ký cũ: `docs/changelog/ocr-clean-base-history.md`.
+
+**2026-11-26 | v3.5.665 | Arena sửa:**
+
+- Tóm tắt: sau cấu hình Google OAuth+Supabase/redirect do người dùng xác nhận, nối Google login thật qua REST PKCE, identity permission, exact callback validation, /user verification, dedicated IndexedDB session/refresh/local+server logout. Owned Dashboard sender allowlist, chỉ trả sanitized profile; generation/write queue hủy callback/refresh cũ sau logout. Provider token không lưu, không Drive scopes; notes/docs/settings và saved-demo-profile không gán/xóa/upload. Giữ Account/form HTML/CSS, ngắt email/Drive giả, remote edit/delete disabled rõ ràng. Không sửa kính/scroll663–664 hoặc bất kỳ renderer/OCR/store nào.
+- File: mới `js/background/auth.js`; load/router background và manifest665, Dashboard auth handlers, settings-ui authOnly gate, i18n en/vi/ko, privacy/data inventory, PROJECT/module guides/Supabase contract. Không secret/service_role/Google secret; chỉ project URL/publishable key công khai. QA/scripts/assets tham chiếu trong cache ngoài gói, không tích lũy archive ZIP trùng.
+- Kiểm tra: API settings project thật trả Google enabled;68 service assertions PASS với fake-indexeddb/mock HTTP+identity (PKCE/callback/sender/token filtering/restart/refresh/coalescing/cancel/logout races/offline) và94 Dashboard HTTP mock-Background assertions PASS1512/390 sáng/tối (form/eyes/cancel/busy, original Account, dữ liệu cũ/signout/reload, không Drive mẫu), errors[]. Syntax5JS/cấu hình/i18n/pack kiểm riêng. Chưa tự đăng nhập Google bằng tài khoản người dùng; chưa unpacked/CSP/OS/Firefox/4×/realOAuth. Cần người dùng cập nhật đúng folder cũ/Reload rồi thử; metadata+key đã bị xóa theo cleanup, chưa push GitHub. Không coi mock thành nghiệm thu hay cloud backup.
+
+**2026-11-26 | v3.5.664 | Arena sửa:**
+
+- Tóm tắt: theo ảnh38/39 chỉ sửa UI nền vùng tìm kiếm sticky trong Cài đặt: bỏ màu phủ --kp-band khi kp-scrolled (light/dark), giữ transparent để không thành dải đặc; giữ nguyên backdrop blur20/saturate1.4 và mask fade có sẵn. Không đổi ô nhập, hình học/padding/sticky/cuộn, kính chính hoặc bất kỳ JS nào. Guard thanh Keepit663 giữ nguyên.
+- File: `css/dashboard/settings.css` sửa hai khai báo background scrolled, bỏ token --kp-band không còn dùng và cập nhật chú thích; manifest664, PROJECT/module Dashboard. Chuyển nguyên bản ghi631 sang archive giữ30mục. ZIP664 riêng, không thay663 hoặc tái tạo661/662.
+- Kiểm tra:284check A/B CSS663/664 PASS trên Dashboard thật qua HTTP/API/protocol shim với1512/390 sáng/tối; baseline1512 tái hiện dải màu,390 ô tìm được chuyển ra ngoài cột theo native responsive và giữ nguyên vật liệu. Kiểm cuộn0/60/80/240/500, transparent fixed, blur/mask cũ và kích thước input/main glass/JS không đổi; kết quả trong báo cáo664. Chưa unpacked/CSP/ảnh4×/OS/cảm ứng/GPU/độ mượt; không tuyên bố nghiệm thu extension. Quyền ghi GitHub đang thiếu; local commit/gói không phải xác nhận push.
 
 **2026-11-26 | v3.5.663 | Arena sửa:**
 
@@ -374,15 +386,3 @@ Nhật ký cũ: `docs/changelog/ocr-clean-base-history.md`.
 - Tóm tắt: áp dụng phương án B người dùng đã chọn từ demo Trash icon v1; file silhouette màu/glyph trắng cho web/note/dictation/speak. PDF/Word/PPT/Ảnh tái dùng nguyên SVG đã duyệt; icon22px trong ô34px, tint/màu demo sáng/tối. Sửa ánh xạ note theo `kind` để annotation `type:highlight` không hiện nhầm PDF. Chỉ icon UI, không thêm Speaking trash, không sửa import/open/drag/drop/layout/restore/delete.
 - File: `js/shared/icons.js`, `js/dashboard/dashboard-trash.js`, `css/dashboard/trash.css`, manifest634, PROJECT và `docs/modules/dashboard.md`. Nền632 được người dùng xác nhận kéo thả bình thường (thử nhầm trước đó);633 đã gỡ khỏi cây/main theo yêu cầu. QA cũ đã xoá theo yêu cầu, không tái tạo các thư mục cũ.
 - Kiểm tra: node syntax2file, git diff-check; đối chiếu4glyph file giữ nguyên byte và4glyph B đúng demo.22check Dashboard source thật trên HTTP+API shim/fixture đạt:7loại hiện hữu,22/34px, màu note/không tràn ngang1512/390 sáng/tối (bật bằng nút app), chọn/khôi phục fixture và Speaking vẫn pending. Quan sát browser HTTP sáng; không coi là ảnh nghiệm thu extension. HTTP có2pageerror `LHN_DOCUMENT_CONTEXT is not defined` ở documents.js:915 và `reading source` ở ocr-controller.mjs:12, các file này không đổi; chưa kết luận nguyên nhân. Chưa unpacked634/CSP/profile/ảnh1512/390/crop4×/console-empty/OS drag, không chứng nhận nghiệm thu extension thật.
-
-**2026-11-26 | v3.5.632 | Arena sửa:**
-
-- Tóm tắt: theo yêu cầu dứt khoát của người dùng, giải nén trực tiếp ZIP630 đã commit, xác minh SHA256902475970664273dc1227dab2d39dd3afb43707adf04d0fc690f5b43f84f41c6/419file; không lấy631 làm nguồn.631 người dùng xác nhận UI đúng nhưng mọi tệp không mở được.632 chỉ sửa UI bằng bản sao trình bày pointer-none/inert ở Dashboard, giữ nguyên phần tử gốc/event path630, không thêm handler drag/drop và không chuyển FileList giữa document.
-- File: chỉ runtime UI `dashboard.js`, `documents-host.css`, `documents.css`; manifest632 và tài liệu. Toàn bộ `documents.js`/store/renderers/PPTX/HTML/i18n/vendor giữ nguyên byte630; bỏ CSS/portal631. Audit hash từng file và diff UI so với630 trước đóng gói. Giữ ZIP cũ trên main.
-- Kiểm tra: tệp Quarterly Performance người dùng gửi có PK/ZIP DOCX thật,262475byte SHA1ed57730…; renderer630 đọc1trang có “Executive summary”. QA52 kiểm tra HTTP+API/protocol shim qua; browser.upload vào input gốc mở đúng DOCX/ảnh, original DOM identity/presentation-only,1512/900/390 sáng/tối, sidebar/scroll và drop từ context của iframe mở tệp thật ở library/viewer. Phân biệt lỗi fixture File khác realm: JSZip630 từ chối ArrayBuffer của realm khác; không thay parser để né lỗi. Log có2 ResizeObserver notification theo luồng resize630, không gọi error-free; JS syntax/tools10test/vendor220hash qua. Chưa chứng nhận OS Downloads drag/unpacked/extension screenshots/crop4×/CSP/fullscreen/live AI/notes; không tuyên bố lỗi thực đã nghiệm thu. Xem `/home/user/qa-keepit-632`.
-
-**2026-11-26 | v3.5.631 | Arena sửa:**
-
-- Tóm tắt: khung kéo thả Dashboard phủ toàn bộ bên phải dưới header, chừa sidebar; viewer phủ cả rail/stage/pager, chừa vBar. Portal một dropAll gốc ra body Dashboard same-origin để thoát clipping iframe/lớp công cụ nổi cha (fullscreen giữ tại document gốc), đo vùng visible thay100vh của iframe; viền12px bo24px, icon/nhãn căn giữa, label dropOpen en/vi/ko riêng. Đóng khi drop/leave/dragend/Escape/blur/ẩn trang/đổi route; không đổi importer, Office630/PDF/OCR/controller/store. Deferred iframe resize tránh feedback observer.
-- File: `documents.js`, `dashboard.js`, `documents.css`, CSS dùng chung mới `documents-drop.css`, hai HTML entry, `languages.js`, manifest, PROJECT/OPT/docs.
-- Kiểm tra:66 kiểm tra HTTP dashboard+viewer mã thật với shim API/protocol và synthetic DragEvents:1512/900/390 × sáng/tối, nested enter/leave, text-only bỏ qua, resize đang kéo, cuộn, sidebar pin, hit-test đáy/thanh nổi, Escape/route change và drop DOCX mở viewer. 32 nhóm Office/PDF hồi quy qua HTTP không lỗi; node syntax3file, vendor220hash, tools10tests và diff-check qua. Final console.error/pageerror rỗng. QA `/home/user/qa-keepit-631`; không phải drag từ OS/Downloads, chưa unpacked631/extension screenshot/crop4×/pixel/fullscreen acceptance. Các kiểm định Office630 giữ nguyên phạm vi đã ghi, không tuyên bố nghiệm thu extension thật.

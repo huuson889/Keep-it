@@ -20,6 +20,7 @@
 | [Word class](modules/word-class.md) | Loại từ trên trang: mô hình POS trên máy (Transformers.js), ☰ Loại từ / Loại từ đoạn, Alt+G / Alt+J, Cài đặt → Loại từ | Sửa nhãn loại từ, mô hình, tải/xóa mô hình hoặc cách bọc từ. |
 | [Video](modules/video.md) | YouTube caption source, transcript, cache và timing | Sửa track selection, caption parsing, transcript cache hoặc cue/playback sync. |
 | [Nhật ký cũ](changelog/v3.5.md) | Lịch sử thay đổi đã chuyển khỏi `PROJECT.md`: [v3.5.x](changelog/v3.5.md), [v3.4.x và cũ hơn](changelog/v3.4-va-cu-hon.md) | Chỉ khi cần tra lý do/lịch sử của một version cũ. |
+| [Google Auth test](google-auth-test.md) | Phạm vi Google/Supabase Auth665, kết quả mock và checklist trên extension thật | Khi thử đăng nhập Google, callback, lưu phiên hoặc đăng xuất. |
 | [Supabase](supabase/SUPABASE_SYNC.md) | Hợp đồng dữ liệu đồng bộ cloud + `supabase-schema.sql` (chưa nối trong addon) | Khi làm đồng bộ cloud. |
 
 ## Sửa nhanh: muốn sửa → mở file
@@ -28,6 +29,7 @@ Tên file là đường dẫn từ gốc repo. "(nền)" = chạy trong service 
 
 | Muốn sửa | Mở file |
 |---|---|
+| Đăng nhập Google / Supabase, phiên / đăng xuất | `js/background/auth.js` (nền), `js/dashboard/dashboard.js`; kiểm thử ở [Google Auth](google-auth-test.md) |
 | Thanh Keepit, ☰, cuộn ẩn/hiện, nút lên đầu trang | `js/content/keepit-bar.js`; giao diện (CSS) ở `js/content/keepit-bar-css.js` |
 | Vuốt thanh lùi/tới, sang tab trái/phải | `js/content/keepit-bar.js` → `SWITCH_TAB` trong `js/background/background.js` (nền) |
 | Cử chỉ trên trang: vuốt trái dịch đoạn, chạm 2 ngón dịch trang | `js/content/keepit-bar.js` |

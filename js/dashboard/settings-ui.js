@@ -672,6 +672,14 @@
   function drive(hooks = {}) {
     const $ = id => document.getElementById(id), panel = document.querySelector('[data-settings-panel="backup"]'), settings = $("dashboardSettingsDialog"), modal = $("settingsDriveDemoDialog"), auth = $("profileAuthDialog"), review = $("settingsFlowReview");
     if (!panel || !modal || !review) return null;
+    if (hooks.authOnly) {
+      review.hidden = true;
+      for (const id of ["settingsDriveSync", "settingsDriveAuto", "settingsDriveFiles"]) $(id).disabled = true;
+      $("settingsDriveAuto").checked = $("settingsDriveFiles").checked = false;
+      $("settingsDriveDisconnect").hidden = true;
+      for (const id of ["settingsDriveAvailability", "settingsDriveAccountHelp"]) $(id).dataset.i18n = "authNoDrive";
+      return null;
+    }
     const lang = () => ["vi", "en", "ko"].includes(document.documentElement.lang) ? document.documentElement.lang : "en";
     const t = (key, vars = {}) => globalThis.LHN_LANGUAGES.t(key, vars, lang());
     const esc = value => String(value || "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

@@ -1,6 +1,8 @@
 # Supabase sync data contract
 
-The extension continues to use IndexedDB as its local source of truth. The current demo sign-in is local-only; no Supabase credentials or network sync are configured in the addon.
+The extension continues to use IndexedDB as its local learning-data source of truth. Development build665 implements Google sign-in using Supabase Auth PKCE via Background `auth.js` and `browser.identity.launchWebAuthFlow`. Supabase session credentials live only in the separate extension-origin `KeepitAuth/credentials` IndexedDB store; Dashboard receives a sanitized profile, never credentials. Google provider tokens are discarded. Google sign-in does not grant Drive scopes or initiate any cloud-data sync. Email/password and remote profile mutation/account deletion remain unavailable. Do not run the SQL below merely to enable sign-in: the cloud shape below is a future sync contract, not an implemented service.
+
+The test redirect allowlist in `auth.js` currently permits the user-configured Chromium ID only. Update the existing extension folder and reload to keep that ID. A different Chromium ID or Firefox needs its actual `identity.getRedirectURL()` registered in Supabase and the public redirect configuration updated; do not disable PKCE or nonce checks to work around configuration. Firefox auth collection declarations must be reviewed before enabling live authentication there. No real browser sign-in has been accepted solely from mocked tests.
 
 ## Compact cloud shape
 

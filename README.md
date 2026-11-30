@@ -8,6 +8,13 @@ The interface is available in English, Vietnamese, and Korean, will extend more 
 
 ## Features
 
+### Google sign-in — development test
+- The Google button now uses Supabase Auth through the browser identity flow (PKCE), not the sample-account picker. The current test configuration allows the configured Chromium extension ID only. **Replace files in the existing unpacked extension folder and reload it; do not uninstall or load a new folder with a different ID.** A changed ID produces a redirect-configuration error. Firefox authentication is not configured yet; the rest of the common codebase is unchanged.
+- Sign-in restores a minimal account profile and refreshes the Supabase session when needed. Credentials stay in a separate extension-origin IndexedDB database, not local exports. Signing in/out does not upload, assign, merge or delete local notes/documents/preferences. Google Drive is **not connected**, and no cloud backup or subscription entitlement is granted by signing in.
+- Email/password sign-in, remote profile editing and account deletion are not wired yet; those actions report unavailable or are disabled rather than succeeding as a demo. The existing form and Account layout remain. Drive simulation is disabled in this build; local export/import still works.
+- This integration still requires a real extension test of Google consent/cancel, reload/restart, refresh, offline/logout and unchanged local data. Mock/API tests are not proof that Google sign-in has succeeded on your device.
+
+
 ### Local documents and images
 - Dashboard → **Documents** (inside **More** on phones): choose or drag in PDF, DOCX, PPTX, JPG/JPEG, PNG or WebP. The library starts empty and shows your actual files, not sample pages.
 - Original bytes and reading position are kept locally in IndexedDB. Reader, selection toolbar, Full Dictionary, note composer/sidebar, highlights/Flashcards and AI use the **existing app modules and settings**, not copies from the demo. New document notes use the common annotations store and old v3.5.314 notes migrate without losing their content/date. No file is uploaded to a conversion server.

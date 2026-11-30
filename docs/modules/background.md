@@ -10,6 +10,7 @@ Background điều phối runtime messages cho annotation, usage, TTS, cache, Yo
 |---|---|---|
 | [`manifest.json`](../../manifest.json) | `background` | Chromium `service_worker`; Firefox `scripts` theo thứ tự. |
 | [`js/background/background.js`](../../js/background/background.js) | `LHN_MESSAGING.onMessage` | Router, `onInstalled`/`onStartup`, TTS, Dashboard, highlight. |
+| [`js/background/auth.js`](../../js/background/auth.js) | `LHN_AUTH.handle` | Google/Supabase PKCE, dedicated session DB, owned Dashboard only. |
 | [`js/background/annotations.js`](../../js/background/annotations.js) | `LHN_ANNOTATIONS` | IndexedDB annotations, review, import/export, change notify. |
 | [`js/background/usage-limits.js`](../../js/background/usage-limits.js) | `LHN_USAGE_LIMITS.create` | Usage trial/key. |
 | [`js/ask-ai/service.js`](../../js/ask-ai/service.js) | `handleAskAIMessage` | Message AI panel (xem Ask AI). |
@@ -24,11 +25,13 @@ Background điều phối runtime messages cho annotation, usage, TTS, cache, Yo
 
 ## 4. Hợp đồng và quy tắc cần giữ
 
+- Auth665: thêm quyền `identity`. `KEEPIT_AUTH_STATUS/GOOGLE/SIGN_OUT` chỉ từ đúng URL Dashboard của extension; không nhận từ content/URL giả. Không trả token qua message. PKCE verifier chỉ RAM; callback phải đúng scheme/host/path, không userinfo/fragment, đổi code rồi kiểm `/user` trước khi lưu. Supabase session ở DB riêng `KeepitAuth`, không browser.storage hay kho export. Refresh coalesced; generation + write queue ngăn đăng xuất rồi callback cũ hồi sinh phiên. Lỗi mạng giữ credentials để retry, không báo session hết hạn là đang đăng nhập. Không ghi raw exception/token vào log, không Drive/provider tokens.
+
 - `onInstalled` thêm `arena.ai` một lần vào `lhnSettings.disabledWebsites` và đặt `lhnArenaDisabledSeeded`; giữ mục đã có, người dùng xóa sau đó không bị thêm lại.
 
 - Event listener phải đăng ký đồng bộ khi worker nạp; `service.js` nạp trước `background.js` và chỉ dùng `CONFIG` lúc được gọi.
 - Message AI không thêm `await` trước nhánh xử lý, để `sidePanel.open()` vẫn nằm trong user gesture.
-- Không đọc page body/title, clipboard hay credentials; không thêm quyền hoặc DNR scope.
+- Không đọc page body/title/clipboard hoặc credential của trang web. Ngoại lệ Auth665 chỉ sở hữu Supabase session riêng và thêm quyền identity; không mở rộng DNR scope.
 - ArrayBuffer không qua được message Chrome; giữ chuyển base64.
 
 ## 5. Kiểm tra và xác minh

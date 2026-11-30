@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Keepit - Translate, Learn, Ask AI",
-  "version": "3.5.663",
+  "version": "3.5.665",
   "description": "Translate web pages bilingually. Highlights, notes, dictionary, video player, Ask AI, speaking and listening practice, flashcards.",
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
@@ -15,7 +15,8 @@
     "sidePanel",
     "contextMenus",
     "scripting",
-    "offscreen"
+    "offscreen",
+    "identity"
   ],
   "background": {
     "service_worker": "js/background/background.js",
@@ -35,6 +36,7 @@
       "js/ask-ai/service.js",
       "js/shared/selection-toolbar.js",
       "js/word-class/core.js",
+      "js/background/auth.js",
       "js/background/background.js"
     ]
   },

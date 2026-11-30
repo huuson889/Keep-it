@@ -18,6 +18,7 @@ let bilingualPreviewRequestId = 0, bilingualPreviewPendingLanguage = null;
 const bilingualPreviewTranslations = new Map();
 let previewIdentityOverride = false;
 let drivePreviewSession = false; // RAM-only sample identity; never saved as an account.
+let authUiGeneration = 0, googleAuthBusy = false;
 let demoProfile = null, profileAuthMode = "login", profileAuthAutoRegister = false;
 let overviewSessionsReady = false, overviewSessionsLoading = false;
 let editingDisabledWebsite = null;
@@ -167,9 +168,10 @@ SETTINGS_UI.initSettingsSearch();
 const SETTINGS_KIT = globalThis.LHN_SETTINGS_KIT.create({ t, escapeHtml });
 SETTINGS_KIT.initSelects();
 globalThis.LHN_SETTINGS_PREVIEWS?.init({ undo:SETTINGS_KIT.undo, drive:{
+  authOnly:true,
   profile:() => demoProfile,
   openAuth:() => openProfileAuth(), closeAuth:() => AUTH_POPUP.close(),
-  finishAuth:(profile,provider) => finishProfileAuth(profile,provider),
+  finishAuth:() => {},
   clearSession() { previewIdentityOverride = true; drivePreviewSession = false; demoProfile = null; renderProfileMenu(); if ($("dashboardSettingsDialog").open) refreshDashboardSettings(); },
   openBackup() {
     if (!$("dashboardSettingsDialog").open) openDashboardSettings("backup");
@@ -332,6 +334,12 @@ function refreshDashboardSettings() {
     emailField.value = String(demoProfile.email || "").trim();
     emailField.disabled = emailField.dataset.editing !== "true";
     setDisabledTooltip(emailField, emailField.closest(".settings-account-controls"), emailField.disabled ? t("disabledEmail") : "");
+  }
+  if (demoProfile) {
+    accountState.querySelectorAll("input, button:not(#settingsAccountSignOut)").forEach(control => {
+      control.disabled = true;
+      control.title = t("authProfileReadOnly");
+    });
   }
   const settingsAvatar = $("settingsProfileAvatar");
   settingsAvatar.classList.toggle("profile-avatar-guest", !demoProfile);
@@ -654,26 +662,45 @@ function openProfileAuth(mode = "login") {
   if (!$("profileAuthDialog").open) $("profileAuthDialog").showModal();
   if (!document.documentElement.classList.contains("kp-coarse")) $("profileUsername").focus(); else document.activeElement?.blur?.();
 }
-async function finishProfileAuth(profile, provider = "email") {
-  // The approved review flow is RAM-only; never overwrite the saved local profile.
-  drivePreviewSession = previewIdentityOverride = true;
-  demoProfile = { ...profile, previewProvider:provider };
-  $("profilePassword").value = $("profileRetypePassword").value = "";
-  AUTH_POPUP.close(); renderProfileMenu();
-  if ($("dashboardSettingsDialog").open) refreshDashboardSettings();
-  await globalThis.LHN_SETTINGS_PREVIEWS?.authenticated?.(demoProfile,provider);
-}
-async function signOutDemoProfile(reason = "") {
-  if (!drivePreviewSession) await LHN_ACCOUNT.removeProfile(browser);
-  if (drivePreviewSession) previewIdentityOverride = true;
-  drivePreviewSession = false;
-  globalThis.LHN_SETTINGS_PREVIEWS?.signOutDemo?.();
-  demoProfile = null;
-  SETTINGS_KIT.plan.set("free"); // nhãn gói ở sidebar về Miễn phí ngay, không phải chờ mở Cài đặt
-  closeMenus();
+async function refreshSignedInProfile() {
+  const epoch = ++authUiGeneration;
+  let result;
+  try { result = await LHN_MESSAGING.sendMessage({ type:"KEEPIT_AUTH_STATUS" }); } catch { return; }
+  if (epoch !== authUiGeneration || !result?.ok) return;
+  previewIdentityOverride = drivePreviewSession = true;
+  demoProfile = result.profile || null;
   renderProfileMenu();
   if ($("dashboardSettingsDialog").open) refreshDashboardSettings();
-  SETTINGS_KIT.undo.note(t(reason === "delete" ? "accountDeleteSuccess" : "kpSignedOut"));
+}
+async function signInGoogle() {
+  if (googleAuthBusy) return;
+  googleAuthBusy = true;
+  const epoch = ++authUiGeneration, button = $("profileGoogleLogin");
+  button.disabled = true; button.setAttribute("aria-busy", "true"); hideProfileAuthError();
+  try {
+    const result = await LHN_MESSAGING.sendMessage({ type:"KEEPIT_AUTH_GOOGLE" });
+    if (epoch !== authUiGeneration) return;
+    if (!result?.ok || !result.profile) { showProfileAuthError(t(result?.error || "authFailed", { redirect:result?.redirect || "" })); return; }
+    previewIdentityOverride = drivePreviewSession = true;
+    demoProfile = result.profile;
+    $("profilePassword").value = $("profileRetypePassword").value = "";
+    AUTH_POPUP.close(); renderProfileMenu();
+    if ($("dashboardSettingsDialog").open) refreshDashboardSettings();
+    SETTINGS_KIT.undo.note(t("kpSignedIn", { name:profileDisplayName(demoProfile) }));
+  } catch { showProfileAuthError(t("authNetwork")); }
+  finally { googleAuthBusy = false; button.disabled = false; button.removeAttribute("aria-busy"); }
+}
+async function signOutDemoProfile(reason = "") {
+  if (reason === "delete") { toast(t("authProfileReadOnly")); return; }
+  ++authUiGeneration;
+  let result;
+  try { result = await LHN_MESSAGING.sendMessage({ type:"KEEPIT_AUTH_SIGN_OUT" }); } catch { toast(t("authNetwork")); return; }
+  if (!result?.ok) { toast(t(result?.error || "authFailed")); return; }
+  previewIdentityOverride = drivePreviewSession = true;
+  demoProfile = null;
+  SETTINGS_KIT.plan.set("free"); closeMenus(); renderProfileMenu();
+  if ($("dashboardSettingsDialog").open) refreshDashboardSettings();
+  SETTINGS_KIT.undo.note(t(result.revoked === false ? "authSignedOutLocal" : "kpSignedOut"));
 }
 function setStudyQueue(items) { studyQueue = items; studyQueueHead = 0; }
 function studyQueueLength() { return studyQueue.length - studyQueueHead; }
@@ -1404,7 +1431,7 @@ async function load() {
     try { await LHN_SETTINGS.save(dashboardSettings); }
     catch (error) { console.warn("Could not initialize pronunciation dictionary defaults", error); }
   }
-  if (!previewIdentityOverride) demoProfile = settingsData[DEMO_PROFILE_KEY] && typeof settingsData[DEMO_PROFILE_KEY] === "object" ? settingsData[DEMO_PROFILE_KEY] : null;
+  // Real auth is read separately from Background; the old demo profile is deliberately left untouched.
   syncDashboardTheme();
   currentLang = LANGUAGES.languageFor(dashboardSettings); favorites = Array.isArray(settingsData[CONFIG.STORAGE_KEYS.FAVORITES]) ? settingsData[CONFIG.STORAGE_KEYS.FAVORITES] : [];
   favoriteNoteIds = new Set(Array.isArray(settingsData[CONFIG.STORAGE_KEYS.NOTE_FAVORITES]) ? settingsData[CONFIG.STORAGE_KEYS.NOTE_FAVORITES] : []);
@@ -1419,6 +1446,7 @@ async function load() {
   render();
   syncHighlightsNotesView();
   if (!overviewSessionsReady) void loadOverviewDictationSessions();
+  if (!googleAuthBusy) void refreshSignedInProfile();
   if ($("dashboardSettingsDialog")?.open) refreshDashboardSettings();
 }
 async function loadAnnotationsInBatches() {
@@ -3057,7 +3085,7 @@ updateStudyFullscreenButton();
 $("closeStudyDone").addEventListener("click", () => $("studyDialog").close());
 $("studyDialog").addEventListener("close", () => { stopStudySpeech(); if (annotationsChangedDuringStudy) { annotationsChangedDuringStudy = false; load(); } });
 $("profileAuthDialog").addEventListener("click", event => { if (event.target === $("profileAuthDialog")) AUTH_POPUP.close(); });
-$("profileGoogleLogin").addEventListener("click", () => { globalThis.LHN_SETTINGS_PREVIEWS?.googleDemo?.(); });
+$("profileGoogleLogin").addEventListener("click", signInGoogle);
 // Login ↔ Register: the "Retype password" field opens / closes smoothly
 // rời ô Email (đã có nội dung) mà sai định dạng → báo ngay dưới ô
 $("profileUsername").addEventListener("blur", () => {
@@ -3112,45 +3140,10 @@ $("settingsCheckUpdate").addEventListener("click", () => {
 });
 $("profileSwitchRegister").addEventListener("click", () => { profileAuthAutoRegister = false; AUTH_POPUP.morph(() => setProfileAuthMode("register")); });
 $("profileSwitchLogin").addEventListener("click", () => AUTH_POPUP.morph(() => setProfileAuthMode("login")));
-$("profileAuthForm").addEventListener("submit", async event => {
+$("profileAuthForm").addEventListener("submit", event => {
   event.preventDefault();
-  const typedEmail = $("profileUsername").value.trim();
-  // Enter/gửi khi ô còn trống hoặc sai định dạng → chỉ báo lỗi tại ô Email, không đi tiếp
-  if (!typedEmail) {
-    showProfileAuthError(t("profileEmailRequired"), ["profileUsername"]);
-    $("profileUsername").focus();
-    return;
-  }
-  if (!profileEmailLooksValid(typedEmail)) {
-    showProfileAuthError(t("profileEmailInvalid"), ["profileUsername"]);
-    $("profileUsername").focus();
-    return;
-  }
-  if (!$("profilePassword").value) {
-    showProfileAuthError(t("profilePasswordRequired"), ["profilePassword"]);
-    $("profilePassword").focus();
-    return;
-  }
-  // bấm Đăng nhập mà email chưa có tài khoản → báo rồi mở nhánh tạo tài khoản
-  if (profileAuthMode === "login" && !LHN_SETTINGS_PREVIEWS.accountExists(typedEmail)) {
-    profileAuthAutoRegister = true;   // sửa email là tự quay lại "đăng nhập"
-    AUTH_POPUP.morph(() => setProfileAuthMode("register"));
-    showProfileAuthError(t("profileAccountNotFound"), []);
-    return;
-  }
-  const result = LHN_SETTINGS_PREVIEWS.checkAccount(profileAuthMode, $("profileUsername").value, $("profilePassword").value, $("profileRetypePassword").value);
-  if (result.error) { showProfileAuthError(t(result.error), PROFILE_AUTH_FIELDS[result.error] || []); return; }
-  // lỗi ô nhập phải hiện TRƯỚC; đồng ý điều khoản là bước cuối mới nhắc
-  if (profileAuthMode === "register" && !$("profileTerms").checked) {
-    showProfileAuthError(t("profileTermsRequired"), []);
-    $("profileTermsRow").classList.add("is-invalid");
-    $("profileTerms").setAttribute("aria-invalid", "true");
-    $("profileTerms").setAttribute("aria-describedby", "profileAuthError");
-    $("profileTerms").focus();
-    return;
-  }
-  if (profileAuthMode === "register") LHN_SETTINGS_PREVIEWS.rememberAccount(result.profile.email, $("profilePassword").value);
-  await finishProfileAuth(result.profile);
+  $("profilePassword").value = $("profileRetypePassword").value = "";
+  showProfileAuthError(t("authGoogleOnly"));
 });
 $("exportAllBtn").addEventListener("click", e => { e.stopPropagation(); const menu = $("exportAllMenu"), open = menu.hidden; closeMenus(); $("profileMenu").hidden = false; $("profileMenuToggle").setAttribute("aria-expanded", "true"); menu.hidden = !open; $("exportAllBtn").setAttribute("aria-expanded", String(open)); });
 document.addEventListener("click", e => { const option = e.target.closest("button[data-export]"); if (option) { const format = option.dataset.export; if (format === "json") downloadJsonExport().catch(error => { console.error("JSON export failed", error); alert(error.message || "JSON export failed"); }); else downloadExport(format, annotations); closeMenus(); return; } if (!e.target.closest(".menu-wrap, .profile-menu-wrap, #profileMenu, .settings-backup-export-wrap")) closeMenus(); });
@@ -3648,6 +3641,7 @@ LHN_MESSAGING.onMessage.addListener(message=>{
   return dashboardDocumentsFrame.contentWindow?.LHN_DOCUMENT_CONTEXT?.receiveAIMessage?.(message);
 });
 window.addEventListener("message", event => {
+  if (message?.type === "KEEPIT_AUTH_CHANGED") { if (!googleAuthBusy) void refreshSignedInProfile(); return; }
   if (event.origin !== location.origin || event.source !== dashboardDocumentsFrame.contentWindow) return;
   if(event.data?.type==="KEEPIT_DOCUMENTS_SETTINGS"&&activeDashboardView==="documents"){const tab=event.data.tab==="documents"?"documents":"bilingualReader";openDashboardSettings(tab,event.data.singlePage===true);if(tab==="documents"&&matchMedia("(orientation: portrait)").matches)requestAnimationFrame(()=>document.querySelector('[data-settings-tab="documents"]')?.click());return;}
   if(event.data?.type==="KEEPIT_DOCUMENTS_TOAST"){
@@ -3856,12 +3850,13 @@ $("profileMenu").addEventListener("click", async event => {
   else if (action === "login") { closeMenus(); openProfileAuth("login"); }
   else if (action === "logout") await signOutDemoProfile();
 });
-$("profileMenuSyncItem").addEventListener("click", event => { event.preventDefault(); closeMenus(); globalThis.LHN_SETTINGS_PREVIEWS?.syncDemo?.(); });
+$("profileMenuSyncItem").addEventListener("click", event => { event.preventDefault(); closeMenus(); openDashboardSettings("backup"); toast(t("authNoDrive")); });
 $("profileMenuAccountHost").addEventListener("click", e => { if (e.target.closest("#profileMenuSignIn")) { closeMenus(); openProfileAuth("login"); } });
 $("profileOpenSettings").addEventListener("click", openDashboardSettings);
 $("settingsAccountState").addEventListener("click", async event => {
   if (event.target.closest("#settingsAccountSignIn")) { openProfileAuth("login"); return; }
   if (event.target.closest("#settingsAccountSignOut")) { await signOutDemoProfile(); return; }
+  if (demoProfile) { toast(t("authProfileReadOnly")); return; }
   if (event.target.closest("#settingsProfilePictureOpen")) { openAvatarDialog(); return; }
   if (event.target.closest("#settingsAccountChangeEmail")) {
     const field = $("settingsAccountState").querySelector("#settingsAccountEmail"), button = event.target.closest("#settingsAccountChangeEmail");

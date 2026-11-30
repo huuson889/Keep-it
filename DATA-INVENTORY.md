@@ -1,4 +1,4 @@
-# Keepit — Data Inventory (internal, v3.5.315)
+# Keepit — Data Inventory (internal, auth update v3.5.665)
 
 > Internal review file for the test ZIP. **Remove from public release copies.** Lists only data type, recipient, purpose and code location — no endpoints, payloads, tokens or internal logic.
 
@@ -23,6 +23,10 @@ Classification: **required** = sent when the user uses the feature (Firefox `req
 | 13 | Search word; text / web address typed in the Keepit bar search box | Google Search; YouTube search; the typed website (each opened as a normal tab — APK: the same view — only when the user picks that row) | Definition / video search from Dashboard study views; Keepit bar search popup (Google / YouTube / address rows). No suggestions are fetched while typing | none (user navigation) | — | — | `js/dashboard/dashboard.js:860`, `js/dashboard/study-view.js:165`, `js/content/keepit-bar.js:866`, `js/content/keepit-bar.js:867`, `js/content/keepit-bar.js:874`, `js/content/keepit-bar.js:886` |
 | 14 | Page URL in icon request | Google favicon service | Dashboard icon fallback | **ngừng gửi** (removed v3.5.136) | — | — | `js/shared/site-icons.js` (line deleted) |
 | 15 | Default thumbnail request | Unsplash | Web source card artwork | **ngừng gửi** (now bundled) | — | — | `js/overlay/source/web.js:499` |
+
+### Google authentication — development665
+
+Explicit Google sign-in sends OAuth authentication traffic and basic identity (user ID, email, name and Google-supplied profile metadata) to Google and the configured Keepit Supabase project. The extension persists only Supabase credentials and a minimal profile in a dedicated extension-origin `KeepitAuth` IndexedDB database. Credentials are never returned to content/Dashboard messages or local exports and are removed by local sign-out; Google's provider tokens are not retained. Scope: OpenID/email/profile, never Drive. No notes/documents/preferences uploaded by auth. Background auth endpoints require the exact owned Dashboard sender URL and extension ID. This is a Chromium test integration; Firefox redirects and store personal/authentication data declarations need review before enabling live sign-in there. Existing local learning stores are unchanged. Code: `js/background/auth.js`.
 
 ## 2. Data kept only in the browser (not sent by Keepit)
 
