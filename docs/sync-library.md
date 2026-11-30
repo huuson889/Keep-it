@@ -8,7 +8,7 @@
 
 | File | Vai trò |
 |---|---|
-| `js/background/sync-library.js` | capture/receive/export/recover/state/resolve/close. |
+| `js/background/sync-library.js` | capture/receive/receiveMany/export/recover/state/resolve/close; driveState/rememberDrive. |
 | `js/background/sync-sources.js` | Snapshot, preflight, commit/commitFamily/reviseThumbnail. |
 | `js/core/sync-merge.js` | documentImportResolution: exact-file independent-import repair candidate. |
 | `js/core/sync-native.js` | Portable/native mapping, URL/sourceKey máy nhận. |
@@ -20,7 +20,7 @@
 ## 3. Luồng
 
 1. Scope bind/current, library WebLock→storage owner→lifecycle; owner init ngoài locks. Không tự nhận/chuyển account.
-2. Library mở inbox `{deferredFiles:true}`. Capture native opId/revision/replica + parents từ checkpoint; event durable trước source checkpoint. Local edit khi conflict nối local branch, không lấy remote làm base.
+2. 692 receiveMany giữ library/source locks, capture một lần, receive topo từng packet rồi apply một lần. driveState/rememberDrive chuyển tiếp checkpoint replica; library không network. Library mở inbox `{deferredFiles:true}`. Capture native opId/revision/replica + parents từ checkpoint; event durable trước source checkpoint. Local edit khi conflict nối local branch, không lấy remote làm base.
 3. Khi projection cũ chỉ thiếu thumbnail, source/state CAS và outbox.mark tạo revision mới rồi capture; không sửa nội dung event đã hash hoặc tái dùng opId. Chỉ URL HTTP(S) không credential; binary/cache ảnh không export.
 4. Inbox giữ packet/history/descriptors dù thiếu Blob. Apply hydrate exact local SHA-256 Blob đã có; supplied binary vẫn phải qua hash/size validation. Group parent+children: conflict chặn cả family; thiếu original cho parent upsert đưa documentId vào `waiting`, chưa tạo native file/annotation/OCR giả.
 5. Import local commit/notify xong gửi ATTACH ngoài lock; background recover cùng scope, không mạng. Đúng bytes tự hydrate/áp notes/OCR/progress, không rerun OCR; cùng filename khác bytes không identity. Cùng original import độc lập được coalesce hạn chế, không đè custom title/progress conflict; xem [merge](sync-inbox.md).

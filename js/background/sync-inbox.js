@@ -206,8 +206,48 @@
       }
       const packet=await packetFor(wire,scope);return receiveLocked(packet,blobs,ctx,true);
     }
+    // Transport receipts belong to this durable replica, not storage.local/auth.
+    // A checkpoint can only reference already verified, committed local events/files.
+    function driveEntries(snap,ctx){
+      identity(snap,ctx);
+      const ledger=snap.meta.find(row=>row.id==='drive-transport-v1');
+      if(!ledger)return [];
+      if(ledger.schema!==1||!Array.isArray(ledger.entries)||ledger.entries.length>256)fail('driveFormat');
+      const events=new Set(snap.events.map(row=>row.opId)),files=new Set(snap.files.map(row=>row.id)),seen=new Set();
+      for(const row of ledger.entries){
+        exact(row,['hash','packetId','bytes','tag','events','files','retainedFiles','requires']);
+        if(typeof row.tag!=='string'||!/^\d+:[a-f0-9]{32}$/.test(row.tag)||!HASH.test(row.hash)||seen.has(row.hash)||!HASH.test(row.packetId)||!Number.isSafeInteger(row.bytes)||row.bytes<4||row.bytes>138*1024*1024||
+           !Array.isArray(row.events)||row.events.length>1000||row.events.some(id=>!UUID.test(id)||!events.has(id))||
+           !Array.isArray(row.files)||row.files.length>1000||row.files.some(id=>!HASH.test(id))||
+           !Array.isArray(row.retainedFiles)||row.retainedFiles.some(id=>!row.files.includes(id)||!files.has(id))||
+           !Array.isArray(row.requires)||row.requires.length>256||row.requires.some(id=>!HASH.test(id)||id===row.hash))fail('driveFormat');
+        seen.add(row.hash);
+      }
+      return ledger.entries;
+    }
+    async function rememberDrive(input,ctx){
+      exact(input,['hash','bytes','tag','packet','files','retainedFiles','requires']);
+      const snap=await snapshot(),owner=identity(snap,ctx),entries=driveEntries(snap,ctx),packet=await packetWire(input.packet,ctx);
+      const events=new Map(snap.events.map(row=>[row.opId,row.event]));
+      if(!Array.isArray(input.files)||input.files.some(id=>!packet.files.some(file=>file.sha256===id))||new Set(input.files).size!==input.files.length)fail('driveFormat');
+      if(packet.events.some(e=>!equal(events.get(e.opId),e)))fail('driveFormat');
+      const entry={hash:input.hash,packetId:packet.packetId,bytes:input.bytes,tag:input.tag,events:packet.events.map(e=>e.opId),files:clone(input.files),retainedFiles:clone(input.retainedFiles),requires:clone(input.requires)};
+      const prior=entries.find(row=>row.hash===entry.hash);
+      if(prior){
+        const updated={...prior,retainedFiles:[...new Set([...prior.retainedFiles,...entry.retainedFiles])].sort()};
+        if(!equal({...prior,retainedFiles:[],tag:null},{...entry,retainedFiles:[],tag:null}))fail('driveFormat');
+        Object.assign(entry,updated,{tag:input.tag});
+      }
+      const next={id:'drive-transport-v1',schema:1,entries:[...entries.filter(row=>row.hash!==entry.hash).slice(-255),entry]};
+      driveEntries({...snap,meta:[...snap.meta.filter(row=>row.id!==next.id),next]},ctx);
+      await transaction([],owner.revision,ctx,(tx,current)=>{
+        tx.objectStore('meta').put(next);tx.objectStore('meta').put({...current,revision:current.revision+1});
+      });
+    }
     const invoke=(ctx,run,replay=true)=>{const active=clone(ctx);return locked(active,()=>run(active),replay);};
     const api={
+      driveState:ctx=>invoke(ctx,async active=>{const snap=await snapshot();return {entries:clone(driveEntries(snap,active)),files:snap.files.map(row=>row.id)};}),
+      rememberDrive:(entry,ctx)=>{const input=clone(entry);return invoke(ctx,active=>rememberDrive(input,active));},
       read:(type,id,ctx)=>invoke(ctx,async()=>clone((await snapshot()).entities.find(row=>equal(row.key,[type,id]))||null)),
       state:ctx=>invoke(ctx,async active=>{const snap=await snapshot();return clone({identity:identity(snap,active),entities:snap.entities,conflicts:snap.conflicts,eventCount:snap.events.length,pending:snap.inbox.length});}),
       recover:ctx=>invoke(ctx,active=>recover(active),false),

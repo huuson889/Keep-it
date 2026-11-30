@@ -1,11 +1,12 @@
 // Manual-only Drive transport. Immutable appData packets; never patch/delete a remote file.
 (() => {
   'use strict';
-  const API='https://www.googleapis.com/drive/v3/',UPLOAD='https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id';
+  const API='https://www.googleapis.com/drive/v3/',UPLOAD='https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,version,md5Checksum';
   const MAX=138*1024*1024,HEADER=9*1024*1024,TOTAL=512*1024*1024;
+  const tag=row=>typeof row?.version==='string'&&/^[0-9]+$/.test(row.version)&&/^[a-f0-9]{32}$/.test(row.md5Checksum||'')?row.version+':'+row.md5Checksum:null;
   const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,HASH=/^[0-9a-f]{64}$/;
   const P=KeepitSyncPayload,FILES_CONSENT='keepitDriveFilesConsent';
-  let busy=false,proposal=null;
+  let busy=false,proposal=null,metrics=null;
   const fail=code=>{throw Object.assign(new Error(code),{code});};
   const alive=access=>{if(!LHN_AUTH.isDriveCurrent(access))fail('driveExpired');};
   const digest=async blob=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
@@ -20,6 +21,7 @@
   }
   async function request(access,url,options={},binary=false){
     alive(access);
+    if(metrics){metrics.requests++;if(options.body instanceof Blob)metrics.uploadBytes+=options.body.size;}
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),90000);
     const fence=setInterval(()=>{if(!LHN_AUTH.isDriveCurrent(access))controller.abort();},250);
     try{
@@ -33,7 +35,7 @@
         if(response.status===403){await LHN_AUTH.forgetDrive(access);fail('drivePermission');}
         fail('driveNetwork');
       }
-      const blob=await limited(response,binary?MAX:1024*1024);alive(access);
+      const blob=await limited(response,binary?MAX:1024*1024);if(metrics){if(binary){metrics.downloadBytes+=blob.size;metrics.downloadPackets++;}else metrics.listBytes+=blob.size;}alive(access);
       return binary?blob:JSON.parse(await blob.text());
     }catch(error){if(typeof error.code==='string')throw error;fail(LHN_AUTH.isDriveCurrent(access)?'driveNetwork':'driveExpired');}
     finally{clearTimeout(timer);clearInterval(fence);}
@@ -42,7 +44,7 @@
     const rows=[];let pageToken='',pages=0;
     do{
       const url=new URL(API+'files');
-      for(const [key,value]of Object.entries({spaces:'appDataFolder',q:"trashed = false and appProperties has { key='keepitManual' and value='1' }",pageSize:'100',fields:'nextPageToken,incompleteSearch,files(id,size,appProperties)',...(pageToken?{pageToken}:{})}))url.searchParams.set(key,value);
+      for(const [key,value]of Object.entries({spaces:'appDataFolder',q:"trashed = false and appProperties has { key='keepitManual' and value='1' }",pageSize:'100',fields:'nextPageToken,incompleteSearch,files(id,size,version,md5Checksum,appProperties)',...(pageToken?{pageToken}:{})}))url.searchParams.set(key,value);
       const result=await request(access,url.href);
       if(!Array.isArray(result.files)||result.incompleteSearch)fail('driveFormat');
       for(const row of result.files){
@@ -69,7 +71,7 @@
   function select(packet,blobs,files){return {packet,blobs:files?blobs:[]};}
   async function encode(out){
     const files=out.blobs.map(item=>({sha256:item.sha256,bytes:item.blob.size}));
-    const header=new TextEncoder().encode(JSON.stringify({schema:2,packet:out.packet,files}));
+    const header=new TextEncoder().encode(JSON.stringify({schema:3,packet:out.packet,files,requires:out.requires}));
     if(header.byteLength>HEADER)fail('driveLimit');
     const size=new Uint8Array(4);new DataView(size.buffer).setUint32(0,header.byteLength);
     const result=new Blob([size,header,...out.blobs.map(b=>b.blob)],{type:'application/octet-stream'});
@@ -81,7 +83,9 @@
     if(length>HEADER||length+4>blob.size)fail('driveFormat');
     let header;try{header=JSON.parse(await blob.slice(4,length+4).text());}catch{fail('driveFormat');}
     const packet=header?.packet;
-    if(![1,2].includes(header?.schema)||!Array.isArray(header.files)||header.files.length>1000||!packet||packet.schema!==2||packet.scope?.accountId!==access.accountId||packet.scope?.datasetId!==id||packet.scope?.datasetEpoch!==1||packet.packetId!==row.appProperties.packetId||!Array.isArray(packet.events)||packet.events.length>1000||!Array.isArray(packet.files))fail('driveFormat');
+    if(![1,2,3].includes(header?.schema)||!Array.isArray(header.files)||header.files.length>1000||!packet||packet.schema!==2||packet.scope?.accountId!==access.accountId||packet.scope?.datasetId!==id||packet.scope?.datasetEpoch!==1||packet.packetId!==row.appProperties.packetId||!Array.isArray(packet.events)||packet.events.length>1000||!Array.isArray(packet.files))fail('driveFormat');
+    const requires=header.schema===3?header.requires:[];
+    if(!Array.isArray(requires)||requires.length>256||requires.some(h=>!HASH.test(h)||h===row.appProperties.contentHash)||new Set(requires).size!==requires.length)fail('driveFormat');
     const {packetId,...body}=packet;if(await P.hash(body)!==packetId)fail('driveFormat');
     let offset=length+4;const blobs=[],seen=new Set();
     for(const file of header.files){
@@ -92,8 +96,39 @@
       if(await digest(original)!==file.sha256)fail('driveFormat');
       blobs.push({sha256:file.sha256,blob:original});offset+=file.bytes;seen.add(file.sha256);
     }
-    if(offset!==blob.size||(header.schema===1&&seen.size!==packet.files.length))fail('driveFormat');return {packet,blobs};
+    if(offset!==blob.size||(header.schema===1&&seen.size!==packet.files.length))fail('driveFormat');return {packet,blobs,requires};
   }
+  function uniqueRows(rows){
+    const map=new Map();for(const row of rows){
+      const hash=row.appProperties.contentHash,old=map.get(hash);
+      if(old&&(old.appProperties.packetId!==row.appProperties.packetId||Number(old.size)!==Number(row.size)))fail('driveFormat');
+      map.set(hash,row);
+    }return [...map.values()];
+  }
+  function ordered(entries){
+    const remaining=new Map(entries.map(row=>[row.hash,row])),done=new Set(),result=[];
+    if(entries.some(row=>row.requires.some(hash=>!remaining.has(hash))))fail('driveFormat');
+    while(remaining.size){
+      let advanced=false;
+      for(const [hash,row]of remaining)if(row.requires.every(parent=>done.has(parent))){result.push(row);done.add(hash);remaining.delete(hash);advanced=true;}
+      if(!advanced)fail('driveFormat');
+    }return result;
+  }
+  async function delta(all,entries,includeFiles){
+    const known=new Set(entries.flatMap(row=>row.events)),remoteFiles=new Set(entries.flatMap(row=>row.files));
+    const events=new Map(all.packet.events.filter(e=>!known.has(e.opId)).map(e=>[e.opId,e]));
+    const blobs=includeFiles?all.blobs.filter(b=>!remoteFiles.has(b.sha256)):[];
+    for(const blob of blobs){
+      const source=all.packet.events.find(e=>e.record.entityType==='document'&&e.record.operation==='upsert'&&e.record.data.file.sha256===blob.sha256);
+      if(!source)fail('driveFormat');events.set(source.opId,source);
+    }
+    if(!events.size&&!blobs.length)return null;
+    const files=new Map();for(const e of events.values())if(e.record.entityType==='document'&&e.record.operation==='upsert')files.set(e.record.data.file.sha256,e.record.data.file);
+    const body={schema:2,scope:all.packet.scope,events:[...events.values()].sort((a,b)=>a.opId<b.opId?-1:1),files:[...files.values()].sort((a,b)=>a.sha256<b.sha256?-1:1)};
+    const referenced=new Set(entries.flatMap(row=>row.requires)),requires=entries.map(row=>row.hash).filter(hash=>!referenced.has(hash)).sort();
+    return {packet:{...body,packetId:await P.hash(body)},blobs,requires};
+  }
+  const checkpoint=(row,out,includeFiles)=>({hash:row.appProperties.contentHash,bytes:Number(row.size),tag:tag(row),packet:out.packet,files:out.blobs.map(b=>b.sha256).sort(),retainedFiles:includeFiles?out.blobs.map(b=>b.sha256).sort():[],requires:out.requires});
   async function prepare(includeFiles,progress){
     if(typeof includeFiles!=='boolean')fail('driveFormat');
     progress('checking');
@@ -114,38 +149,49 @@
     const access=plan.access;alive(access);progress('checking');
     const state=await KeepitSyncScope.inspect(),rows=await listing(access),id=await dataset(rows,state,access);
     if(id!==plan.datasetId)fail('driveConsent');
-    // Download and check envelopes before binding/applying. A failure is safe to retry.
-    const packets=[],seen=new Set(),unique=rows.filter(row=>{const h=row.appProperties.contentHash;if(seen.has(h))return false;seen.add(h);return true;});
-    progress('downloading',0,unique.length);
-    for(const row of unique){
-      const blob=await request(access,API+'files/'+encodeURIComponent(row.id)+'?alt=media',{},true);
-      const out=await decode(blob,row,access,id);packets.push(select(out.packet,out.blobs,plan.includeFiles));progress('downloading',packets.length,unique.length);
-    }
-    alive(access);
-    if(plan.binding)await KeepitSyncScope.confirmBinding(plan.binding);
-    const context=await KeepitSyncScope.capture(),library=await KeepitSyncLibrary.open(context);
+    let context,library;
     try{
-      progress('merging',0,packets.length);let merged=0;
-      for(const out of packets){alive(access);await KeepitSyncScope.validate(context);await library.receive(out.packet,out.blobs,context);progress('merging',++merged,packets.length);}
-      progress('preparing');
-      alive(access);const all=await library.export(context),out=await select(all.packet,all.blobs,plan.includeFiles);
+      if(!plan.binding){context=await KeepitSyncScope.capture();library=await KeepitSyncLibrary.open(context);}
+      const saved=library?await library.driveState(context):{entries:[],files:[]},localFiles=new Set(saved.files),unique=uniqueRows(rows),entries=[],downloaded=new Map();
+      const wanted=unique.filter(row=>{
+        const entry=saved.entries.find(e=>e.hash===row.appProperties.contentHash&&e.packetId===row.appProperties.packetId&&e.bytes===Number(row.size)&&e.tag&&e.tag===tag(row));
+        if(entry&&(!plan.includeFiles||entry.files.every(hash=>localFiles.has(hash)))){entries.push(entry);return false;}
+        return true;
+      });
+      progress('downloading',0,wanted.length);
+      for(const row of wanted){
+        const blob=await request(access,API+'files/'+encodeURIComponent(row.id)+'?alt=media',{},true),out=await decode(blob,row,access,id),entry=checkpoint(row,out,plan.includeFiles);
+        entries.push({...entry,events:out.packet.events.map(e=>e.opId),packetId:out.packet.packetId});downloaded.set(entry.hash,{row,out});progress('downloading',downloaded.size,wanted.length);
+      }
+      // New deltas have explicit immutable envelope dependencies, not wall-clock order.
+      // Validate even cached dependency links before touching sources or adopting.
+      const order=ordered(entries),packets=order.filter(e=>downloaded.has(e.hash)).map(e=>select(downloaded.get(e.hash).out.packet,downloaded.get(e.hash).out.blobs,plan.includeFiles));
+      alive(access);
+      if(plan.binding){await KeepitSyncScope.confirmBinding(plan.binding);context=await KeepitSyncScope.capture();library=await KeepitSyncLibrary.open(context);}
+      if(packets.length){
+        progress('merging',0,packets.length);await library.receiveMany(packets,context);progress('merging',packets.length,packets.length);
+        for(const {row,out}of downloaded.values()){alive(access);if(tag(row))await library.rememberDrive(checkpoint(row,out,plan.includeFiles),context);}
+      }
+      progress('preparing');alive(access);
+      const all=await library.export(context),out=await delta(all,entries,plan.includeFiles);
       let uploaded=false;
-      const blob=await encode(out),hash=await digest(blob);
-      if(!rows.some(row=>row.appProperties.contentHash===hash)){
+      if(out){
+        const blob=await encode(out),hash=await digest(blob);
         progress('uploading');const boundary='keepit-'+crypto.randomUUID();
         const metadata={name:'keepit-'+out.packet.packetId+'.bin',parents:['appDataFolder'],appProperties:{keepitManual:'1',accountId:access.accountId,datasetId:id,packetId:out.packet.packetId,contentHash:hash}};
         const body=new Blob(['--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',JSON.stringify(metadata),'\r\n--'+boundary+'\r\nContent-Type: application/octet-stream\r\n\r\n',blob,'\r\n--'+boundary+'--\r\n']);
         alive(access);await KeepitSyncScope.validate(context);
         const created=await request(access,UPLOAD,{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body});
         if(typeof created?.id!=='string'||!created.id)fail('driveFormat');uploaded=true;
+        if(tag(created))await library.rememberDrive(checkpoint({...created,size:blob.size,appProperties:metadata.appProperties},out,true),context);
       }
       alive(access);await KeepitSyncScope.validate(context);
       if(plan.includeFiles&&plan.requiresConsent){
         // Device-local approval only. A failed preference write merely asks again.
         await browser.storage.local.set({[FILES_CONSENT]:{accountId:context.accountId,datasetId:id,datasetEpoch:context.datasetEpoch,includeFiles:true}}).catch(()=>{});
       }
-      return {completedAt:Date.now(),received:packets.length,uploaded,conflicts:all.conflicts.length,blocked:all.blocked.length,waiting:all.waiting.length,includeFiles:plan.includeFiles};
-    }finally{await library.close();}
+      return {completedAt:Date.now(),received:downloaded.size,uploaded,conflicts:all.conflicts.length,blocked:all.blocked.length,waiting:all.waiting.length,includeFiles:plan.includeFiles};
+    }finally{await library?.close();}
   }
   async function handle(message,sender){
     if(!['KEEPIT_DRIVE_PREPARE','KEEPIT_DRIVE_RUN','KEEPIT_DRIVE_CANCEL','KEEPIT_DRIVE_ATTACH'].includes(message?.type))return;
@@ -171,13 +217,16 @@
     // MV3 keepalive during an explicitly requested manual transfer only; not a scheduler.
     const timer=setInterval(()=>{browser.runtime.getPlatformInfo?.().catch(()=>{});},20000);
     const requestId=typeof message.requestId==='string'&&UUID.test(message.requestId)?message.requestId:null;
+    const started=performance.now();metrics={requests:0,downloadBytes:0,downloadPackets:0,uploadBytes:0,listBytes:0,phaseMs:{}};let phaseStarted=started,phase='checking';
+    const finishMetrics=()=>{const now=performance.now();metrics.phaseMs[phase]=(metrics.phaseMs[phase]||0)+now-phaseStarted;metrics.elapsedMs=now-started;return metrics;};
     let sequence=0;
-    const progress=(phase,completed=0,total=0)=>{
-      if(requestId)browser.runtime.sendMessage({type:'KEEPIT_DRIVE_PROGRESS',requestId,sequence:++sequence,phase,completed,total}).catch(()=>{});
+    const progress=(next,completed=0,total=0)=>{
+      const now=performance.now();metrics.phaseMs[phase]=(metrics.phaseMs[phase]||0)+now-phaseStarted;phase=next;phaseStarted=now;
+      if(requestId)browser.runtime.sendMessage({type:'KEEPIT_DRIVE_PROGRESS',requestId,sequence:++sequence,phase:next,completed,total}).catch(()=>{});
     };
-    try{return {ok:true,...await (message.type==='KEEPIT_DRIVE_PREPARE'?prepare(message.includeFiles,progress):run(message.nonce,progress,message.confirmed))};}
+    try{return {ok:true,...await (message.type==='KEEPIT_DRIVE_PREPARE'?prepare(message.includeFiles,progress):run(message.nonce,progress,message.confirmed)),metrics:finishMetrics()};}
     catch(error){return {ok:false,error:error.authCode||error.code||'driveFailed'};}
-    finally{clearInterval(timer);busy=false;}
+    finally{clearInterval(timer);metrics=null;busy=false;}
   }
   globalThis.KeepitDriveSync=Object.freeze({handle});
 })();

@@ -102,6 +102,13 @@
       return {applied,blocked,waiting,conflicts:state.conflicts.map(c=>({key:c.key,heads:c.heads,projectionHash:c.projectionHash,reason:c.reason,fields:c.fields,candidates:c.candidates,base:c.base}))};
     }
     const api={
+      driveState:ctx=>replica.driveState(structuredClone(ctx)),
+      rememberDrive:(entry,ctx)=>replica.rememberDrive(entry,structuredClone(ctx)),
+      receiveMany:(packets,ctx)=>{const input=structuredClone(packets);return locked(ctx,async(active,sources)=>{
+        await capture(active,sources);
+        for(const out of input)await replica.receive(out.packet,out.blobs,active);
+        return apply(active,sources);
+      });},
       capture:ctx=>locked(ctx,async(active,sources)=>{const captured=await capture(active,sources);return {captured,...await apply(active,sources)};}),
       receive:(packet,blobs,ctx)=>{const input=structuredClone(packet),binary=structuredClone(blobs);return locked(ctx,async(active,sources)=>{
         const captured=await capture(active,sources),received=await replica.receive(input,binary,active);return {captured,received,...await apply(active,sources)};
