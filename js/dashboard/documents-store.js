@@ -51,18 +51,120 @@
   // v314 compatibility data is never a second Notes source after a confirmed common-store migration.
   const forgetMigratedNote = id => run(['notes'], 'readwrite', tx => tx.objectStore('notes').delete(id));
   const clearObsoleteTranslationCache = () => run(['translations'], 'readwrite', tx => tx.objectStore('translations').clear());
-  // Soft delete only stamps deletedAt: the bytes stay until the trash purges the record.
-  const softDelete = id => patch(id, { deletedAt: Date.now() });
-  const restore = id => patch(id, { deletedAt: null });
-  function purge(id) {
-    return run(['meta', 'files', 'translations', 'ocr'], 'readwrite', tx => {
-      tx.objectStore('meta').delete(id);
-      tx.objectStore('files').delete(id);
-      const ocrKeys = tx.objectStore('ocr').index('document').getAllKeys(id);
-      ocrKeys.onsuccess = () => { for (const key of ocrKeys.result || []) tx.objectStore('ocr').delete(key); };
-      const keys = tx.objectStore('translations').index('document').getAllKeys(id);
-      keys.onsuccess = () => { for (const key of keys.result || []) tx.objectStore('translations').delete(key); };
-    }).then(() => { changes?.postMessage({ documentId:id }); return true; });
+  // Lifecycle reads never create/upgrade an absent database just by opening Trash.
+  function openExisting() {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open(NAME);
+      let absent = false;
+      request.onupgradeneeded = event => {
+        if (event.oldVersion === 0) { absent = true; request.transaction.abort(); }
+      };
+      request.onerror = () => absent ? resolve(null) : reject(request.error);
+      request.onblocked = () => reject(new Error('documentsDatabaseBlocked'));
+      request.onsuccess = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains('meta')) { db.close(); resolve(null); }
+        else resolve(db);
+      };
+    });
   }
-  globalThis.KeepitDocumentsStore = Object.freeze({ open, get, all, put, patch, importFile, fingerprint, changes, softDelete, restore, purge, forgetMigratedNote, clearObsoleteTranslationCache });
+  const BUNDLE_STORES = ['meta', 'files', 'notes', 'translations', 'ocr'];
+  async function existingRun(mode, action) {
+    const db = await openExisting();
+    if (!db) return null;
+    try {
+      return await new Promise((resolve, reject) => {
+        const names = BUNDLE_STORES.filter(name => db.objectStoreNames.contains(name));
+        const tx = db.transaction(names, mode); let value = null;
+        tx.oncomplete = () => resolve(value);
+        tx.onerror = tx.onabort = () => reject(tx.error || new Error('documentsStorageFailed'));
+        try { action(tx, result => { value = result; }); }
+        catch (error) { tx.abort(); reject(error); }
+      });
+    } finally { db.close(); }
+  }
+  async function allExisting() {
+    return await existingRun('readonly', (tx, done) => {
+      const request = tx.objectStore('meta').getAll();
+      request.onsuccess = () => done(request.result);
+    }) || [];
+  }
+  async function markDeleted(id, deletedAt) {
+    const changed = await existingRun('readwrite', (tx, done) => {
+      const store = tx.objectStore('meta'), request = store.get(id);
+      request.onsuccess = () => {
+        if (!request.result) return;
+        // A repeated delete must not restart the 30-day retention clock.
+        if (deletedAt !== null && Number(request.result.deletedAt) > 0) { done(true); return; }
+        const next = { ...request.result, deletedAt };
+        store.put(next); done(true);
+      };
+    });
+    if (changed) changes?.postMessage({ documentId:id });
+    return Boolean(changed);
+  }
+  const softDelete = id => markDeleted(id, Date.now());
+  const restore = id => markDeleted(id, null);
+  // Snapshot and deletion share one transaction: no file can disappear before its
+  // exact OCR/legacy notes/cache have been captured for the caller's temporary Undo.
+  async function purge(id, { snapshot = false, expiredBefore = null } = {}) {
+    const result = await existingRun('readwrite', (tx, done) => {
+      const meta = tx.objectStore('meta'), request = meta.get(id);
+      request.onsuccess = () => {
+        const value = request.result;
+        if (!value || !(Number(value.deletedAt) > 0)) return;
+        if (expiredBefore !== null && Number(value.deletedAt) > expiredBefore) return;
+        const bundle = { meta:value, file:null, notes:[], translations:[], ocr:[] };
+        for (const name of BUNDLE_STORES) {
+          if (!tx.objectStoreNames.contains(name) || name === 'meta') continue;
+          const store = tx.objectStore(name);
+          if (name === 'files') {
+            if (snapshot) {
+              const file = store.get(id);
+              file.onsuccess = () => { bundle.file = file.result || null; };
+            }
+            store.delete(id);
+          } else {
+            const rows = store.index('document').openCursor(IDBKeyRange.only(id));
+            rows.onsuccess = () => {
+              const cursor = rows.result;
+              if (!cursor) return;
+              if (snapshot) bundle[name].push(cursor.value);
+              cursor.delete(); cursor.continue();
+            };
+          }
+        }
+        meta.delete(id); done(snapshot ? bundle : true);
+      };
+    });
+    if (result) changes?.postMessage({ documentId:id });
+    return result;
+  }
+  async function restoreSnapshot(bundle) {
+    if (!bundle?.meta?.id) throw new Error('documentsStorageFailed');
+    const id = bundle.meta.id;
+    // Reject an invalid bundle before doing any writes.
+    if (bundle.file && bundle.file.id !== id) throw new Error('documentsStorageFailed');
+    for (const name of ['notes', 'translations', 'ocr']) {
+      if (!Array.isArray(bundle[name]) || bundle[name].some(row => !row?.id || row.documentId !== id)) throw new Error('documentsStorageFailed');
+    }
+    const restored = await existingRun('readwrite', (tx, done) => {
+      // Do not silently drop data if another version lacks a required store.
+      if (BUNDLE_STORES.some(name => !tx.objectStoreNames.contains(name) && (name === 'files' ? bundle.file : bundle[name]?.length))) throw new Error('documentsStorageFailed');
+      const meta = tx.objectStore('meta'), request = meta.get(id);
+      request.onsuccess = () => {
+        // Re-imported/restored documents win: Undo must never overwrite newer data.
+        if (request.result) return;
+        meta.add(bundle.meta);
+        if (bundle.file) tx.objectStore('files').add(bundle.file);
+        for (const name of ['notes', 'translations', 'ocr']) {
+          for (const row of bundle[name]) tx.objectStore(name).add(row);
+        }
+        done(true);
+      };
+    });
+    if (restored) changes?.postMessage({ documentId:id });
+    return Boolean(restored);
+  }
+  globalThis.KeepitDocumentsStore = Object.freeze({ open, get, all, put, patch, importFile, fingerprint, changes, softDelete, restore, purge, restoreSnapshot, allExisting, forgetMigratedNote, clearObsoleteTranslationCache });
 })();

@@ -3,6 +3,33 @@
 Tách từ `PROJECT.md` mục 2 để mục 2 ngắn (quy định: tối đa ~20 dòng).
 Đây là **ghi chú chi tiết**: việc đã làm xong rồi thì ghi vào mục 5 «Nhật ký» của `PROJECT.md`, không ghi ở đây.
 
+## Checklist đang mở được giữ nguyên khi rút gọn handoff674
+
+Chưa mục nào bên dưới được coi là đã nghiệm thu.674 chỉ sửa payload Documents cùng DB; không giải quyết các checklist cũ. Nội dung mục2 trước khi rút gọn:
+
+### OCR — chặn nghiệm thu
+- Cần người dùng thử bản 3.5.660: sidebar/popup, cuộn OCR và scan/khung trên PDF gây lỗi trong extension thật; HTTP đã đo nhưng chưa có nghiệm thu bằng ảnh/video extension.
+- Cần môi trường unpacked thật để kiểm CSP/worker/model/permission; Chrome công cụ hiện chặn chrome://extensions.
+- Cần PNG extension634 1512/390 sáng/tối, crop 4× và so pixel/trạng thái với demo; mới có DOM/số đo HTTP. Kiểm lại hai lỗi HTTP Documents/OCR trong môi trường extension thật.
+- Kiểm profile/thiết bị/tệp thực, PDF xoay/mật khẩu/lớn/hỏng, clipboard, note anchors cũ/mới, dịch/TTS/AI và fidelity Office phức tạp và picker/OS drag extension634; người dùng đã xác nhận632 kéo thả bình thường, không còn coi632 là lỗi chặn. Mẫu ảnh Việt/Hàn tổng hợp đã chạy; Hàn còn lỗi đọc giống demo trên cùng byte PNG.
+- Bản test được đóng gói theo xác nhận của người dùng; chỉ nâng trạng thái nghiệm thu sau khi kiểm đủ unpacked/ảnh, không dùng phép đo HTTP thay ảnh/pixel.
+### Cần người dùng xác nhận
+- 651: thử cuộn Tổng quan lặp lại trên thiết bị thật;652vệtxanhPDFđượcngườidùngkhen/xácnhận,songchưaQAOSclipboard/unpacked.
+- ScrollTàiliệu641: thửHome→Documents,resize/cuộnđáy,mở/đóngfile trên extensionthật;HTTPđãcoframeđúnglibrary,chưaunpacked/ảnhpixel.
+- 644thayquyếtđịnhđáy640:Keepitoverlaymọitabkhôngđẩyfooter,cầnuserxácnhậnextensionthật;chưahardware/crop4×.
+- Nền638: kiểm tab Tài liệu đồng bộ vùng trên khi đổi tab/theme trên extension thật; HTTP đã đối chiếu màu, chưa ảnhcrop4×.
+- Chú thích636: kiểm hover/chạm/kéo, sáng-tối và vị trí trên extension thật; HTTP mới là kiểm UI có fixture, chưa ảnh/crop4×.
+- DOCX658 đã được người dùng xác nhận; tiếp tục kiểm font/layout phức tạp, chọn chữ + notes cũ/mới, dịch/TTS/AI trên extension thật; HTTP đã qua nhưng chưa có ảnh/crop4×/CSP/OS drop.
+- Home/dashboard: giữ hay tắt popup giới thiệu thanh; Documents 3.5.503: thử lại mở/nhập/bôi đen để đóng lỗi 3.5.483–502; kéo-thả: xác nhận lại 3.5.491+.
+### Tiếp theo
+- Drive/A0: tiếp tục điều phối annotations theo documentAnchor với durable intent/recovery trước khi xóa liên DB; thêm journal/revision/tombstone/account fence.674 mới sửa payload cùng DB; mọi cài đặt giữ local. Kế hoạch chi tiết tại `../Keepit-Drive-Sync-Plan.md`, chưa OAuth/Drive upload.
+- Auth673: thử Google thực: click ẩn form ngay, nút Dashboard yêu cầu disabled/Đang đăng nhập, cancel/error/retry/success direct-close, callback672 không DNS error/flash; reload/logout/offline/worker và ảnh extension thật còn thiếu.671UI/669căn giữa/666login-reload user đã xác nhận. Email ẩn/chưa nối; Drive chưa làm, xem docs/pending-notes.md.
+- Speaking vào danh sách Thùng rác sau Dictation; Documents Batch 3 bỏ VIEWPORT/đo cao, thêm OPEN_RESULT và chuyển entry sang dashboard.
+### Các việc mở cũ khác
+- Kiểm Documents 3.5.597–611, UI 3.5.593, popup 3.5.586 và Dictation thực; giữ toàn bộ điều kiện cũ tại `docs/pending-notes.md`.
+- Highlight ẩn/điều hướng ↑↓ chưa triển khai; LICENSE/PRIVACY chưa đủ điều kiện phát hành công khai.
+
+
 ## Documents PDF permission guide — v3.5.379
 
 - Browser-test local PDF with file URL access denied: confirm green warning in light/dark themes, 12px instructions, secondary picker, and permission polling dismissal. Static checks and mock polling passed; not browser-tested.

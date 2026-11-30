@@ -31,6 +31,8 @@ Dashboard quản lý Overview, Dictation, Highlights & Notes, Tài liệu và c�
 
 ## 4. Hợp đồng và quy tắc cần giữ
 
+- Trash674 nạp `documents-store.js` trước controller, không còn schema/snapshot/delete riêng cho documents. Store chụp+xóa cùng transaction toàn bộ payload gồm OCR và legacy notes; Undo add-only cùng ID, guard lặp/hếtTTL6s và giải phóng RAM. Active/re-imported document không bị overwrite/purge; expiry kiểm lại cutoff30ngày. Lỗi document được báo bằng `docs_storageFailed` thay count thành công giả. Notes chung và Dictation vẫn dùng đường cũ; không coi Undo liên DB/durable recovery đã hoàn tất. Không đổi glass/auth673/settings/Drive permission. QA162 HTTP/IndexedDB fixture PASS0FAIL/errors[], không phải native extension.
+
 - Auth671: Google-only class ở form, shared GOOGLE_ONLY=true và email group inert khi sync. Giữ mọi field/ID/eye/checkbox/register handler, chỉ CSS scoped ẩn divider/email/submit/switch. Error/legal panel chuyển ra ngoài email group để vẫn thấy. Notices dưới Google, câu xác nhận không checkbox, hai link mở panel và full draft. Force login mode/focus Google khi Google-only; tắt flag chỉ phục hồi UI, không triển khai email auth. HTML/shared markup đồng bộ; không đổi kính/blur/màu gốc hay auth service ngoài thay đổi673.
 
 - Auth673 thay670: Google click đóng AUTH_POPUP ngay bằng immediate:true trước sendMessage; googleAuthBusy chặn openProfileAuth/request trùng. syncGoogleAuthButtons đổi3guest entries sang authSigningIn + disabled/aria-busy (và khóa Google ẩn), gọi sau menu/settings/i18n redraw. Cancel không toast/reopen; lỗi thật toast Dashboard, cuối request khôi phục buttons. Verified success render account; không completionId/ACK. Shared sync vẫn gỡ inline display/transition khi mở lại; normal close/glass giữ nguyên.

@@ -1,32 +1,23 @@
 # Keepit - Hồ sơ dự án
 
 ## 1. Trạng thái hiện tại
-- **3.5.673 — click Google ẩn form Keepit ngay:** không đợi thành công; các nút đăng nhập Dashboard yêu cầu hiện “Đang đăng nhập…” + disabled/aria-busy cho tới kết thúc, giữ qua settings/menu/ngôn ngữ redraw. User đổi quyết định từ “Quay lại Google” sang disabled; không UI refocus.
-- Verified token/user/DB → Background đóng owned Google window trực tiếp; đã bỏ completionId/completedPopup/ACK/fallback1.5s. Cancel/close không mở lại form; error thật toast Dashboard, nút khôi phục; success hiện tài khoản. Giữ Google-only671/kính, callback local-page672, căn giữa669/key/ID/quyền/PKCE/kho học liệu.
-- QA673:456 Background VM/mock +675 Dashboard HTTP/mock assertions PASS1512×900/390×844/844×390 sáng/tối nút app, en/vi/ko, errors[]. Đã nhìn pending qua browser HTTP; chưa native Chrome/Google/OS/ảnh extension4×; không coi mocks là nghiệm thu thực.
-- Local chỉ giữ ZIP673 sau kiểm CRC/manifest/allbytes rồi xóa672; source/ảnh upload mới giữ nguyên. Git metadata/quyền ghi đã xóa, chưa commit/push; Firefox auth chưa bật, legal vẫn dự thảo.
+- **3.5.674 — bước A0a, payload tài liệu cục bộ:** Thư viện/Thùng rác dùng chung `KeepitDocumentsStore`; xóa vĩnh viễn chụp và xóa meta/blob/notes cũ/translations/OCR trong một transaction. Undo ghi lại cùng ID và dữ liệu; không ghi đè tài liệu vừa nhập lại.
+- Xóa mềm/Khôi phục giữ nguyên tệp và OCR, không chạy lại nhận dạng. Giữ schema DB v3, UI/kính và toàn bộ đăng nhập673/key/quyền. Cài đặt riêng từng máy; chưa cấp quyền hay truyền dữ liệu Drive.
+- QA674:162 assertions PASS,0 FAIL, errors[] với IndexedDB thật trên HTTP + fixture; gồm sự kiện Trash thật, rollback khi lỗi đọc/xóa/Undo, hai thao tác đồng thời, TTL, schema cũ và bảo toàn nguồn khác.3JS syntax PASS. Không phải extension unpacked/ảnh1512+390/crop4×/tệp thực/Firefox.
+- **Chưa xong vòng đời ghi chú liên DB** (`annotations.documentAnchor`), durable intent/tombstone/revision/recovery và các pha sync còn lại; không coi674 là hoàn tất pha A hoặc Undo liên DB. Undo674 chỉ tạm trong RAM, không sống qua reload. Chưa commit/push vì Git metadata/quyền ghi đã xóa; legal vẫn dự thảo.
 
 ## 2. Việc đang mở / Tiếp theo (sửa đè)
-### OCR — chặn nghiệm thu
-- Cần người dùng thử bản 3.5.660: sidebar/popup, cuộn OCR và scan/khung trên PDF gây lỗi trong extension thật; HTTP đã đo nhưng chưa có nghiệm thu bằng ảnh/video extension.
-- Cần môi trường unpacked thật để kiểm CSP/worker/model/permission; Chrome công cụ hiện chặn chrome://extensions.
-- Cần PNG extension634 1512/390 sáng/tối, crop 4× và so pixel/trạng thái với demo; mới có DOM/số đo HTTP. Kiểm lại hai lỗi HTTP Documents/OCR trong môi trường extension thật.
-- Kiểm profile/thiết bị/tệp thực, PDF xoay/mật khẩu/lớn/hỏng, clipboard, note anchors cũ/mới, dịch/TTS/AI và fidelity Office phức tạp và picker/OS drag extension634; người dùng đã xác nhận632 kéo thả bình thường, không còn coi632 là lỗi chặn. Mẫu ảnh Việt/Hàn tổng hợp đã chạy; Hàn còn lỗi đọc giống demo trên cùng byte PNG.
-- Bản test được đóng gói theo xác nhận của người dùng; chỉ nâng trạng thái nghiệm thu sau khi kiểm đủ unpacked/ảnh, không dùng phép đo HTTP thay ảnh/pixel.
-### Cần người dùng xác nhận
-- 651: thử cuộn Tổng quan lặp lại trên thiết bị thật;652vệtxanhPDFđượcngườidùngkhen/xácnhận,songchưaQAOSclipboard/unpacked.
-- ScrollTàiliệu641: thửHome→Documents,resize/cuộnđáy,mở/đóngfile trên extensionthật;HTTPđãcoframeđúnglibrary,chưaunpacked/ảnhpixel.
-- 644thayquyếtđịnhđáy640:Keepitoverlaymọitabkhôngđẩyfooter,cầnuserxácnhậnextensionthật;chưahardware/crop4×.
-- Nền638: kiểm tab Tài liệu đồng bộ vùng trên khi đổi tab/theme trên extension thật; HTTP đã đối chiếu màu, chưa ảnhcrop4×.
-- Chú thích636: kiểm hover/chạm/kéo, sáng-tối và vị trí trên extension thật; HTTP mới là kiểm UI có fixture, chưa ảnh/crop4×.
-- DOCX658 đã được người dùng xác nhận; tiếp tục kiểm font/layout phức tạp, chọn chữ + notes cũ/mới, dịch/TTS/AI trên extension thật; HTTP đã qua nhưng chưa có ảnh/crop4×/CSP/OS drop.
-- Home/dashboard: giữ hay tắt popup giới thiệu thanh; Documents 3.5.503: thử lại mở/nhập/bôi đen để đóng lỗi 3.5.483–502; kéo-thả: xác nhận lại 3.5.491+.
-### Tiếp theo
-- Auth673: thử Google thực: click ẩn form ngay, nút Dashboard yêu cầu disabled/Đang đăng nhập, cancel/error/retry/success direct-close, callback672 không DNS error/flash; reload/logout/offline/worker và ảnh extension thật còn thiếu.671UI/669căn giữa/666login-reload user đã xác nhận. Email ẩn/chưa nối; Drive chưa làm, xem docs/pending-notes.md.
-- Speaking vào danh sách Thùng rác sau Dictation; Documents Batch 3 bỏ VIEWPORT/đo cao, thêm OPEN_RESULT và chuyển entry sang dashboard.
-### Các việc mở cũ khác
-- Kiểm Documents 3.5.597–611, UI 3.5.593, popup 3.5.586 và Dictation thực; giữ toàn bộ điều kiện cũ tại `docs/pending-notes.md`.
-- Highlight ẩn/điều hướng ↑↓ chưa triển khai; LICENSE/PRIVACY chưa đủ điều kiện phát hành công khai.
+### OCR / Documents — nghiệm thu thực
+- Kiểm lại lỗi660 sidebar/popup/cuộn/scan trên extension, CSP/worker/model/permission,1512/390 sáng-tối/crop4× so demo; HTTP không thay nghiệm thu.
+- Tiếp tục profile/tệpPDFxoay–khóa–lớn–hỏng/Office phức tạp/clipboard/anchors/dịch–TTS–AI/picker–OSdrop;632drag và658DOCX đã được user xác nhận trong phạm vi cũ. Chi tiết/chưa đạt giữ nguyên tại `docs/pending-notes.md`.
+### Giao diện cần người dùng xác nhận
+- 651scroll;641Home→Documents/resize/cuộn/mở–đóng;644overlaykhôngđẩyfooter;638nềntab/theme;636chúthíchhover/chạm/kéo;658font/notes/tools;Homeintro/503mở–nhập–bôiđen/491drag còn mở. Điều kiện native/ảnh/CSP/thiết bị và652đãđượckhen giữ nguyên tại `docs/pending-notes.md`.
+### Auth / Drive — triển khai tiếp
+- Auth673: thử Google thực hide/pending-disabled/cancel/error/retry/success-close/callback672/reload/logout/offline/worker/ảnh;671UI/669centering/666login-reload đã được user xác nhận. Email chỉ ẩn, chưa nối.
+- Drive/A0:674 mới thống nhất payload cùng DB; cần annotations.documentAnchor + durable intent/recovery liên DB, journal/revision/tombstone/account fence. Chưa OAuth/upload/sync; toàn bộ settings local. Plan ở workspace `Keepit-Drive-Sync-Plan.md`.
+### Việc mở khác
+- SpeakingTrash sauDictation;DocumentsBatch3 bỏVIEWPORT/đocao/thêmOPEN_RESULT/chuyểnentry;597–611/593/586/Dictationthực còn mở;chi tiết giữ nguyên tại `docs/pending-notes.md`.
+- Highlightẩn/điềuhướng↑↓ chưa làm;LICENSE/PRIVACY/legal chưa đủ điều kiện public. Git metadata/quyền ghi đã xóa; không tự khôi phục hoặc push.
 
 ## 3. Ràng buộc & quyết định
 - **Áp dụng demo:** chỉ giữ bố cục/luồng đã duyệt. Reader, chọn chữ, Ghi chú, từ điển và Hỏi AI phải dùng module UI/controller/dữ liệu hiện có của app, theo cài đặt chung; không bê các công cụ mô phỏng thành bộ riêng.
@@ -47,6 +38,8 @@ Auth665–673: callback đúng owned tab/top-frame được kiểm trước tabs
 DOCX: `documents-renderers.office()` → parser local `vendor/office/docx-preview-keepit.mjs` + `documents-docx.mjs:createDocxLayout`; secure detached DOM/CSS → measurement/layout → app `.para/.en`. Xem `docs/documents.md` cho lifecycle/guard/limits.
 
 Chú thích Loại từ: `js/word-class/legend.js:LHN_WORD_CLASS_LEGEND.create` dùng chung cho `page.js` và `documents.js`; owner giữ tokens/đóng-mở/settings, component giữ shadow UI/tooltip/drag/storage. Documents thêm bounds dưới vBar và ResizeObserver.
+
+Tài liệu/Trash674: `documents.js` và `dashboard-trash.js` → `documents-store.js` (được nạp ở cả hai page) → IndexedDB `keepit-documents` hiện có. `allExisting/softDelete/restore` không tạo DB rỗng khi chưa có thư viện. `purge({snapshot:true})` chụp+xóa cùng transaction; `restoreSnapshot` add-only cả bundle, rollback toàn bộ khi lỗi, không overwrite metadata đã tồn tại. `purge({expiredBefore})` kiểm hạn tại commit; legacy notes cùng DB được xử lý, annotations chung vẫn qua Background và chưa phối hợp phụ thuộc. Không migration schema hoặc sync adapter trong674.
 
 ### 4.1. Bản đồ file
 ```text
@@ -195,6 +188,12 @@ Các mũi tên qua `core/messaging` là runtime messages. Settings giao diện �
 ## 5. Nhật ký
 
 Nhật ký cũ: `docs/changelog/ocr-clean-base-history.md`.
+
+**2026-11-26 | v3.5.674 | Arena sửa:**
+
+- Tóm tắt: triển khai bước đầu A0a của kế hoạch đã được người dùng cho phép code; gom vòng đời payload Documents/Trash về một storage owner. Snapshot+xóa meta/files/notes cũ/translations/OCR cùng transaction; Undo khôi phục đúng ID/bytes/OCR, add-only và rollback nếu xung đột; giữ Trash timestamp. Xóa mềm lặp không kéo dài retention; sweep kiểm lại30ngày trong transaction để không xóa tài liệu vừa restore. Không xóa khi chụp lỗi; báo lỗi thay thành công giả với document thất bại. Guard Undo lặp/hết TTL, giải phóng payload RAM. Giữ UI/auth673/quyền/key/schemaDB/cài đặt local, chưa Drive. Annotations chung, journal/tombstone/recovery liên DB và toàn bộ sync chưa hoàn tất.
+- File: `js/dashboard/documents-store.js`, `js/dashboard/dashboard-trash.js`, `js/dashboard/documents.js`, `pages/dashboard.html` (nạp store trước Trash), manifest674, README/PROJECT, docs/documents.md và docs/modules/dashboard.md. Kế hoạch ngoài source ghi rõ tiến độ một phần; baseline audit673 giữ nguyên. Không tạo backend/config/OAuth/upload hoặc thay dữ liệu người dùng; không commit/push vì Git metadata/quyền ghi đã xóa.
+- Kiểm tra:162 PASS/0FAIL/errors[] — production JS, IndexedDB thật trên HTTP với fixture tổng hợp; Trash mount/sự kiện nút purge/restore/Undo, dữ liệu Unicode/blob/OCR nhiều trang/cache/legacy notes, nguồn khác, rollback abort đọc/xóa/khôi phục, retry API, 2purge đồng thời, tài liệu nhập lại thắng Undo, stale UI/restore thắng purge, hếtTTL, absent/empty/old DB không nâng version và thiếu store bắt buộc từ chối mất dữ liệu, nhãn lỗi en/vi/ko/cài đặt không đổi/BroadcastChannel. Harness abort ban đầu ném TransactionInactive do tiêm lỗi đồng bộ, đã sửa riêng harness sang microtask rồi chạy lại; không vá app né test.3JS syntax và diff phạm vi kiểm riêng. Chưa chạy extension thật/CSP/profile/ảnh1512+390/crop4×/tệp PDF–Office–OCR thực/Firefox; không lấy HTTP làm nghiệm thu. Undo tạm RAM, lỗi storage lúc Undo báo lỗi nhưng không có phục hồi bền vững sau reload; cần phase journal.
 
 **2026-11-26 | v3.5.673 | Arena sửa:**
 
@@ -379,10 +378,3 @@ Nhật ký cũ: `docs/changelog/ocr-clean-base-history.md`.
 - Phạmvi:responsive.css,responsive-nav.js,keepit-bar.js(notesdetailintegration),manifest,docs. CSSnguồn642,highlights-notes.js,Documents641giữnguyên;khôngCRUD/storage/Settings/PHONE/RAIL.
 - QA:401/401focusedChromiumHTTP+API/protocol/topframeshim:650/641/518/283×696,800×1100,650×950,sángtối,longtitle/clippingbaseline,sourcegeometryexact,header/buttons/filtersnotoverlap,fillviewport,internalbottomstable/grid-list/colorfilter/Back/Enter/rotation;2realJSON(1+37annotations)192checksriêng:exactcount,reachlastnote,noouterjump,exportmenu,back.18/18smoke:omitKeepitbarJSfixturechỉserver→fallback283/rail650/footer,5routevàDocumentsframe1125=ceil1124.906.162/162Documents641rerun:resize/bottom/theme/route/idle/growfixture/importDOCX/viewer/filter;errorsparent/child[]. KhôngcoiHTTPshimgiốngunpacked/CSP/device/crop4×.
 - PointerHTTP650:longtitleđủ3dòngsauclick;dùng37notethật40trustedwheel→lastnotefullyvisible,notesListscrollTop2573=max2573,barfoldbottom0/panel636,headergiữy,backvềnguồn,errors[]. Artifactui-final-401.json,smoke-18.json,documents-regression-162.json,pointer-long-title.json,pointer-user37-bottom/back.jsontrongqa643. LượtQAđầusettingsthemecậpnhậttrướcsnapshotbịinitxóafixture→đợiloadrồiinject;khôngphảilỗiapp. Lượt950bắtbarfeedbackthậtđãfix;khôngchỉnớiassertion.2fileuploadđốichiếuSHAnguyênbyte,chỉcopylocalQA/khôngGitHub/package.
-
-**2026-11-26 | v3.5.642 | Arena sửa:**
-
-- Tóm tắt: bỏ minimum650 và stacked panels dưới680 của Highlights & Notes; ngang hai cột co giãn bằng cao, dọc cao>rộng dùng list→detail nhất quán. Workspace clamp360–560px theo100dvh-240px. Nguồn rỗng/lọc không kết quả hiện thông báo dịch sẵn, giữa vùng thoáng; note list rỗng không chiếm khoảng trước empty state. Giữ cuộn bên trong và notes detail display:flex; footer detail luôn sau workspace.
-- Phạm vi: CSS embedded/responsive, controller Notes trong responsive-nav, renderSources, manifest và docs. Không đổi shared PHONE/RAIL, Settings, Documents641/Keepitbar640, storage hay CRUD.
-- Kiểm tra:209/209ChromiumHTTPactualDashboard+API/protocol/topframeshim,8viewport1238×696/641×696/518×696/283×696/800×1100/994×696/696×696/518×400,sángtối,rỗng/150fixture/filteredempty/nhãnen-vi-ko/list→detail→back/Enter/xoayngang;notesoverflowauto,sourceoverflowauto,equalheight,footerdướidetail,errors[]. MediaorientationportraitcònbaoquátvuôngnênNotesdùngaspect-ratio<1/1đúngquyướccao>rộng;Settingskhôngđổi. Pointer641bấmnguồn,cuộn8wheelsteps từhighlight29→9 (chờrevealhiện),header/panelkhôngdiđộng,backvềlist,errors[]. Bắtfooterauto-placementnhảylêntrướcworkspacekhiẩncácpanelđầu,đãđặtgrid-row1workspace/2footerchỉdetail. TestfootercầnscopetrongH&NthayvìfooterOverviewẩn. Documents641/bar640sourcebyte-identical. KhôngcoiHTTPshimlànghiệmthuunpacked/CSP/thiếtbị/crop4×.
-
