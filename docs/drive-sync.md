@@ -1,37 +1,39 @@
-# Google Drive thủ công — hướng dẫn kỹ thuật687
+# Google Drive thủ công — hướng dẫn kỹ thuật688
 
 ## 1. Phạm vi
 
-Nút thật trong Settings dùng OAuth Google/Supabase hiện có và Drive REST; không dùng connector chat. Không tự đồng bộ. Settings/auth/cache/drafts không vào payload. Tệp gốc mặc định tắt: chỉ web annotations, favorites, learning; bật mới gửi/nhận toàn nhóm Documents/OCR/notes/file. Chưa metadata-only/lazy-download. Gói cũ có thể phải tải cả binary dù phía nhận tắt files.
+Settings dùng OAuth Google/Supabase và Drive REST hiện có; không connector chat/autosync. Tệp gốc OFF vẫn truyền metadata, OCR đã lưu, notes/highlights, vị trí đọc, lifecycle cùng web/favorites/learning; chỉ bỏ binary. Máy thiếu tệp giữ cả family chờ. Không tạo Blob giả/orphan native. Settings/auth/cache/drafts luôn local. Thumbnail chỉ URL HTTP(S) không credential, không binary cache; lỗi ảnh dùng fallback cũ.
 
 ## 2. Điểm vào
 
 | File | Vai trò |
 |---|---|
-| `js/background/auth.js` | PKCE popup riêng xin appData scope; xác minh cùng Supabase ID và email Drive; credential owner. |
-| `js/background/drive-sync.js` | Dashboard-only PREPARE/RUN/CANCEL, REST, immutable bundle. |
-| `js/dashboard/drive-sync.js` | Controller card/dialog cũ, consent riêng kết nối/merge, status/error. |
-| `js/background/sync-scope.js` | Proposal targetDatasetId chỉ khi unbound; confirm CAS, không đổi owner. |
-| `js/background/sync-library.js` | Causal source capture/receive/export và family lifecycle hiện có. |
+| `js/background/auth.js` | Credential owner, consent appData riêng, cùng SupabaseID/email. |
+| `js/background/drive-sync.js` | PREPARE/RUN/CANCEL Dashboard-only, immutable REST; ATTACH local-only. |
+| `js/dashboard/drive-sync.js` | Card/dialog cũ, consent, status và progress có requestId/sequence. |
+| `js/background/sync-library.js` | Capture/receive/export/recover, family waiting/conflict. |
+| `js/dashboard/documents-store.js` | Import commit/notify rồi gọi ATTACH ngoài source lock. |
 
-Load transport sau library, controller trước settings-ui; cả service worker/Firefox scripts. Nhãn chỉ `languages.js`, en/vi/ko; không CSS/permission/key/DB version mới.
+Không đổi permissions/key/DB version. Nhãn en/vi/ko chỉ `languages.js`; CSS chỉ animation progress/reduced-motion.
 
 ## 3. Luồng và định dạng
 
-Connect yêu cầu Keepit login trước, xin riêng `drive.appdata` qua Supabase provider đã cấu hình; không upload/bind. Token Google chỉ trong `KeepitAuth/credentials/drive`, không trả UI, không storage.local/export; không giữ provider refresh token. Hạn bảo thủ50phút, hết hạn/401/403 yêu cầu reconnect; disconnect xóa token, không thu hồi Google consent hoặc xóa data. Logout xóa token và invalidate context; login không tự gán owner.
+Connect xin riêng `drive.appdata`, không bind/upload. Google token chỉ KeepitAuth, không UI/backup; hạn bảo thủ50phút, không refresh token. Logout/disconnect xóa token, không xóa library/remote/rebind owner. Login không tự gán học liệu.
 
-PREPARE list appData metadata, kiểm owner trước network, kiểm dataset, tạo nonce/proposal RAM≤5phút. UI giải thích phạm vi/tài khoản/adoption/xóa/giữ conflicts; Cancel không ghi library. RUN list lại, tải/check envelopes rồi mới confirm unbound/capture context và receive. Hai máy fresh dùng dataset UUID suy ra từ account; máy unbound chọn dataset cloud duy nhất; nhiều/different dataset failclosed. Không rebind library đã có chủ.
+PREPARE kiểm owner trước network, list namespace, đề xuất dataset+nonce≤5phút. Consent riêng trước RUN; Cancel không ghi library. RUN list lại, tải/kiểm envelopes trước adoption, rồi capture/receive/export. Hai máy fresh cùng deterministic dataset; cloud nhiều dataset hoặc bound khác chủ failclosed.
 
-Drive giữ file bất biến `keepit-<packetId>.bin`, appProperties đánh dấu protocol/account/dataset/packetId/contentHash; chỉ GET và POST, không PATCH/DELETE. Bốn byte big-endian header-length + JSON `{schema:1,packet,files:[{sha256,bytes}]}` + các Blob nối tiếp. Inbox schema2 kiểm DAG/hash/binary. Bản lọc files-off giữ toàn lịch sử từng entity thường và rehash packet; không gửi từng mảnh document family.
+appData file bất biến `keepit-<packetId>.bin`, appProperties protocol/account/dataset/packetId/contentHash; chỉ GET/POST. Bốn byte big-endian header-length + JSON `{schema:2,packet,files:[{sha256,bytes}]}` + Blob nối tiếp. Packet schema2 chứa TOÀN events/descriptors, envelope có thể thiếu binary. Schema1 cũ vẫn đòi đủ binary. Kiểm envelope hash/size, từng binary hash kể cả OFF; inbox kiểm canonical/schema/DAG/base/scope. OFF bỏ binary khi áp dụng/xuất, không lọc document events.
 
-Mỗi lượt pull snapshots, capture local trước receive, export union, upload nếu packet chưa có. Gửi đồng thời không ghi đè snapshot của nhau; mất response có thể tạo bản trùng vô hại. Thay đổi phát sinh sau capture chờ lượt sau. Conflicts/candidates durable, cả family bị giữ; status không báo clean success khi còn blocked. Không ACK giả theo timestamp; không sửa marker nguồn bằng Drive response.
+Dedup remote/upload theo contentHash, không packetId: cùng metadata có thể được bổ sung binary sau. Pull/capture/export union không overwrite remote. Receive một phần rồi lỗi không rollback toàn lượt; retry idempotent. Conflicts/blocked và waiting báo riêng.
 
-## 4. Cấu hình và giới hạn
+Sau import đúng hash, ATTACH chỉ sender extension Dashboard/Documents + documentId hợp lệ, bound/current scope; recover đã-consent, không OAuth/network/upload. Warnings chỉ tính imported family; lỗi không undo file đã lưu. Khác bytes cùng tên không attach. Existing exact file được hydrate tại manual receive. Merge không bỏ xung đột người dùng; xem [inbox](sync-inbox.md).
 
-Cùng Google Cloud project của provider Supabase: bật Google Drive API, khai báo scope appData, test-user/audience và callback/redirect hiện có. Không cần client secret mới trong extension. Chưa kiểm cấu hình thực của project từ workspace.
+Progress thực: checking → downloading gói n/N → merging n/N → preparing → uploading. Tổng chưa biết dùng indeterminate; không giả byte%, speed hoặc overall%. RequestId/sequence/sender guard bỏ stale progress; hoàn tất/lỗi/auth change ẩn track.
 
-Giới hạn nền hiện tại:1000events/8MiB JSON/128MiB files mỗi library; bundle≤138MiB/header≤9MiB; mỗi lượt≤256packets/512MiB, request90s. Export toàn DAG, chưa compaction/delta/chunk/cleanup; snapshots tăng quota. Bound/error giữ data, không reset tự động. Nhận một phần rồi lỗi không rollback toàn lượt; retry idempotent. Abort khi auth đổi là best-effort, không thể thu hồi byte server đã nhận. Không E2EE/khôi phục-version UI. Không hứa production-scale hoặc native Firefox/mobile OAuth.
+## 4. Giới hạn
+
+1000events/8MiB JSON/128MiB files/library,64MiB/file; bundle≤138MiB/header≤9MiB;≤256packets/512MiB/lượt, request90s. Toàn DAG/snapshots tích lũy; chưa delta/chunk/compaction/cleanup/full conflict UI/E2EE. OFF vẫn tải cả legacy/full envelope để đọc metadata, chưa selective download. Hash toàn RAM, chưa benchmark scale/latency/quota. MV3 keepalive chỉ khi manual request đang chạy; không scheduler.
 
 ## 5. Xác minh
 
-QA687 ngoài source: production Auth/scope/library/transport với IDB/WebLocks thật, hai HTTP origins riêng và OAuth/Drive REST giả lập; controller với DOM/CSS app hiện có. Kết quả cuối trong PROJECT. Chưa dùng tài khoản Google thật, native MV3 termination, extension screenshots1512/390 sáng-tối/crop4×, hai thiết bị thật, quota/latency thực. Không coi HTTP/mock là native acceptance.
+User đã cấu hình Google và báo687 sync thủ công thành công hai profiles; không yêu cầu cấu hình lại. QA688 dùng production modules/IDB/WebLocks thật, hai HTTP origins nhưng OAuth/REST tổng hợp. Kiểm pending/reload/relay, exact-import/OCR/no network, existing renamed file/two-way notes, thumbnail migration, progress và conflict/lifecycle regressions; số cuối tại PROJECT/release-validation. Chưa assistant unpacked/MV3 termination/Firefox/ảnh1512/390 sáng-tối/crop4×/hai thiết bị thật. Không dùng mock làm native acceptance.

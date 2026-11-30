@@ -66,16 +66,10 @@
     const h=await P.hash({application:'keepit-drive-manual-v1',accountId:access.accountId});
     return h.slice(0,8)+'-'+h.slice(8,12)+'-4'+h.slice(13,16)+'-8'+h.slice(17,20)+'-'+h.slice(20,32);
   }
-  async function select(packet,blobs,files){
-    if(files)return {packet,blobs};
-    // Preserve complete causal histories for ordinary entities; exclude whole document families.
-    const events=packet.events.filter(e=>e.record.entityType!=='document'&&!e.record.parentId);
-    const body={schema:2,scope:packet.scope,events,files:[]};
-    return {packet:{...body,packetId:await P.hash(body)},blobs:[]};
-  }
+  function select(packet,blobs,files){return {packet,blobs:files?blobs:[]};}
   async function encode(out){
     const files=out.blobs.map(item=>({sha256:item.sha256,bytes:item.blob.size}));
-    const header=new TextEncoder().encode(JSON.stringify({schema:1,packet:out.packet,files}));
+    const header=new TextEncoder().encode(JSON.stringify({schema:2,packet:out.packet,files}));
     if(header.byteLength>HEADER)fail('driveLimit');
     const size=new Uint8Array(4);new DataView(size.buffer).setUint32(0,header.byteLength);
     const result=new Blob([size,header,...out.blobs.map(b=>b.blob)],{type:'application/octet-stream'});
@@ -87,19 +81,22 @@
     if(length>HEADER||length+4>blob.size)fail('driveFormat');
     let header;try{header=JSON.parse(await blob.slice(4,length+4).text());}catch{fail('driveFormat');}
     const packet=header?.packet;
-    if(header?.schema!==1||!Array.isArray(header.files)||header.files.length>1000||!packet||packet.schema!==2||packet.scope?.accountId!==access.accountId||packet.scope?.datasetId!==id||packet.scope?.datasetEpoch!==1||packet.packetId!==row.appProperties.packetId||!Array.isArray(packet.events)||packet.events.length>1000||!Array.isArray(packet.files))fail('driveFormat');
+    if(![1,2].includes(header?.schema)||!Array.isArray(header.files)||header.files.length>1000||!packet||packet.schema!==2||packet.scope?.accountId!==access.accountId||packet.scope?.datasetId!==id||packet.scope?.datasetEpoch!==1||packet.packetId!==row.appProperties.packetId||!Array.isArray(packet.events)||packet.events.length>1000||!Array.isArray(packet.files))fail('driveFormat');
     const {packetId,...body}=packet;if(await P.hash(body)!==packetId)fail('driveFormat');
     let offset=length+4;const blobs=[],seen=new Set();
     for(const file of header.files){
       if(!HASH.test(file.sha256)||seen.has(file.sha256)||!Number.isSafeInteger(file.bytes)||file.bytes<0||offset+file.bytes>blob.size)fail('driveFormat');
       const descriptor=packet.files.find(d=>d.sha256===file.sha256);
       if(!descriptor||descriptor.bytes!==file.bytes)fail('driveFormat');
-      blobs.push({sha256:file.sha256,blob:blob.slice(offset,offset+file.bytes)});offset+=file.bytes;seen.add(file.sha256);
+      const original=blob.slice(offset,offset+file.bytes);
+      if(await digest(original)!==file.sha256)fail('driveFormat');
+      blobs.push({sha256:file.sha256,blob:original});offset+=file.bytes;seen.add(file.sha256);
     }
-    if(offset!==blob.size||seen.size!==packet.files.length)fail('driveFormat');return {packet,blobs};
+    if(offset!==blob.size||(header.schema===1&&seen.size!==packet.files.length))fail('driveFormat');return {packet,blobs};
   }
-  async function prepare(includeFiles){
+  async function prepare(includeFiles,progress){
     if(typeof includeFiles!=='boolean')fail('driveFormat');
+    progress('checking');
     const access=await LHN_AUTH.driveAccess(),state=await KeepitSyncScope.inspect();
     await dataset([],state,access); // Reject another local owner before querying their Drive namespace.
     const rows=await listing(access),id=await dataset(rows,state,access);
@@ -108,28 +105,31 @@
     proposal={nonce:crypto.randomUUID(),access,datasetId:id,binding,includeFiles,expires:Math.min(Date.now()+300000,access.expires)};
     return {nonce:proposal.nonce,email:access.email,adopting:!!binding,remotePackets:rows.length,includeFiles};
   }
-  async function run(nonce){
+  async function run(nonce,progress){
     const plan=proposal;proposal=null;
     if(!plan||plan.nonce!==nonce||plan.expires<=Date.now())fail('driveConsent');
-    const access=plan.access;alive(access);
+    const access=plan.access;alive(access);progress('checking');
     const state=await KeepitSyncScope.inspect(),rows=await listing(access),id=await dataset(rows,state,access);
     if(id!==plan.datasetId)fail('driveConsent');
     // Download and check envelopes before binding/applying. A failure is safe to retry.
-    const packets=[],seen=new Set();
-    for(const row of rows){
-      if(seen.has(row.appProperties.packetId))continue;
+    const packets=[],seen=new Set(),unique=rows.filter(row=>{const h=row.appProperties.contentHash;if(seen.has(h))return false;seen.add(h);return true;});
+    progress('downloading',0,unique.length);
+    for(const row of unique){
       const blob=await request(access,API+'files/'+encodeURIComponent(row.id)+'?alt=media',{},true);
-      const out=await decode(blob,row,access,id);packets.push(await select(out.packet,out.blobs,plan.includeFiles));seen.add(row.appProperties.packetId);
+      const out=await decode(blob,row,access,id);packets.push(select(out.packet,out.blobs,plan.includeFiles));progress('downloading',packets.length,unique.length);
     }
     alive(access);
     if(plan.binding)await KeepitSyncScope.confirmBinding(plan.binding);
     const context=await KeepitSyncScope.capture(),library=await KeepitSyncLibrary.open(context);
     try{
-      for(const out of packets){alive(access);await KeepitSyncScope.validate(context);await library.receive(out.packet,out.blobs,context);}
+      progress('merging',0,packets.length);let merged=0;
+      for(const out of packets){alive(access);await KeepitSyncScope.validate(context);await library.receive(out.packet,out.blobs,context);progress('merging',++merged,packets.length);}
+      progress('preparing');
       alive(access);const all=await library.export(context),out=await select(all.packet,all.blobs,plan.includeFiles);
       let uploaded=false;
-      if(!rows.some(row=>row.appProperties.packetId===out.packet.packetId)){
-        const blob=await encode(out),hash=await digest(blob),boundary='keepit-'+crypto.randomUUID();
+      const blob=await encode(out),hash=await digest(blob);
+      if(!rows.some(row=>row.appProperties.contentHash===hash)){
+        progress('uploading');const boundary='keepit-'+crypto.randomUUID();
         const metadata={name:'keepit-'+out.packet.packetId+'.bin',parents:['appDataFolder'],appProperties:{keepitManual:'1',accountId:access.accountId,datasetId:id,packetId:out.packet.packetId,contentHash:hash}};
         const body=new Blob(['--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',JSON.stringify(metadata),'\r\n--'+boundary+'\r\nContent-Type: application/octet-stream\r\n\r\n',blob,'\r\n--'+boundary+'--\r\n']);
         alive(access);await KeepitSyncScope.validate(context);
@@ -137,18 +137,38 @@
         if(typeof created?.id!=='string'||!created.id)fail('driveFormat');uploaded=true;
       }
       alive(access);await KeepitSyncScope.validate(context);
-      return {completedAt:Date.now(),received:packets.length,uploaded,conflicts:all.conflicts.length,blocked:all.blocked.length,includeFiles:plan.includeFiles};
+      return {completedAt:Date.now(),received:packets.length,uploaded,conflicts:all.conflicts.length,blocked:all.blocked.length,waiting:all.waiting.length,includeFiles:plan.includeFiles};
     }finally{await library.close();}
   }
   async function handle(message,sender){
-    if(!['KEEPIT_DRIVE_PREPARE','KEEPIT_DRIVE_RUN','KEEPIT_DRIVE_CANCEL'].includes(message?.type))return;
-    if(sender?.id!==browser.runtime.id||sender.url?.split(/[?#]/,1)[0]!==browser.runtime.getURL('pages/dashboard.html'))return {ok:false,error:'authForbidden'};
+    if(!['KEEPIT_DRIVE_PREPARE','KEEPIT_DRIVE_RUN','KEEPIT_DRIVE_CANCEL','KEEPIT_DRIVE_ATTACH'].includes(message?.type))return;
+    const page=sender?.url?.split(/[?#]/,1)[0];
+    const allowed=message.type==='KEEPIT_DRIVE_ATTACH'?['pages/dashboard.html','pages/documents.html']:['pages/dashboard.html'];
+    if(sender?.id!==browser.runtime.id||!allowed.some(path=>page===browser.runtime.getURL(path)))return {ok:false,error:'authForbidden'};
+    if(message.type==='KEEPIT_DRIVE_ATTACH'){
+      // Replay only already-consented, durable data after local import. No token/network/upload.
+      if(!HASH.test(message.documentId))return {ok:false,error:'driveFormat'};
+      try{
+        const state=await KeepitSyncScope.inspect();if(state.status!=='bound')return {ok:true,skipped:true};
+        const context=await KeepitSyncScope.capture(),library=await KeepitSyncLibrary.open(context);
+        try{
+          const result=await library.recover(context),id=message.documentId;
+          const belongs=item=>item.key[0]==='document'?item.key[1]===id:item.documentId===id||item.projection?.record?.parentId===id||item.candidates?.some(c=>c.record.parentId===id)||item.projection?.conflict?.candidates?.some(c=>c.record.parentId===id);
+          return {ok:true,waiting:result.waiting.includes(id)?1:0,blocked:result.blocked.filter(belongs).length,conflicts:result.conflicts.filter(belongs).length};
+        }finally{await library.close();}
+      }catch(error){return {ok:false,error:error.code||'driveFailed'};}
+    }
     if(busy)return {ok:false,error:'driveBusy'};
     if(message.type==='KEEPIT_DRIVE_CANCEL'){proposal=null;return {ok:true};}
     busy=true;
     // MV3 keepalive during an explicitly requested manual transfer only; not a scheduler.
     const timer=setInterval(()=>{browser.runtime.getPlatformInfo?.().catch(()=>{});},20000);
-    try{return {ok:true,...await (message.type==='KEEPIT_DRIVE_PREPARE'?prepare(message.includeFiles):run(message.nonce))};}
+    const requestId=typeof message.requestId==='string'&&UUID.test(message.requestId)?message.requestId:null;
+    let sequence=0;
+    const progress=(phase,completed=0,total=0)=>{
+      if(requestId)browser.runtime.sendMessage({type:'KEEPIT_DRIVE_PROGRESS',requestId,sequence:++sequence,phase,completed,total}).catch(()=>{});
+    };
+    try{return {ok:true,...await (message.type==='KEEPIT_DRIVE_PREPARE'?prepare(message.includeFiles,progress):run(message.nonce,progress))};}
     catch(error){return {ok:false,error:error.authCode||error.code||'driveFailed'};}
     finally{clearInterval(timer);busy=false;}
   }

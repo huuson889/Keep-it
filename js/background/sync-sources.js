@@ -62,6 +62,17 @@
           if(state)fail('incoming-native-alias');
           return {group:a.group,store:a.store,id:a.id,value:undefined,state:null,checkpoint:null,record:null};
         }
+        async function reviseThumbnail(row){
+          if(row.group!=='annotations'||row.record.entityType!=='annotation')fail('incoming-projection-migration');
+          const db=dbs.annotations;
+          await new Promise((resolve,reject)=>{
+            const tx=db.transaction(['annotations',B.STATE,B.OUTBOX],'readwrite');let error;
+            tx.oncomplete=resolve;tx.onabort=tx.onerror=()=>reject(error||tx.error||new Error('incoming-projection-migration'));
+            const r=tx.objectStore('annotations').get(row.id),state=tx.objectStore(B.STATE).get(row.state.key);
+            state.onsuccess=()=>{try{alive(ctx);if(!equal(r.result,row.value)||!equal(state.result,row.state))fail('incoming-stale-source');B.mark(tx,'annotation',row.id,{deleted:row.record.operation==='delete',parentId:row.record.parentId});}catch(e){error=e;tx.abort();}};
+          });
+          row.state=await request(db.transaction(B.STATE).objectStore(B.STATE).get(row.state.key));
+        }
         function entryFor(row,record,heads,changed){return {key:[record.entityType,row.id],expectedState:row.state||null,changed,source:record.entityId.startsWith('web:')?{url:record.entityId.slice(4)}:undefined,
           checkpoint:{library:'library',scope:scope(ctx),heads:structuredClone(heads),record:structuredClone(record)}};}
         async function idbCommit(row,next,entry,blob){
@@ -172,7 +183,7 @@
           maps.lifecycle.set(id,await request(documents.transaction('lifecycle').objectStore('lifecycle').get(id)));
           return prepared.map(p=>p.item.key);
         }
-        return await run({rows,locate,commit,commitFamily,maps});
+        return await run({rows,locate,commit,commitFamily,maps,reviseThumbnail});
       }finally{annotations.close();documents.close();}
     }));
   }

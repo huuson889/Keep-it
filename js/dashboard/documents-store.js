@@ -124,6 +124,8 @@
       });
     });
     notify(meta.id);
+    try{return await globalThis.LHN_MESSAGING?.sendMessage({type:'KEEPIT_DRIVE_ATTACH',documentId:meta.id});}
+    catch{return {ok:false,error:'driveAttachRetry'};}
   }
   async function fingerprint(blob) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))].map(x => x.toString(16).padStart(2, '0')).join(''); }
   const forgetMigratedNote = id => write(['notes'], tx => { track(tx, 'notes', { id }, true); tx.objectStore('notes').delete(id); });

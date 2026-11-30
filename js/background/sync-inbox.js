@@ -41,7 +41,7 @@
     if(expected.files.reduce((sum,file)=>sum+file.bytes,0)>128*1024*1024)fail('inbox-file-budget');
     return expected;
   }
-  async function open(slot,context) {
+  async function open(slot,context,{deferredFiles=false}={}) {
     context=clone(context);
     if(typeof slot!=='string'||!/^[a-z0-9-]{1,48}$/.test(slot))fail('inbox-slot');
     await KeepitSyncScope.validate(context);alive(context);
@@ -91,11 +91,12 @@
       const verified=[];
       for(const file of packet.files){
         const blob=provided.get(file.sha256)||files.get(file.sha256)?.blob;
+        if(!(blob instanceof Blob)&&deferredFiles&&!provided.has(file.sha256)&&!files.has(file.sha256))continue;
         if(!(blob instanceof Blob)||blob.size!==file.bytes||await P.digest(await blob.arrayBuffer())!==file.sha256)fail('inbox-missing-or-corrupt-blob');
         if(!files.has(file.sha256)||provided.has(file.sha256))verified.push({id:file.sha256,bytes:file.bytes,mime:file.mime,blob:new Blob([blob],{type:file.mime})});
       }
       const seenReceipt=snap.receipts.find(row=>row.id===packet.packetId);
-      if(seenReceipt)return {duplicate:true,result:{packetId:packet.packetId,applied:0,duplicate:true,conflicts:seenReceipt.conflicts},verified:[]};
+      if(seenReceipt)return {duplicate:true,revision:owner.revision,result:{packetId:packet.packetId,applied:0,duplicate:true,conflicts:seenReceipt.conflicts},verified};
       const evaluation=M.evaluator(events),pending=[],added=[],changed=new Set();
       for(const event of packet.events){
         const old=events.get(event.opId);
@@ -113,8 +114,13 @@
           for(const parent of event.parents)for(const id of evaluation.ancestors(parent)){
             const ancestor=events.get(id);if(ancestor.replicaId===event.replicaId&&ancestor.seq>=event.seq)fail('inbox-causal-sequence');
           }
-          const base=evaluation.project(event.parents);
-          if(await P.hash(base)!==event.baseHash)fail('inbox-unverified-base');
+          let base=evaluation.project(event.parents);
+          if(await P.hash(base)!==event.baseHash){
+            // Preserve explicit resolutions authored before same-original import coalescing.
+            const legacy=event.intent==='resolve'?M.evaluator(events,{sameOriginals:false}).project(event.parents):null;
+            if(!legacy?.conflict||await P.hash(legacy)!==event.baseHash)fail('inbox-unverified-base');
+            base=legacy;
+          }
           let intent=base.conflict?'resolve':event.record.operation==='delete'?'delete':base.record?.operation==='delete'?'restore':'edit';
           if(event.intent!==intent)fail('inbox-intent');
           if(base.record&&base.record.parentId!==event.record.parentId)fail('inbox-reparent');
@@ -174,7 +180,13 @@
     }
     async function receiveLocked(input,blobs,ctx,local=false) {
       const packet=await packetWire(input,ctx),snap=await snapshot(),planned=await plan(packet,blobs,snap,ctx,local);alive(ctx);
-      if(planned.duplicate)return planned.result;
+      if(planned.duplicate){
+        if(planned.verified.length)await transaction(['files'],planned.revision,ctx,(tx,owner)=>{
+          for(const file of planned.verified)tx.objectStore('files').put(file);
+          tx.objectStore('meta').put({...owner,revision:owner.revision+1});
+        });
+        return planned.result;
+      }
       await transaction(['files','inbox'],planned.revision,ctx,tx=>{
         for(const file of planned.verified)tx.objectStore('files').put(file);
         tx.objectStore('inbox').put({id:packet.packetId,packet,local});
@@ -205,7 +217,11 @@
       export:ctx=>invoke(ctx,async active=>{
         const snap=await snapshot();identity(snap,active);
         const packet=await packetFor(snap.events.map(row=>row.event),scope);await packetWire(packet,active);
-        return {packet,blobs:packet.files.map(file=>{const found=snap.files.find(row=>row.id===file.sha256);if(!found)fail('inbox-missing-blob');return {sha256:file.sha256,blob:found.blob};})};
+        const blobs=[],missingFiles=[];
+        for(const file of packet.files){const found=snap.files.find(row=>row.id===file.sha256);
+          if(!found){if(!deferredFiles)fail('inbox-missing-blob');missingFiles.push(file);}else blobs.push({sha256:file.sha256,blob:found.blob});
+        }
+        return {packet,blobs,...(deferredFiles?{missingFiles}:{})};
       }),
       seed680:(prepared,ctx)=>{const input=clone(prepared);return invoke(ctx,async active=>{
         const manifest=input?.manifest;exact(manifest,['schema','batchId','scope','operations']);exact(manifest.scope,['accountId','installationId','datasetId','datasetEpoch']);

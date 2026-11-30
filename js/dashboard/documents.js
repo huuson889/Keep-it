@@ -163,7 +163,7 @@ async function openPdfFromUrl(url,fileAccessDenied=false){
    khung chỉ báo từng bước. */
 function importNote(payload){if(!EMBEDDED||parent===window)return;try{parent.postMessage({type:'KEEPIT_DOCUMENTS_IMPORT_STEP',...payload},location.origin);}catch{}}
 async function importFiles(files){
- const outcome={added:0,skipped:0,error:'',documentId:''};
+ const outcome={added:0,skipped:0,error:'',documentId:''};let attachWarning=false;
  if(loading){outcome.error='documentsBusy';return outcome;}
  loading=true;ttsStop();const cycle=++importCycle;let first=null,firstEngine=null;
  try{
@@ -178,11 +178,11 @@ async function importFiles(files){
     engine=await KeepitDocumentRenderers.prepare(file,type,{password:reason=>{importNote({phase:'password'});return askPassword(reason,file.name);},check,progress:n=>{$('#oFill').style.width=Math.round(n*95)+'%';importNote({phase:'progress',percent:Math.round(n*95)});}});check();
     let thumbnail='';try{if(!engine.passwordProtected)thumbnail=await engine.thumbnail();}catch{}
     const pages=engine.pages,meta={id,name:file.name,title:file.name.replace(/\.[^.]+$/,''),type,image:type==='image',format:extOf(file.name).toUpperCase(),bytes:file.size,pages:pages.length,at:1,opened:Date.now(),imported:Date.now(),width:pages[0].width,height:pages[0].height,scan:type!=='image'&&!pages.some(p=>p.texts.length),hl:0,notes:0,thumbnail,thumbnailVersion:thumbnail?KeepitDocumentRenderers.thumbnailVersion:0};
-    importNote({phase:'save'});$('#oSteps').innerHTML=`<li class="done"><i>✓</i>${t('saving')}</li>`;check();await Store.importFile(meta,file);outcome.added++;check();if(!first){first=id;firstEngine=engine;engine=null;}$('#oFill').style.width='100%';
+    importNote({phase:'save'});$('#oSteps').innerHTML=`<li class="done"><i>✓</i>${t('saving')}</li>`;check();const attached=await Store.importFile(meta,file);attachWarning||=attached?.ok===false||!!attached?.blocked||!!attached?.conflicts;outcome.added++;check();if(!first){first=id;firstEngine=engine;engine=null;}$('#oFill').style.width='100%';
    }catch(error){if(cycle===importCycle){const raw=String(error?.message||error||'');if(!/cancel/i.test(raw))outcome.error=outcome.error||raw||'documentsBadFile';showError(error,file.name);}}finally{engine?.dispose();showModal('#openWrap',false);}
   }
   if(first&&cycle===importCycle){await refreshLibrary();filter='all';renderLibrary();const prepared=firstEngine;firstEngine=null;if(await openViewer(first,'orig',prepared))outcome.documentId=first;}
- }finally{firstEngine?.dispose();loading=false;showModal('#openWrap',false);try{await refreshLibrary();}catch{}}
+ }finally{firstEngine?.dispose();loading=false;showModal('#openWrap',false);try{await refreshLibrary();}catch{}if(attachWarning)toast(t('driveAttachRetry'));}
  return outcome;
  function check(){if(cycle!==importCycle)throw new Error('cancelled');}
 }

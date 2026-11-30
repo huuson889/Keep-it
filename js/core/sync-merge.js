@@ -4,7 +4,36 @@
   const P = globalThis.KeepitSyncPayload;
   const fail = code => { throw Object.assign(new Error(code), { code }); };
   const equal = (a,b) => P.canonical(a) === P.canonical(b);
-  function evaluator(events) {
+  // Re-importing byte-identical originals on separate devices is the same document,
+  // not two different documents. Only default import metadata may coalesce without
+  // ancestry. Divergent custom titles, reading positions or lifecycle stay conflicts.
+  function sameOriginal(records,heads){
+    const first=records[0],id=first.entityId;
+    if(!/^[a-f0-9]{64}$/.test(id)||records.some(r=>r.entityType!=='document'||r.entityId!==id||r.operation!=='upsert'||r.data.file.sha256!==id||!equal(r.data.file,first.data.file)))return null;
+    const values=records.map(r=>r.data),data={},baseName=name=>String(name||'').replace(/\.[^.]+$/,''),root=i=>!heads[i].parents.length&&heads[i].intent==='edit';
+    const deleted=[...new Set(values.map(d=>Number(d.deletedAt)||0))],trashed=deleted.filter(Boolean);
+    if(trashed.length>1)return null;
+    if(deleted.length>1&&values.some((d,i)=>!d.deletedAt&&(!root(i)||(d.at||1)>1||(d.title&&d.title!==baseName(d.name)&&d.title!==d.name))))return null;
+    const titles=[...new Set(values.filter(d=>d.title&&d.title!==baseName(d.name)&&d.title!==d.name).map(d=>d.title))];
+    const positions=[...new Set(values.map(d=>d.at).filter(at=>Number.isFinite(at)&&at>1))];
+    if(titles.length>1||positions.length>1)return null;
+    // A default-looking value can also be a deliberate reset. Only a pristine
+    // independent import may yield its default to the other device's edit.
+    if(titles.length&&values.some((d,i)=>!root(i)&&d.title!==titles[0]))return null;
+    if(positions.length&&values.some((d,i)=>!root(i)&&(d.at||1)!==positions[0]))return null;
+    const ignored=new Set(['title','at','opened','imported','updatedAt','deletedAt']);
+    for(const key of [...new Set(values.flatMap(d=>Object.keys(d)))].sort()){
+      if(ignored.has(key))continue;
+      const variants=values.filter(d=>Object.hasOwn(d,key)).map(d=>d[key]);
+      if(key!=='name'&&variants.some(v=>!equal(v,variants[0])))return null;
+      data[key]=structuredClone(variants.sort((a,b)=>P.canonical(a)<P.canonical(b)?-1:P.canonical(a)>P.canonical(b)?1:0)[0]);
+    }
+    if(values.some(d=>Object.hasOwn(d,'title')))data.title=titles[0]||baseName(data.name);
+    if(values.some(d=>Object.hasOwn(d,'at')))data.at=positions[0]||1;
+    if(trashed[0])data.deletedAt=trashed[0];
+    const record={...first,data};try{return P.validate(record);}catch{return null;}
+  }
+  function evaluator(events,{sameOriginals=true}={}) {
     const ancestry = new Map(), heights = new Map(), memo = new Map(), visiting = new Set();
     function ancestors(id, depth = 0) {
       if (ancestry.has(id)) return ancestry.get(id);
@@ -40,7 +69,7 @@
           const conflict = (reason,fields=[]) => ({ record:null, conflict:{ reason, fields, base:base.record,
             candidates:heads.map((opId,index)=>({opId,record:records[index]})) } });
           if (base.conflict) value = conflict('unresolved-common-base');
-          else if (!base.record) value = conflict('concurrent-create');
+          else if (!base.record) {const joined=sameOriginals?sameOriginal(records,heads.map(id=>events.get(id))):null;value=joined?{record:joined,conflict:null}:conflict('concurrent-create');}
           else if (records.some(record=>record.operation==='delete')) value = conflict('delete-edit');
           else if (base.record.operation==='delete') value = conflict('concurrent-restore');
           else {

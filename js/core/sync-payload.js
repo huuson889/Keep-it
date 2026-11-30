@@ -78,6 +78,8 @@
       if (value === undefined || value === null) fail('payload-missing-source');
       if (type === 'annotation') {
         data = pick(noteFields)(value);
+        // Only public HTTP(S) thumbnail references travel, never data URLs/cache or credential-bearing URLs.
+        if(value.thumbnailUrl){try{data.thumbnailUrl=url(value.thumbnailUrl);}catch{}}
         if (value.documentAnchor) { data.documentAnchor = anchor(value.documentAnchor); if (!data.documentAnchor.documentId || data.documentAnchor.documentId !== parentId) fail('payload-anchor'); data.source = { kind:'document', documentId:data.documentAnchor.documentId }; }
         else data.source = { kind:'web', url:url(value.url) };
         if (value._keepitDocumentTrash) data.parentDeleted = true;

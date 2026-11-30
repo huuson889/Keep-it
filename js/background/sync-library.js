@@ -13,7 +13,7 @@
   }
   async function open(context){
     const initial=structuredClone(context);await KeepitSyncScope.validate(initial);
-    const replica=await I.open('library',initial);let closed=false;
+    const replica=await I.open('library',initial,{deferredFiles:true});let closed=false;
     const locked=(ctx,run)=>{
       const active=structuredClone(ctx);
       return navigator.locks.request('keepit-sync-library:v1',async()=>{
@@ -25,7 +25,11 @@
       const before=await replica.export(ctx),events=new Map(before.packet.events.map(e=>[e.opId,e])),evaluate=M.evaluator(events),wire=[],blobs=new Map(),selected=[];
       for(const row of sources.rows){
         if(equal(row.checkpoint?.record,row.record))continue;
-        const old=events.get(row.state.opId);
+        let old=events.get(row.state.opId);
+        if(old&&!equal(old.record,row.record)&&row.record.entityType==='annotation'){
+          const withoutThumb=value=>{const next=structuredClone(value);if(next?.data)delete next.data.thumbnailUrl;return next;};
+          if(equal(withoutThumb(old.record),withoutThumb(row.record))){await sources.reviseThumbnail(row);old=null;}
+        }
         if(old){if(!equal(old.record,row.record))fail('library-untracked-source-mutation');selected.push({row,heads:[old.opId]});continue;}
         const parents=[...(row.checkpoint?.heads||[])].sort(),base=evaluate.project(parents);
         if(base.conflict)fail('library-unresolved-local-base');
@@ -41,7 +45,13 @@
       return wire.length;
     }
     async function apply(ctx,sources){
-      const state=await replica.state(ctx),out=await replica.export(ctx),files=new Map(out.blobs.map(b=>[b.sha256,b.blob])),blocked=[],applied=[];
+      // A matching locally imported file can satisfy previously deferred binary dependencies.
+      const pending=await replica.export(ctx),hydrated=[];
+      for(const descriptor of pending.missingFiles){
+        for(const row of sources.rows)if(row.record.entityType==='document'&&row.record.entityId===descriptor.sha256&&row.blob&&row.record.data?.file?.sha256===descriptor.sha256){hydrated.push({sha256:descriptor.sha256,blob:row.blob});break;}
+      }
+      if(hydrated.length)await replica.receive(pending.packet,hydrated,ctx);
+      const state=await replica.state(ctx),out=await replica.export(ctx),files=new Map(out.blobs.map(b=>[b.sha256,b.blob])),blocked=[],applied=[],waiting=[];
       const families=new Map(),ordinary=[];
       for(const item of state.entities){
         const record=item.projection.record||item.record||item.projection.conflict?.candidates?.[0]?.record;
@@ -52,6 +62,8 @@
         if(items.some(item=>item.projection.conflict)){
           for(const item of items)blocked.push({key:item.key,reason:item.projection.conflict?'conflict':'family-conflict',projection:item.projection});continue;
         }
+        const parent=items.find(item=>item.key[0]==='document')?.projection.record;
+        if(parent?.operation==='upsert'&&!files.has(parent.data.file.sha256)){waiting.push(id);continue;}
         try{applied.push(...await sources.commitFamily(items,files));}
         catch(error){
           // Once the coordinator prepared a journal, do not process any other
@@ -75,7 +87,7 @@
         LHN_ANNOTATIONS.notifyAnnotationsChanged({type:'refresh'});
         KeepitDocumentsStore.changes?.postMessage({documentId:null});
       }
-      return {applied,blocked,conflicts:state.conflicts.map(c=>({key:c.key,heads:c.heads,projectionHash:c.projectionHash,reason:c.reason,fields:c.fields,candidates:c.candidates,base:c.base}))};
+      return {applied,blocked,waiting,conflicts:state.conflicts.map(c=>({key:c.key,heads:c.heads,projectionHash:c.projectionHash,reason:c.reason,fields:c.fields,candidates:c.candidates,base:c.base}))};
     }
     const api={
       capture:ctx=>locked(ctx,async(active,sources)=>{const captured=await capture(active,sources);return {captured,...await apply(active,sources)};}),
