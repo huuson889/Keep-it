@@ -43,18 +43,19 @@
     finally{clearTimeout(timer);clearInterval(fence);}
   }
   async function listing(access){
-    step('listing');
+    step('listing',{namespaceFiltered:true});
+    const owner=String(access.accountId).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
     const rows=[];let pageToken='',pages=0;
     do{
       const url=new URL(API+'files');
-      for(const [key,value]of Object.entries({spaces:'appDataFolder',q:"trashed = false and appProperties has { key='keepitManual' and value='1' }",pageSize:'100',fields:'nextPageToken,incompleteSearch,files(id,size,version,md5Checksum,appProperties)',...(pageToken?{pageToken}:{})}))url.searchParams.set(key,value);
+      for(const [key,value]of Object.entries({spaces:'appDataFolder',q:"trashed = false and appProperties has { key='keepitManual' and value='1' } and appProperties has { key='accountId' and value='"+owner+"' }",pageSize:'100',fields:'nextPageToken,incompleteSearch,files(id,size,version,md5Checksum,appProperties)',...(pageToken?{pageToken}:{})}))url.searchParams.set(key,value);
       step('listing',{page:pages+1});
       const result=await request(access,url.href);
       if(!Array.isArray(result.files)||result.incompleteSearch){step('listing',{hasFiles:Array.isArray(result.files),incompleteSearch:result.incompleteSearch===true});fail('driveFormat','list.response');}
       for(const row of result.files){
         const p=row.appProperties;
         if(!/^[A-Za-z0-9_-]{1,200}$/.test(row.id)||!p||p.accountId!==access.accountId||!UUID.test(p.datasetId)||!HASH.test(p.packetId)||!HASH.test(p.contentHash)||!Number.isSafeInteger(Number(row.size))||Number(row.size)<4||Number(row.size)>MAX){
-          step('listing',{row:rows.length+1,validId:/^[A-Za-z0-9_-]{1,200}$/.test(row.id),hasProperties:!!p,accountMatches:p?.accountId===access.accountId,validDataset:UUID.test(p?.datasetId),validPacket:HASH.test(p?.packetId),validHash:HASH.test(p?.contentHash),validSize:Number.isSafeInteger(Number(row.size))&&Number(row.size)>=4&&Number(row.size)<=MAX});
+          step('listing',{row:rows.length+1,validId:/^[A-Za-z0-9_-]{1,200}$/.test(row.id),hasProperties:!!p,hasAccount:Object.prototype.hasOwnProperty.call(p||{},'accountId'),validAccount:typeof p?.accountId==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(p.accountId),accountMatches:p?.accountId===access.accountId,validDataset:UUID.test(p?.datasetId),validPacket:HASH.test(p?.packetId),validHash:HASH.test(p?.contentHash),validSize:Number.isSafeInteger(Number(row.size))&&Number(row.size)>=4&&Number(row.size)<=MAX});
           fail('driveFormat','list.row');
         }
         rows.push(row);

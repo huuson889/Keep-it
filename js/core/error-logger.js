@@ -43,7 +43,7 @@
     if (!operations.includes(value.operation) || !stages.includes(value.stage)) return null;
     const clean = { operation:value.operation, stage:value.stage, outcome:outcomes.includes(value.outcome) ? value.outcome : "other" };
     if (reasons.includes(value.reason)) clean.reason = value.reason;
-    for (const name of ["hasFiles", "incompleteSearch", "includeFiles", "validId", "hasProperties", "accountMatches", "validDataset", "validPacket", "validHash", "validSize", "datasetMatches", "epochMatches", "packetMatches"]) {
+    for (const name of ["namespaceFiltered", "hasAccount", "validAccount", "hasFiles", "incompleteSearch", "includeFiles", "validId", "hasProperties", "accountMatches", "validDataset", "validPacket", "validHash", "validSize", "datasetMatches", "epochMatches", "packetMatches"]) {
       if (typeof value[name] === "boolean") clean[name] = value[name];
     }
     for (const name of ["page", "row", "remotePackets", "pendingPackets", "downloaded", "cached", "httpStatus", "envelopeSchema", "packetSchema", "events", "binaries", "requires", "requests", "downloadBytes", "downloadPackets", "uploadBytes", "listBytes", "elapsedMs"]) {

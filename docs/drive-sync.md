@@ -1,4 +1,4 @@
-# Google Drive thủ công — hướng dẫn kỹ thuật693
+# Google Drive thủ công — hướng dẫn kỹ thuật694
 
 ## 1. Phạm vi
 
@@ -18,9 +18,9 @@ Nhãn chỉ `languages.js`; CSS chỉ animation progress/reduced-motion.
 
 ## 3. Luồng và định dạng
 
-691 login/signup luôn xin `openid email profile drive.appdata` cùng lượt, không checkbox. Verify `/user`, email Drive và GET appData giới hạn1ID trước atomic session+Drive records trong KeepitAuth. Thiếu/deny scope hoặc lỗi storage không để nửa login. Generation/driveStamp chặn callback sau logout/disconnect. AUTH_CHANGED chỉ phát sau commit để card tự chuyển Sync now. Không bind/upload; reconnect cho phiên cũ/hết hạn giữ kiểm cùng tài khoản. Token local50phút, không provider refresh; logout/disconnect không xóa library/remote.
+691: login/signup xin identity+drive.appdata cùng lượt, verified email/appData probe trước atomic credentials. Logout/disconnect race guards giữ; không auto bind/upload. Token local50phút/no provider refresh; logout không xóa library/remote.
 
-PREPARE kiểm owner trước network, list namespace, đề xuất dataset+nonce≤5phút. 690 trả `requiresConsent`: unbound adoption hoặc originals ON chưa duyệt cho account/dataset/epoch hiện tại. Bound metadata chạy thẳng; client cũ thiếu cờ vẫn hỏi. RUN đòi `confirmed:true` khi cần; Cancel không ghi library. Thành công ON mới lưu `keepitDriveFilesConsent` local, không sync; lỗi lưu chỉ hỏi lại. Nonce/account/scope luôn kiểm lại. RUN list lại, tải/kiểm envelopes trước adoption, rồi capture/receive/export. Hai máy fresh cùng deterministic dataset; cloud nhiều dataset hoặc bound khác chủ failclosed.
+PREPARE kiểm owner trước network, list namespace, đề xuất dataset+nonce≤5phút. 690 trả `requiresConsent`: unbound adoption hoặc originals ON chưa duyệt cho account/dataset/epoch hiện tại. Bound metadata chạy thẳng; client cũ thiếu cờ vẫn hỏi. RUN đòi `confirmed:true` khi cần; Cancel không ghi library. Thành công ON mới lưu `keepitDriveFilesConsent` local, không sync; lỗi lưu chỉ hỏi lại. Nonce/account/scope luôn kiểm lại. 694: cả PREPARE/RUN list chỉ namespace `accountId` hiện hành (escape quote/backslash trong q); owner response/body vẫn kiểm, không tự đổi chủ/nhận gói thiếu owner. Gói ngoài namespace giữ nguyên, không tự restore/migrate. RUN list lại, tải/kiểm envelopes trước adoption, rồi capture/receive/export. Hai máy fresh cùng deterministic dataset; cloud nhiều dataset hoặc bound khác chủ failclosed.
 
 692: appData file bất biến, chỉ GET/POST. Bốn byte big-endian header-length + JSON `{schema:3,packet,files,requires}` + Blob; packet/event schema2 không đổi. `requires` là contentHash các envelope DAG leaves hiện tại. Máy mới sắp topo trước receive; thiếu/cycle failclosed trước adoption/apply. 692 đọc envelope1/2 cũ; **cập nhật mọi profile lên692** trước sync:691 từ chối schema3.
 
@@ -30,7 +30,7 @@ Delta chỉ events chưa nằm trong cloud và binary chưa có (ON); bổ sung 
 
 Sau import đúng hash, ATTACH chỉ sender extension Dashboard/Documents + documentId hợp lệ, bound/current scope; recover đã-consent, không OAuth/network/upload. Warnings chỉ tính imported family; lỗi không undo file đã lưu. Khác bytes cùng tên không attach. Existing exact file được hydrate tại manual receive.689 bổ sung causal repair cho independent DOCX import khác layout và cached conflict cũ; manual sync thử lại không cần reimport/bật originals. Không xóa history hoặc ghi đè conflict thật; [library](sync-library.md). Merge không bỏ xung đột người dùng; xem [inbox](sync-inbox.md).
 
-Progress theo pha/count thực, không giả byte%/speed. RequestId/sequence/sender guard bỏ stale progress.
+Progress pha/count thực; RequestId/sequence/sender guard.
 
 ## 4. Giới hạn
 
@@ -38,4 +38,4 @@ Progress theo pha/count thực, không giả byte%/speed. RequestId/sequence/sen
 
 ## 5. Xác minh
 
-693: Giới thiệu→Xuất log xuất JSON format2/appVersion và tối đa200entries. Drive ghi PREPARE/RUN outcome, stage/reason enum, HTTP/counters/timing, validity/match booleans và row ordinal; không token/email/ID/hash/nội dung. Logger/export sanitizer chung, storage lỗi không đổi sync outcome. Đây là bản chẩn đoán lỗi Drive thực của user, chưa xác định root cause. QA kiểm lỗi listing/decode/dependency, privacy/storage và nút Dashboard thật qua HTTP1512/390; OAuth/runtime/REST giả lập. Chưa unpacked/Google thật/MV3/Firefox/ảnh/crop4×. Benchmark69230notes+~2MiBPDF: no-change0bodybytes; edit/receive1,001bytes; không phải latency Google thật.
+693: Giới thiệu→Xuất log xuất JSON format2/appVersion và tối đa200entries. Drive ghi PREPARE/RUN outcome, stage/reason enum, HTTP/counters/timing, validity/match booleans và row ordinal; không token/email/ID/hash/nội dung. Logger/export sanitizer chung, storage lỗi không đổi sync outcome. Hai log693: HTTP200/list.row/accountMatches=false,0body/upload. Query cũ lấy chung mọi owner làm lượt dừng;694 lọc namespace, không chứng minh owner cũ bị thiếu hay đổi ID. QA tái hiện693→694 hai HTTP profiles+cloud namespaceB; không nhập/sửa góiB/ownerless,300foreign không chạm cap, own malformed/local owner guard giữ. Hồi quy tại PROJECT. Chưa unpacked/Google thật/MV3/Firefox/ảnh/crop4×. Benchmark692 giữ delta, không phải latency Google thật.

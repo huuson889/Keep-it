@@ -29,7 +29,7 @@ Core cung cấp polyfill, defaults/config, settings, messaging, ngôn ngữ, cac
 4. Background dùng cache cho dịch/TTS/transcript/Web Study; language owner resolve labels/fallback.
 5. Source writers dùng outbox trong transaction nguồn. Batch dùng payload projection/hash; inbox riêng dùng exact validate và merge evaluator sau khi xác minh ancestry/base.
 
-693 diagnostics: background Drive ghi summary PREPARE/RUN vào ring200 `lhnDiagnosticErrorLogV1`, await trước trả lời. `sync.drive` giữ operation/stage/reason enum, các boolean validity/match, ordinal và counters/timing; appVersion gắn khi append. `exportData` flush queue, sanitize lại mọi entry và xuất formatVersion2/appVersion/exportedAt/entries. Dashboard Giới thiệu→Xuất log dùng API này, không đổi DOM/tên JSON. Không token/email/accountID/datasetID/fileID/hash/body/URL/stack. Storage log lỗi bị nuốt, không làm sync thất bại.
+693 diagnostics: background Drive ghi summary PREPARE/RUN vào ring200 `lhnDiagnosticErrorLogV1`, await trước trả lời. `sync.drive` giữ operation/stage/reason enum;694 thêm namespaceFiltered/hasAccount/validAccount booleans, các boolean validity/match, ordinal và counters/timing; appVersion gắn khi append. `exportData` flush queue, sanitize lại mọi entry và xuất formatVersion2/appVersion/exportedAt/entries. Dashboard Giới thiệu→Xuất log dùng API này, không đổi DOM/tên JSON. Không token/email/accountID/datasetID/fileID/hash/body/URL/stack. Storage log lỗi bị nuốt, không làm sync thất bại.
 
 ## 4. Hợp đồng và quy tắc cần giữ
 
