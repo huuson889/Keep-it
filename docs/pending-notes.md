@@ -3,9 +3,14 @@
 Tách từ `PROJECT.md` mục 2 để mục 2 ngắn (quy định: tối đa ~20 dòng).
 Đây là **ghi chú chi tiết**: việc đã làm xong rồi thì ghi vào mục 5 «Nhật ký» của `PROJECT.md`, không ghi ở đây.
 
-## Nghiệm thu viewer676 còn mở
+## Outbox677 — phạm vi còn mở
 
-- Đã tái hiện lỗi675 trong full Dashboard và sửa JS routing;111HTTPchecks+10handlerchecks đạt. Chưa ảnh extension unpacked1512/390 sáng-tối/crop4×, profile/CSP/worker/Firefox/PDF–Office thực; không coi HTTP mock là native acceptance. Browser tool chặn chrome://extensions; hướng dẫn `/home/user/qa/README.md` được AGENTS trỏ tới không tồn tại ở workspace phiên này. Giữ UI đã duyệt, không thay CSS để che lỗi.
+- Chỉ mới coalesced dirty index trong source DB annotations/Documents/OCR, không immutable op log/portable snapshot. Tiếp adapter dữ liệu học/yêu thích storage.local với durable intent/replay; không settings. Cần portable payload filters/field bases, revision-fenced ACK/hydration, account/dataset identity/first-binding consent, conflict preservation/source normalization trước transport. Replica UUID hiện riêng DB/account null, không tái dùng làm account identity.
+- Không GC tombstone; đo migration1200row mới fixture nhỏ, chưa kho lớn/quota/worker/profile thật. Future sender bắt buộc recover saga, khóa/chụp source+revision nhất quán, không upload lifecycle pending; marker không là backup. Không gọi bước1/fullphaA xong.
+
+## Viewer676 đã được người dùng xác nhận; nghiệm thu rộng còn mở
+
+- Người dùng đã báo «ok rồi» sau676. Đã tái hiện lỗi675 trong full Dashboard và sửa JS routing;111HTTPchecks+10handlerchecks đạt. Chưa ảnh extension unpacked1512/390 sáng-tối/crop4×, profile/CSP/worker/Firefox/PDF–Office thực; không coi HTTP mock là native acceptance. Browser tool chặn chrome://extensions; hướng dẫn `/home/user/qa/README.md` được AGENTS trỏ tới không tồn tại ở workspace phiên này. Giữ UI đã duyệt, không thay CSS để che lỗi.
 
 ## Phát hiện trong QA675 — thứ tự annotation trang (baseline, chưa sửa)
 

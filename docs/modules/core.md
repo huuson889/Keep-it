@@ -16,6 +16,7 @@
 | [`js/core/settings.js`](../../js/core/settings.js) | `LHN_SETTINGS` | Resolve defaults với dữ liệu đã lưu; get/save/subscribe. |
 | [`js/core/messaging.js`](../../js/core/messaging.js) | `LHN_MESSAGING` | Wrapper gửi/nhận runtime message. |
 | [`js/core/languages.js`](../../js/core/languages.js) | `LHN_LANGUAGES` | (v3.5.193: thêm khoá `bar_<tên>` cho thanh Keepit, chuyển từ bảng `T` của `touch-ui.js`.) Ngôn ngữ giao diện, dịch label và phát hiện language. |
+| [`js/core/local-outbox.js`](../../js/core/local-outbox.js) | `KeepitLocalOutbox` | Pending index trong cùng transaction DB nguồn; [contract](local-outbox.md), không transport/settings. |
 | [`js/core/cache.js`](../../js/core/cache.js) | `LHN_CACHE` | Cache bản dịch song ngữ, transcript YouTube, cue Web Study và TTS audio. |
 | [`js/core/shortcuts.js`](../../js/core/shortcuts.js), [`js/core/error-logger.js`](../../js/core/error-logger.js) | `LHN_SHORTCUTS`, `LHN_ERROR_LOGGER` | Chuẩn hóa phím và lưu diagnostic error. |
 
@@ -28,6 +29,8 @@
 5. Error logger nhận diagnostic message và ghi vào local storage theo giới hạn của module.
 
 ## 4. Hợp đồng và quy tắc cần giữ
+
+-677: helper outbox phải nạp trước annotations/documents-store; annotations DB2/Documents5 nâng schema thêm2store. Ghi source và marker cùng transaction; không dùng timestamp làm revision remote, không nhân đôi payload hay journal settings. Xem [local-outbox](local-outbox.md).
 
 - Giữ `defaults.js` là nguồn duy nhất cho default; không chép default thứ hai vào feature module. `LHN_DEFAULTS.youtube` sở hữu popup/đọc video riêng, khác `LHN_DEFAULTS.settings`. Hỏi AI dùng `chatGPTAutoSend:false`, `chatGPTSummaryPrompt:"Hãy tóm tắt web này"`, `chatGPTAskPrompt:"Đoạn này trên web nghĩa là sao?"`; localized prompt endings and Website labels for EN/VI/KO are defined in `LHN_DEFAULTS.chatGPTPrompts` and resolved by `LHN_CHATGPT_PROMPTS`.
 - Thứ tự nạp là hợp đồng: `defaults` → `config` → `settings`/consumer; kiểm tra cả manifest, `importScripts` và thứ tự `<script>` khi đổi.

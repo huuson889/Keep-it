@@ -1,8 +1,13 @@
 // Document bytes stay in IndexedDB. Runtime messages carry lifecycle tokens, never Blobs.
 (() => {
   'use strict';
-  const NAME = 'keepit-documents', VERSION = 4, CHANNEL = 'keepit-documents-updated';
+  const NAME = 'keepit-documents', VERSION = 5, CHANNEL = 'keepit-documents-updated';
   const STORES = ['meta', 'files', 'notes', 'translations', 'ocr'], JOURNAL = 'lifecycle';
+  const Outbox = globalThis.KeepitLocalOutbox;
+  const track = (tx, store, value, deleted = false) => {
+    const type = { meta:'document', notes:'document-note', ocr:'ocr' }[store];
+    if (type) Outbox.mark(tx, type, value.id, { deleted, parentId:store === 'meta' ? null : value.documentId });
+  };
   const LOCK = 'keepit-document-lifecycle:v1';
   let opening;
   const changes = typeof BroadcastChannel === 'function' ? new BroadcastChannel(CHANNEL) : null;
@@ -11,10 +16,17 @@
     if (!opening) opening = new Promise((resolve, reject) => {
       const request = indexedDB.open(NAME, VERSION); let blocked = false;
       request.onupgradeneeded = () => {
+        const freshOutbox = !request.result.objectStoreNames.contains(Outbox.STATE);
+        Outbox.upgrade(request.result, request.transaction);
         for (const name of [...STORES, JOURNAL]) {
           if (request.result.objectStoreNames.contains(name)) continue;
           const store = request.result.createObjectStore(name, { keyPath:'id' });
           if (['notes', 'translations', 'ocr'].includes(name)) store.createIndex('document', 'documentId');
+        }
+        if (freshOutbox) {
+          for (const [store, type] of [['meta','document'], ['notes','document-note'], ['ocr','ocr']]) Outbox.seed(request.transaction, store, type, store === 'meta' ? null : 'documentId');
+          const r = request.transaction.objectStore(JOURNAL).openCursor();
+          r.onsuccess = () => { const cursor = r.result; if (!cursor) return; if (cursor.value.state === 'purged') track(request.transaction, 'meta', cursor.value, true); cursor.continue(); };
         }
       };
       request.onsuccess = () => {
@@ -42,7 +54,7 @@
   }
   function transaction(db, names, mode, action) {
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(names, mode); let value = null, failure;
+      const tx = db.transaction(mode === 'readwrite' ? Outbox.stores(names) : names, mode); let value = null, failure;
       const guard = callback => event => {
         try { callback(event); } catch (error) { failure = error; try { tx.abort(); } catch {} }
       };
@@ -89,7 +101,7 @@
       const r = tx.objectStore('meta').get(value.documentId);
       r.onsuccess = guard(() => {
         if (!r.result || r.result.deletedAt) throw new Error('documentsStorageFailed');
-        tx.objectStore(store).put(value);
+        track(tx, store, value); tx.objectStore(store).put(value);
       });
     });
     if (store !== 'translations') notify(value.documentId); return value;
@@ -98,7 +110,7 @@
     if ('deletedAt' in patchValue || 'id' in patchValue) throw new Error('documentsStorageFailed');
     const result = await write(['meta'], (tx, done, guard) => {
       const s = tx.objectStore('meta'), r = s.get(id);
-      r.onsuccess = guard(() => { if (r.result && !r.result.deletedAt) { s.put({ ...r.result, ...patchValue, id }); done(true); } });
+      r.onsuccess = guard(() => { if (r.result && !r.result.deletedAt) { const next = { ...r.result, ...patchValue, id }; if (Object.keys(patchValue).some(key => !['thumbnail', 'thumbnailVersion'].includes(key))) track(tx, 'meta', next); s.put(next); done(true); } });
     });
     if (result) notify(id); return Boolean(result);
   }
@@ -107,14 +119,14 @@
       const r = tx.objectStore('meta').get(meta.id), history = tx.objectStore(JOURNAL).get(meta.id);
       history.onsuccess = guard(() => {
         if (r.result) throw new Error('documentsStorageFailed');
-        tx.objectStore('meta').add(meta); tx.objectStore('files').add({ id:meta.id, blob });
+        track(tx, 'meta', meta); tx.objectStore('meta').add(meta); tx.objectStore('files').add({ id:meta.id, blob });
         if (history.result) tx.objectStore(JOURNAL).put({ id:meta.id, opId:crypto.randomUUID(), revision:history.result.revision + 1, action:'import', state:'active', phase:'done', updatedAt:Date.now() });
       });
     });
     notify(meta.id);
   }
   async function fingerprint(blob) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))].map(x => x.toString(16).padStart(2, '0')).join(''); }
-  const forgetMigratedNote = id => write(['notes'], tx => tx.objectStore('notes').delete(id));
+  const forgetMigratedNote = id => write(['notes'], tx => { track(tx, 'notes', { id }, true); tx.objectStore('notes').delete(id); });
   const clearObsoleteTranslationCache = () => write(['translations'], tx => tx.objectStore('translations').clear());
   const allExisting = async () => await existing(['meta'], 'readonly', (tx, done) => { const r = tx.objectStore('meta').getAll(); r.onsuccess = () => done(r.result); }) || [];
   const records = async () => await existing(['meta', JOURNAL], 'readonly', (tx, done) => {
@@ -142,15 +154,15 @@
         const value = r.result; if (!value) return;
         if (action === 'purge' && (!(Number(value.deletedAt) > 0) || (options.expiredBefore != null && Number(value.deletedAt) > options.expiredBefore))) return;
         const record = { id, opId:crypto.randomUUID(), revision:(h.result?.revision || 0) + 1, action, phase:'pending', state:action === 'restore' ? 'active' : action === 'purge' ? 'purged' : 'trashed', deletedAt:action === 'restore' ? null : (Number(value.deletedAt) || Date.now()), updatedAt:Date.now(), wantUndo:action === 'purge' && options.snapshot === true };
-        if (action !== 'purge') { meta.put({ ...value, deletedAt:record.deletedAt }); history.put(record); done(record); return; }
+        if (action !== 'purge') { track(tx, 'meta', value); meta.put({ ...value, deletedAt:record.deletedAt }); history.put(record); done(record); return; }
         record.annotations = annotations;
         record.bundle = { meta:value, file:null, notes:[], translations:[], ocr:[] };
         let pending = STORES.length - 1;
         const captured = () => {
           if (--pending) return;
           // Queue the journal and deletions only after every snapshot read succeeded.
-          history.put(record); meta.delete(id); tx.objectStore('files').delete(id);
-          for (const name of ['notes', 'translations', 'ocr']) for (const row of record.bundle[name]) tx.objectStore(name).delete(row.id);
+          history.put(record); track(tx, 'meta', value, true); meta.delete(id); tx.objectStore('files').delete(id);
+          for (const name of ['notes', 'translations', 'ocr']) for (const row of record.bundle[name]) { track(tx, name, row, true); tx.objectStore(name).delete(row.id); }
           done(record);
         };
         for (const name of STORES.filter(name => name !== 'meta')) {
@@ -170,8 +182,8 @@
         check.onsuccess = guard(() => {
           if (check.result) return;
           const record = { ...previous, opId:crypto.randomUUID(), revision:previous.revision + 1, action:'undo', state:'trashed', phase:'pending', undoUntil:0, updatedAt:Date.now() };
-          meta.add(record.bundle.meta); if (record.bundle.file) tx.objectStore('files').add(record.bundle.file);
-          for (const name of ['notes', 'translations', 'ocr']) for (const row of record.bundle[name]) tx.objectStore(name).add(row);
+          track(tx, 'meta', record.bundle.meta); meta.add(record.bundle.meta); if (record.bundle.file) tx.objectStore('files').add(record.bundle.file);
+          for (const name of ['notes', 'translations', 'ocr']) for (const row of record.bundle[name]) { track(tx, name, row); tx.objectStore(name).add(row); }
           history.put(record); done(record);
         });
       });
