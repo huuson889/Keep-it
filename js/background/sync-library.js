@@ -42,20 +42,34 @@
     }
     async function apply(ctx,sources){
       const state=await replica.state(ctx),out=await replica.export(ctx),files=new Map(out.blobs.map(b=>[b.sha256,b.blob])),blocked=[],applied=[];
-      const order=row=>row.projection.record?.operation==='delete'?row.key[0]==='document'?4:0:row.key[0]==='document'?1:2;
-      for(const item of state.entities.slice().sort((a,b)=>order(a)-order(b)||token(a.key).localeCompare(token(b.key)))){
+      const families=new Map(),ordinary=[];
+      for(const item of state.entities){
+        const record=item.projection.record||item.record||item.projection.conflict?.candidates?.[0]?.record;
+        const id=item.key[0]==='document'?item.key[1]:record?.parentId;
+        if(id){if(!families.has(id))families.set(id,[]);families.get(id).push(item);}else ordinary.push(item);
+      }
+      for(const [id,items]of families){
+        if(items.some(item=>item.projection.conflict)){
+          for(const item of items)blocked.push({key:item.key,reason:item.projection.conflict?'conflict':'family-conflict',projection:item.projection});continue;
+        }
+        try{applied.push(...await sources.commitFamily(items,files));}
+        catch(error){
+          // Once the coordinator prepared a journal, do not process any other
+          // family/source behind it. Recovery completes that accepted plan first.
+          if([...sources.maps.lifecycle.values()].some(h=>h?.phase==='pending')||!(error.code||error.message||'').startsWith('incoming-'))throw error;
+          // A prepare/annotations/finish failure may have happened after the
+          // snapshot; inspect the durable header, not only the old in-memory map.
+          const headers=await KeepitDocumentsStore.lifecycle.records();if(headers.some(h=>h.phase==='pending'))throw error;
+          for(const item of items)blocked.push({key:item.key,reason:error.code||error.message,documentId:id});
+        }
+      }
+      for(const item of ordinary){
         if(item.projection.conflict){blocked.push({key:item.key,reason:'conflict',projection:item.projection});continue;}
         const record=item.projection.record;if(!record)continue;
         try{
-          const row=sources.locate(record);
-          if(equal(row.checkpoint?.heads,item.heads)&&equal(row.record,record))continue;
-          await sources.commit(row,record,item.heads,record.entityType==='document'&&record.operation==='upsert'?files.get(record.data.file.sha256):null);applied.push(item.key);
-        }catch(error){
-          // A failed transaction may have left an owner's durable intent. Stop,
-          // recover before the next attempt; never run a second write over it.
-          blocked.push({key:item.key,reason:error.code||error.message||'source-write'});
-          if(!String(error.code||error.message).startsWith('incoming-'))throw error;
-        }
+          const row=sources.locate(record);if(equal(row.checkpoint?.heads,item.heads)&&equal(row.record,record))continue;
+          await sources.commit(row,record,item.heads,null);applied.push(item.key);
+        }catch(error){blocked.push({key:item.key,reason:error.code||error.message||'source-write'});if(!String(error.code||error.message).startsWith('incoming-'))throw error;}
       }
       if(applied.length){
         LHN_ANNOTATIONS.notifyAnnotationsChanged({type:'refresh'});

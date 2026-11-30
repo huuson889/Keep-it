@@ -316,9 +316,25 @@ async function syncPageOrder(url, ids) {
     const db = await ensureDatabaseReady();
     return new Promise((resolve, reject) => {
       const tx = writeTransaction(db), store = tx.objectStore(STORE_NAME); let failure;
-      const guard = fn => () => { try { fn(); } catch (error) { failure = error; tx.abort(); } };
+      const guard = fn => () => { try { fn(); } catch (error) { failure = error; try { tx.abort(); } catch {} } };
       tx.oncomplete = resolve;
       tx.onabort = tx.onerror = () => reject(failure || tx.error || new Error('documentsStorageFailed'));
+      if(record.action==='incoming'&&record.incoming){
+        const equal=(a,b)=>globalThis.KeepitSyncPayload.canonical(a??null)===globalThis.KeepitSyncPayload.canonical(b??null);
+        for(const row of record.incoming.annotations){
+          const id=row.entry.key[1];
+          if(row.entry.key[0]!=='annotation'||row.next&&documentIdOf(row.next)!==record.id||row.before&&documentIdOf(row.before)!==record.id){tx.abort();return;}
+          const r=store.get(id),checkpoint=tx.objectStore(Outbox.STATE).get(['$incoming','annotation',id]);
+          checkpoint.onsuccess=guard(()=>{
+            const expected={...row.entry.checkpoint,key:['$incoming','annotation',id]};
+            if(equal(r.result,row.next)&&equal(checkpoint.result,expected))return;
+            if(!equal(r.result,row.before))throw new Error('incoming-stale-annotations');
+            Outbox.receive(tx,row.entry);
+            if(row.entry.changed){if(row.next===undefined)store.delete(id);else store.put(row.next);}
+          });
+        }
+        return;
+      }
       if (record.action === 'undo') {
         for (const item of record.annotations || []) {
           if (documentIdOf(item) !== record.id) { tx.abort(); return; }

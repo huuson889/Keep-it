@@ -24,7 +24,7 @@
 
 ## 4. Hợp đồng và quy tắc cần giữ
 
-- Source DB version không đổi: annotations2/Documents5/storage1. State thêm khóa `['$offer',type,id]`, `['$ack',type,id]`, chỉ ID/hash/scope, không payload/token. Marker accountnull giữ nguyên; không auto-bind hoặc xóa hàng chờ lúc prepare.
+- 680 dùng annotations2/Documents5/storage1;683 nâng Documents6 để fence protocol journal incoming, không đổi stores hoặc batch contract. State thêm khóa `['$offer',type,id]`, `['$ack',type,id]`, chỉ ID/hash/scope, không payload/token. Marker accountnull giữ nguyên; không auto-bind hoặc xóa hàng chờ lúc prepare.
 - Batch ở RAM, tối đa16, TTL≤5phút; sau restart tạo lại từ pending+offer bền. Context mới không ACK batch cũ. Giới hạn1–200marker/kho, mặc định50; cursor là scan, không checkpoint/xóa. Budget operation JSON mặc định4MiB, tối đa8MiB; blob hash đọc tối đa64MiB/file vào RAM, chưa benchmark/chunk streaming.
 - Entity unsafe/missing source/file/offer đổi body/collision cùng trang scan giữ pending và có blocked reason. Tombstone web cũ thiếu URL, favorite liên kết extension và alias xuyên trang scan còn cần migration/normalization; không đoán identity hay báo đã đồng bộ. Field ngoài schema bị loại, cần bổ sung schema trước khi hỗ trợ định dạng mới.
 - ACK độc lập từng entity/DB, không all-or-nothing xuyên DB. Context không là quyền mạng; chưa atomic auth/source commit, GoogleDrive account match, parent/dependency publish ordering, transport download/apply (682 có [adapter nguồn nội bộ](sync-library.md)), opt-inUI hay hoàn tất pha A. Xem [scope](sync-scope.md). Settings luôn local.

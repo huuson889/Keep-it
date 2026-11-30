@@ -24,7 +24,7 @@
 
 ## 4. Hợp đồng và quy tắc cần giữ
 
-- DB keepit-storage-data v1: intents/catalog/receipts/conflicts và hai outbox stores; source annotations2/Documents5 không đổi. Settings không vào journal. Không monkeypatch browser.storage; writer mới đi qua owner.
+- DB keepit-storage-data v1: intents/catalog/receipts/conflicts và hai outbox stores; source annotations2; Documents6 từ683 cho protocol lifecycle, storage1 không đổi. Settings không vào journal. Không monkeypatch browser.storage; writer mới đi qua owner.
 - Intent tạm giữ before/after để retry, hoàn tất xóa payload. Diverged source giữ candidate ở conflicts, trả conflict và giải phóng pending slot, không overwrite. Stale local base cũng giữ candidate; chưa UI conflict.
 - Incoming auth đổi trước source apply thì quarantine; source đã là target có thể finish metadata, không apply lại sau logout. Fresh context retry qua library API. Context là scope ticket, không token/provider credential hoặc quyền mạng. Không transaction chung auth/storage/IDB.
 - Incoming checkpoint trong STATE cũ chứa portable record/heads/scope; đây là JSON base mới của682, không phải catalog hay binary copy. Native state CAS; incoming đổi source tăng revision/xóa pending cũ chỉ sau local events đã bền trong replica. Không là cloud ACK; replica giữ/export history. Local edit sau import vẫn tạo pending/capture bình thường.

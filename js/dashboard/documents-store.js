@@ -1,7 +1,7 @@
 // Document bytes stay in IndexedDB. Runtime messages carry lifecycle tokens, never Blobs.
 (() => {
   'use strict';
-  const NAME = 'keepit-documents', VERSION = 5, CHANNEL = 'keepit-documents-updated';
+  const NAME = 'keepit-documents', VERSION = 6, CHANNEL = 'keepit-documents-updated';
   const STORES = ['meta', 'files', 'notes', 'translations', 'ocr'], JOURNAL = 'lifecycle';
   const Outbox = globalThis.KeepitLocalOutbox;
   const track = (tx, store, value, deleted = false) => {
@@ -189,13 +189,47 @@
       });
     });
   }
+  // Internal, already under the shared lifecycle lock. The first transaction
+  // commits the accepted Documents plan AND the replay intent; annotation writes
+  // then roll forward through the same coordinator/recovery path as local Trash.
+  async function prepareIncoming(plan, current) {
+    const equal=(a,b)=>globalThis.KeepitSyncPayload.canonical(a??null)===globalThis.KeepitSyncPayload.canonical(b??null);
+    return transaction(await open(), [...STORES,JOURNAL], 'readwrite', (tx, done, guard) => {
+      const history=tx.objectStore(JOURNAL),pending=history.getAll();
+      pending.onsuccess=guard(()=>{
+        current();if(pending.result.some(r=>r.phase==='pending'))throw new Error('incoming-recovery-pending');
+        const previous=pending.result.find(r=>r.id===plan.id);let remaining=plan.documents.length;
+        if(!remaining)throw new Error('incoming-lifecycle-plan');
+        const commit=()=>{
+          current();
+          const record={id:plan.id,opId:crypto.randomUUID(),revision:(previous?.revision||0)+1,action:'incoming',phase:'pending',state:plan.state,
+            deletedAt:plan.deletedAt,updatedAt:Date.now(),undoUntil:0,incoming:{scope:plan.scope,annotations:plan.annotations}};
+          for(const row of plan.documents){
+            Outbox.receive(tx,row.entry);
+            if(row.entry.changed){const store=tx.objectStore(row.store);if(row.next===undefined)store.delete(row.id);else store.put(row.next);}
+          }
+          if(plan.file)tx.objectStore('files').put(plan.file);
+          if(plan.state==='purged'){
+            tx.objectStore('files').delete(plan.id);
+            const r=tx.objectStore('translations').index('document').openCursor(plan.id);
+            r.onsuccess=guard(()=>{if(r.result){r.result.delete();r.result.continue();}});
+          }
+          history.put(record);done(record);
+        };
+        for(const row of plan.documents){
+          if(!['meta','notes','ocr'].includes(row.store)||row.entry.key[1]!==row.id||row.store==='meta'&&row.id!==plan.id||row.next&&row.store!=='meta'&&row.next.documentId!==plan.id)throw new Error('incoming-lifecycle-plan');
+          const r=tx.objectStore(row.store).get(row.id);r.onsuccess=guard(()=>{if(!equal(r.result,row.before))throw new Error('incoming-stale-source');if(!--remaining)commit();});
+        }
+      });
+    });
+  }
   async function finish(record) {
     return transaction(await open(), [JOURNAL], 'readwrite', (tx, done, guard) => {
       const s = tx.objectStore(JOURNAL), r = s.get(record.id);
       r.onsuccess = guard(() => {
         if (r.result?.opId !== record.opId) throw new Error('documentsStorageFailed');
         const next = { ...r.result, phase:'done', updatedAt:Date.now(), undoUntil:record.action === 'purge' && record.wantUndo ? Date.now() + 6000 : 0 };
-        if (!next.undoUntil) { delete next.bundle; delete next.annotations; }
+        if (!next.undoUntil) { delete next.bundle; delete next.annotations; delete next.incoming; }
         s.put(next); done(next);
       });
     });
@@ -229,5 +263,5 @@
   }
   globalThis.KeepitDocumentsStore = Object.freeze({ open, get, all, put, patch, importFile, fingerprint, changes, allExisting, forgetMigratedNote, clearObsoleteTranslationCache,
     softDelete:id => request('trash', id), restore:id => request('restore', id), purge:(id, options) => request('purge', id, options), purgeMany:(ids, options) => request('purgeBatch', ids, options), restoreSnapshot:token => request('undo', token?.documentId, token),
-    lifecycle:Object.freeze({ withLock, records, state, prepare, prepareUndo, finish, activate, cleanup, notify }) });
+    lifecycle:Object.freeze({ withLock, records, state, prepare, prepareUndo, prepareIncoming, finish, activate, cleanup, notify }) });
 })();

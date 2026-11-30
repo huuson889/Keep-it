@@ -84,7 +84,7 @@
                     const old=maps.lifecycle.get(row.id);if(old?.state==='purged')tx.objectStore('lifecycle').put({...old,state:'active',action:'restore',bundle:undefined,annotations:undefined,undoUntil:0,phase:'done'});
                   }
                 }
-              }catch(e){error=e;tx.abort();}
+              }catch(e){error=e;try{tx.abort();}catch{}}
             };
           });
         }
@@ -115,7 +115,64 @@
           if(!rows.includes(row))rows.push(row);
           byPortable.set(token([record.entityType,record.entityId]),row);byNative.set(token([row.group,record.entityType,row.id]),row);
         }
-        return await run({rows,locate,commit,maps});
+        async function commitFamily(items,files){
+          const parentItem=items.find(item=>item.key[0]==='document');
+          if(!parentItem||items.some(item=>item.projection.conflict))fail('incoming-family-conflict');
+          const parentRecord=parentItem.projection.record,id=parentRecord.entityId;
+          const memberKeys=new Set(items.map(item=>token(item.key)));
+          if(rows.some(row=>row.record?.parentId===id&&!memberKeys.has(token([row.record.entityType,row.record.entityId]))))fail('incoming-lifecycle-incomplete');
+          const parentRow=locate(parentRecord),header=maps.lifecycle.get(id);
+          if(parentRecord.operation==='delete'&&items.some(item=>item!==parentItem&&item.projection.record.operation!=='delete'))fail('incoming-document-has-children');
+          for(const item of items)if(item!==parentItem){
+            const record=item.projection.record;
+            if(!record||record.parentId!==id)fail('incoming-lifecycle-incomplete');
+            if(record.operation==='upsert'&&record.entityType==='annotation'&&!!record.data.parentDeleted!==!!parentRecord.data?.deletedAt)fail('incoming-lifecycle-incomplete');
+          }
+          const changes=items.filter(item=>{const row=locate(item.projection.record);return !equal(row.record,item.projection.record);});
+          if(!changes.length){
+            const applied=[];for(const item of items){const record=item.projection.record,row=locate(record);if(!equal(row.checkpoint?.heads,item.heads)){await commit(row,record,item.heads,null);applied.push(item.key);}}return applied;
+          }
+          if(header?.phase==='pending')fail('incoming-recovery-pending');
+          // A native Undo snapshot is device-local. Use it only as a source of
+          // excluded native fields for records explicitly present in this plan.
+          const priorRaw=(row,record)=>{
+            if(row.value!==undefined)return row.value;
+            if(record.entityType==='document')return header?.bundle?.meta;
+            if(record.entityType==='annotation')return header?.annotations?.find(note=>note.id===row.id);
+            return header?.bundle?.[row.store]?.find(note=>note.id===row.id);
+          };
+          const nativeValue=(row,record,parent)=>{
+            const basis=priorRaw(row,record);let prior=row.record;
+            if(row.value===undefined&&basis)prior=P.project(record.entityType,row.id,basis,{parentId:record.parentId});
+            return N.value(record,basis,prior,parent,{lifecycle:true});
+          };
+          const parentNext=nativeValue(parentRow,parentRecord,null),prepared=[];
+          for(const item of [parentItem,...items.filter(item=>item!==parentItem)]){
+            const record=item.projection.record,row=locate(record),changed=!equal(row.record,record);
+            const next=changed?(item===parentItem?parentNext:nativeValue(row,record,parentNext)):row.value;
+            prepared.push({item,row,next,entry:entryFor(row,record,item.heads,changed)});
+          }
+          let file=null;
+          if(parentRecord.operation==='upsert'){
+            const descriptor=parentRecord.data.file,blob=files.get(descriptor.sha256);
+            if(!(blob instanceof Blob)||blob.size!==descriptor.bytes||await P.digest(await blob.arrayBuffer())!==descriptor.sha256)fail('incoming-binary');
+            file={id,blob:new Blob([blob],{type:descriptor.mime})};
+          }
+          const journalRow=p=>({id:p.row.id,store:p.row.store,before:p.row.value,next:p.next,entry:p.entry});
+          const plan={id,scope:scope(ctx),state:parentRecord.operation==='delete'?'purged':parentRecord.data.deletedAt?'trashed':'active',deletedAt:parentRecord.data?.deletedAt||null,file,
+            documents:prepared.filter(p=>p.row.group==='documents').map(journalRow),annotations:prepared.filter(p=>p.row.group==='annotations').map(journalRow)};
+          alive(ctx);await LHN_DOCUMENT_LIFECYCLE.applyIncoming(plan,()=>alive(ctx));
+          for(const p of prepared){
+            const {row,item,next,entry}=p,record=item.projection.record;row.value=next;row.record=structuredClone(record);row.checkpoint=entry.checkpoint;
+            row.state=await request(dbs[row.group].transaction(B.STATE).objectStore(B.STATE).get(entry.key));
+            if(!rows.includes(row))rows.push(row);byPortable.set(token(item.key),row);byNative.set(token([row.group,record.entityType,row.id]),row);
+          }
+          if(parentNext===undefined)maps.meta.delete(id);else maps.meta.set(id,parentNext);
+          if(file)maps.files.set(id,file);else maps.files.delete(id);
+          maps.lifecycle.set(id,await request(documents.transaction('lifecycle').objectStore('lifecycle').get(id)));
+          return prepared.map(p=>p.item.key);
+        }
+        return await run({rows,locate,commit,commitFamily,maps});
       }finally{annotations.close();documents.close();}
     }));
   }

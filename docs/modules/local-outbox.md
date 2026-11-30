@@ -2,7 +2,7 @@
 
 ## 1. Mục đích và phạm vi
 
-682 thêm trusted `receive` CAS/checkpoint nguồn cho [library adapter](../sync-library.md), không transport/UI.677 tạo chỉ mục pending cục bộ trong IndexedDB cho annotations (gồm review), Documents/legacy notes/OCR;678 thêm [owner học/yêu thích storage.local](storage-data.md).680 thêm durable offer/hash và primitive ACK đúng phiên bản, được dùng bởi [portable batch](../sync-batch.md). Không transport hay quyền Drive; incoming chỉ qua caller nội bộ được kiểm.
+682 thêm trusted `receive` CAS/checkpoint nguồn cho [library adapter](../sync-library.md), không transport/UI.677 tạo chỉ mục pending cục bộ trong IndexedDB cho annotations (gồm review), Documents/legacy notes/OCR;678 thêm [owner học/yêu thích storage.local](storage-data.md).680 thêm durable offer/hash và primitive ACK đúng phiên bản, được dùng bởi [portable batch](../sync-batch.md). 683 Documents DB6 fence protocol journal mới; group commit/replay dùng primitive cũ. Không transport/quyền Drive; incoming chỉ caller nội bộ được kiểm.
 
 ## 2. File chính và điểm vào
 

@@ -17,7 +17,7 @@
 
 1. `open(slot, context)` đòi scope đã bind/current và WebLocks; tạo `keepit-sync-replica:<slot>` v1. Không mở DB thư viện. Owner cố định scope, replica UUID/revision/sequence.
 2. `receive(packet, blobs, context)` chụp input trước await. Kiểm schema2 packet/event, scope, SHA256 canonical, op/sequence collision, ancestry/baseHash/intent, schema record và mọi binary dependency trước ghi.
-3. Tính final plan theo causal order; parent cùng entity, document còn tồn tại cho child. Không phụ thuộc thứ tự wire hoặc đồng hồ. Chạm giới hạn thì từ chối, không cắt lịch sử.
+3. Tính final plan theo causal order; parent cùng entity, document còn tồn tại cho child;683 chỉ giữ delete/edit history khi parent/file đã xác minh, live group vẫn block đến resolution. Không phụ thuộc thứ tự wire hoặc đồng hồ. Chạm giới hạn thì từ chối, không cắt lịch sử.
 4. Transaction prepare lưu verified files+inbox intent; transaction completion ghi history/entity/conflict/receipt, tăng revision và xóa intent cùng lúc. Recovery dưới lock đọc lại/revalidate/replan. Receipt chống áp dụng lặp, không là cloud ACK.
 5. `write/writeMany` đòi exact `expectedHeads`; conflict cần intent `resolve`, tombstone cần `restore`. `read/state/export/recover/close` chỉ làm việc với replica. Export toàn lịch sử và Blob cần thiết, chưa delta/compaction.
 6. `seed680(prepared, context)` kiểm hash/schema/dependency của batch680; import thành roots với sourceHash. `localBaseRevision/previousOpId` không đủ chứng minh common ancestor; dữ liệu khác có sẵn thành conflict, không overwrite ngầm.

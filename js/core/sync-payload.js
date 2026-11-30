@@ -49,7 +49,7 @@
     progressByMode:pick({ typing:progress, speaking:progress }), notes:map(/^\d+$/, pick({ note:text })), lessonNote:text,
     unifiedScores:pick({ typing:numericMap, speaking:numericMap }), wrongWordStats:wordStats, speakingWrongWordStats:wordStats });
   const session = pick({ title:text, currentIndex:number, totalCount:number, solvedCount:number, updatedAt:number, status:text, deletedAt:number });
-  const meta = pick({ name:text, title:text, type:text, image:bool, format:text, bytes:number, pages:number, at:number, opened:number, imported:number, width:number, height:number, scan:bool, deletedAt:number });
+  const meta = pick({ name:text, title:text, type:text, image:bool, format:text, bytes:number, pages:number, at:number, opened:number, imported:number, width:number, height:number, scan:bool, deletedAt:nullable(number) });
   const ocrResult = pick({ text, edited:bool, mode:text, boxes:list(pick({ text, rect:value => { const a=list(number)(value); if(a.length!==4)fail('payload-rect'); return a; } })) });
   const canonical = value => JSON.stringify(value, function(key, item) {
     if (item && typeof item === 'object' && !Array.isArray(item)) return Object.fromEntries(Object.keys(item).sort().map(k => [k,item[k]]));

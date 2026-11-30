@@ -17,7 +17,7 @@ Core cung cấp polyfill, defaults/config, settings, messaging, ngôn ngữ, cac
 | `js/core/languages.js` | `LHN_LANGUAGES` | UI labels en/vi/ko và fallback. |
 | `js/core/local-outbox.js` | `KeepitLocalOutbox` | Atomic pending/revision/offer/ACK; [contract](local-outbox.md). |
 | `js/core/sync-payload.js` | `KeepitSyncPayload` | Portable allowlist/canonical/hash680, exact incoming validate681; [batch](../sync-batch.md). |
-| `js/core/sync-merge.js`, `sync-native.js` | `KeepitSyncMerge.evaluator`, `KeepitSyncNative` | Common-base/conflict và native mappings682; [library](../sync-library.md), không clock winner/IO. |
+| `js/core/sync-merge.js`, `sync-native.js` | `KeepitSyncMerge.evaluator`, `KeepitSyncNative` | Common-base/conflict và native mappings/owned Trash marker683; [library](../sync-library.md), không clock winner/IO. |
 | `js/core/cache.js` | `LHN_CACHE` | Dịch, transcript/cue và TTS cache. |
 | `js/core/shortcuts.js`, `error-logger.js` | `LHN_SHORTCUTS`, `LHN_ERROR_LOGGER` | Phím và diagnostics local. |
 
@@ -33,7 +33,7 @@ Core cung cấp polyfill, defaults/config, settings, messaging, ngôn ngữ, cac
 
 - Giữ defaults là nguồn duy nhất. `LHN_DEFAULTS.youtube` khác settings popup/video. Ask AI `chatGPTAutoSend:false`; prompt summary/ask và localized EN/VI/KO thuộc `chatGPTPrompts`/`LHN_CHATGPT_PROMPTS`, không thay custom prompt của user.
 - Config storage/database keys và thứ tự nạp là contract; đổi phải kiểm manifest, importScripts, HTML entry, migration và mọi consumer. Polyfill không bảo đảm mọi browser/context giống nhau.
-- Outbox nạp trước annotations/Documents; annotations2/Documents5/storage1 giữ source+marker atomic từng DB. Seed không rewrite source; saga liên DB không thành transaction chung. Offer/ACK exact revision/hash/scope, tombstone còn lại; không tự upload.
+- Outbox nạp trước annotations/Documents; annotations2/Documents6/storage1 giữ source+marker atomic từng DB. Seed không rewrite source; saga liên DB không thành transaction chung. Offer/ACK exact revision/hash/scope, tombstone còn lại; không tự upload.
 - Incoming validate681 chỉ chấp nhận canonical JSON/plain objects qua allowlist, unknown/nested fields và document file descriptor sai bị từ chối. Project680 vẫn bỏ field ngoài source schema. Hash toàn vẹn không phải authentication; URL privacy filter không là chứng minh bảo mật toàn diện.
 - Merge chỉ common-base đã xác minh, nested maps/arrays atomic. Same-field/delete–edit giữ candidates, không timestamp winner. Chỉ dùng trong replica thử nghiệm riêng, không mutate current library hoặc settings; bounds/intent/recovery tại inbox contract.
 - Web cue cache khóa URL+content fingerprint, TTL7ngày/LRU riêng; đổi splitting phải tăng schema key. Giữ migration/cache tương thích; không nhầm cache với dữ liệu học cần sync.

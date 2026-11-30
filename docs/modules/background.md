@@ -2,7 +2,7 @@
 
 ## 1. Mục đích và phạm vi
 
-Background điều phối runtime messages, annotations, usage, TTS, cache, YouTube, Dashboard và Auth. AI panel thuộc [Ask AI](ask-ai.md). Sync682 có API nhận vào nguồn; chưa production caller/UI/Drive.
+Background điều phối runtime messages, annotations, usage, TTS, cache, YouTube, Dashboard và Auth. AI panel thuộc [Ask AI](ask-ai.md). Sync683 nhận theo nhóm tài liệu qua coordinator hiện có; chưa production caller/UI/Drive.
 
 ## 2. File chính và điểm vào
 
@@ -11,11 +11,11 @@ Background điều phối runtime messages, annotations, usage, TTS, cache, YouT
 | `js/background/background.js`, `manifest.json` | Router/importScripts/background.scripts | Entry Chromium/Firefox, listeners, startup, TTS. |
 | `js/background/auth.js` | `LHN_AUTH` | PKCE/session/identity; [Auth](../google-auth-test.md). |
 | `js/background/annotations.js` | `LHN_ANNOTATIONS` | IDB annotations/review/import/export/notify. |
-| `js/background/sync-library.js`, `sync-sources.js` | `KeepitSyncLibrary`, `KeepitSyncSources` | Adapter nguồn682; [contract](../sync-library.md), chưa UI/caller/mạng. |
+| `js/background/sync-library.js`, `sync-sources.js` | `KeepitSyncLibrary`, `KeepitSyncSources` | Adapter nguồn683; [contract](../sync-library.md), chưa UI/caller/mạng. |
 | `js/background/sync-inbox.js` | `KeepitSyncInbox.open` | Replica riêng681; [contract](../sync-inbox.md). |
 | `js/background/sync-batch.js`, `sync-scope.js` | `KeepitSyncBatch`, `KeepitSyncScope` | [Snapshot/offer/ACK](../sync-batch.md) và [unbound scope/CAS/context](../sync-scope.md). |
 | `js/background/storage-data.js` | `LHN_STORAGE_DATA` | Intent/replay học/yêu thích; [contract](storage-data.md). |
-| `js/background/document-lifecycle.js`, `js/dashboard/documents-store.js` | Lifecycle coordinator | Cross-DB saga; [Documents](../documents.md). |
+| `js/background/document-lifecycle.js`, `js/dashboard/documents-store.js` | Lifecycle coordinator | Cross-DB saga local/incoming683, DB6 protocol fence; [library](../sync-library.md). |
 | `js/background/usage-limits.js` | `LHN_USAGE_LIMITS.create` | Trial/key. |
 | `js/ask-ai/service.js` | `handleAskAIMessage` | AI message dispatch. |
 
@@ -33,7 +33,7 @@ Background điều phối runtime messages, annotations, usage, TTS, cache, YouT
 - Outbox source+marker cùng transaction từng DB, không copy payload. Storage owner allowlisted học/yêu thích, sender đúng Dashboard/content topframeHTTP(S); durable intent/source/catalog/completion, divergent candidates giữ lại. Settings không journal. Xem contracts thay vì coi pending là đã sync.
 - Auth chỉ bundled Dashboard; token không qua message. Redirect HTTPS root runtimeID.chromiumapp.org, Supabase allowlist riêng; Firefox Auth chưa bật. PKCE verifier RAM; callback owned-tab/top-frame/scheme/host/path/code đơn, không userinfo/fragment. Kiểm `/user` trước lưu DB `KeepitAuth` riêng, không export/storage.local/provider tokens. Refresh coalesced/generation/write queue chặn callback cũ sau logout; lỗi mạng giữ credential để retry, không báo login sai.
 - Popup mở about:blank trước crypto/network, căn giữa sender-window hoặc last-focused, giữ tọa độ âm/thu nhỏ dưới520×680; lookup lỗi dùng browser placement. Owned callback chuyển bundled auth-completing display-only trước verify; sau verified DB/profile tự đóng Google window, không ACKticket/fallback. Duplicate join flight; close/timeout5phút/logout hủy;20s presence check không phục hồi verifier sau worker crash.
-- Scope không partition/ẩn/đổi chủ live data. Library682 nối replica→source bằng checkpoint/CAS/owner intent, chặn lifecycle/alias chưa an toàn; chưa auth-source transaction. Hash không sender authentication; settings local.
+- Scope không partition/ẩn/đổi chủ live data. Library683 nhóm parent/children, conflict fence toàn nhóm; journal prepare→annotation CAS/replay→finish dùng coordinator cũ, chấp nhận Trash/Restore/causal Undo, invalidates token cũ khi thay state. Chưa auth-source transaction; alias/legacy thiếu dependency vẫn block. Hash không sender authentication; settings local.
 - Không đọc body/title/clipboard/credentials website hoặc mở rộng DNR. Arena disabledWebsites seed một lần, không thêm lại sau user xóa. OPEN_HOME dùng tabs.update about:home/chrome:newtab, không lưu dữ liệu.
 
 ## 5. Kiểm tra và xác minh

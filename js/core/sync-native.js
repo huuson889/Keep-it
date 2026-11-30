@@ -29,7 +29,7 @@
     if(type==='study-lesson'&&/^[A-Za-z0-9_-]{6,256}$/.test(id))return 'dictation:'+id;
     fail('incoming-storage-key');
   }
-  function value(record,old,prior,parent){
+  function value(record,old,prior,parent,{lifecycle=false}={}){
     if(record.operation==='delete')return undefined;
     const type=record.entityType,data=record.data,copy={...(old||{})};
     for(const key of Object.keys(prior?.data||{}))if(!['source','file','parentDeleted'].includes(key))delete copy[key];
@@ -50,10 +50,14 @@
       copy.sourceKey=old?.sourceKey||crypto.randomUUID();
     }
     if(type==='annotation'){
-      if(data.parentDeleted||old?._keepitDocumentTrash)fail('incoming-parent-lifecycle');
+      if(!lifecycle&&(data.parentDeleted||old?._keepitDocumentTrash))fail('incoming-parent-lifecycle');
+      if(lifecycle){
+        if(!!data.parentDeleted!==!!parent?.deletedAt)fail('incoming-lifecycle-incomplete');
+        if(data.parentDeleted)copy._keepitDocumentTrash=record.parentId;else delete copy._keepitDocumentTrash;
+      }
       if(data.source.kind==='web')copy.url=data.source.url;
       else{
-        if(!parent||parent.deletedAt)fail('incoming-missing-parent');
+        if(!parent||(!lifecycle&&parent.deletedAt))fail('incoming-missing-parent');
         const key=parent.sourceKey||parent.id;if(!/^[a-zA-Z0-9-]{16,80}$/.test(key))fail('incoming-parent-source-key');
         const url=new URL(browser.runtime.getURL('pages/dashboard.html'));url.searchParams.set('document',key);copy.url=url.href;
       }

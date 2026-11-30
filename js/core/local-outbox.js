@@ -92,7 +92,7 @@
           states.put(state);tx.objectStore(OUTBOX).delete(key);
         }
         states.put({...entry.checkpoint,key:['$incoming',...key]});
-      }catch{tx.abort();}
+      }catch{try{tx.abort();}catch{}}
     };
   }
   const offer = (tx, expected, checkpoint) => settle(tx, expected, checkpoint, false);

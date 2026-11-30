@@ -105,7 +105,7 @@
     try { return { ok:true, value:await perform(message.action, message.id, message.options) }; }
     catch { return { ok:false }; } // Do not serialize journal payloads or raw errors.
   }
-  globalThis.LHN_DOCUMENT_LIFECYCLE = Object.freeze({ handle, recover, withAnnotations });
+  globalThis.LHN_DOCUMENT_LIFECYCLE = Object.freeze({ handle, recover, withAnnotations, applyIncoming:async (plan,current) => complete(await Journal.prepareIncoming(plan,current)) });
   // A worker may be restarted without onStartup; replay on every module load too.
   void recover().catch(() => {});
 })();

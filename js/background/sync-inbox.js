@@ -135,7 +135,12 @@
       // applied underneath a tombstoned document.
       for(const row of rows.values())if(row.record?.operation==='upsert'&&row.record.parentId){
         const parent=rows.get(token(['document',row.record.parentId]));
-        if(parent?.record?.operation!=='upsert'||!parent.record.data?.file)fail('inbox-missing-parent-document');
+        if(parent?.record?.operation!=='upsert'||!parent.record.data?.file){
+          // Retain a verified delete/edit conflict as history, not an orphan apply.
+          // Live family apply blocks the whole group until explicit resolution.
+          const retained=parent&&(row.projection.conflict||parent.projection.conflict)&&[...events.values()].some(e=>e.record.entityType==='document'&&e.record.entityId===row.record.parentId&&e.record.operation==='upsert'&&e.record.data?.file);
+          if(!retained)fail('inbox-missing-parent-document');
+        }
       }
       const entities=[...changed].map(key=>rows.get(key)),conflicts=entities.filter(row=>row.projection.conflict).map(row=>({key:row.key,heads:row.heads,projectionHash:row.projectionHash,...row.projection.conflict}));
       const result={packetId:packet.packetId,applied:added.length,duplicate:false,conflicts:conflicts.map(row=>row.key)};

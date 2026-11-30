@@ -3,10 +3,10 @@
 Tách từ `PROJECT.md` mục 2 để mục 2 ngắn (quy định: tối đa ~20 dòng).
 Đây là **ghi chú chi tiết**: việc đã làm xong rồi thì ghi vào mục 5 «Nhật ký» của `PROJECT.md`, không ghi ở đây.
 
-## Library adapter682 — chặng đầu của toàn lộ trình user đã cho làm
+## Library adapter683 — chặng nguồn của toàn lộ trình user đã cho làm
 
-- Đã nối API nội bộ capture/receive/apply/recover/resolve vào kho nguồn, chưa production caller/runtime entry/UI hoặc nghiệm thu unpacked. Native acceptance là cổng trước mở UI/Drive; HTTP module tests không thay thế. Chưa tuyên bố toàn bộ sync xong.
-- Tiếp: lifecycle Trash/Undo liên DB và legacy nguồn chưa portable (invalid sourceKey, untracked/alias/collision/unsafe URL/old web tombstone); hiện block/candidate retained, không đoán/ghi đè. Capture/sourcecheckpoint có thể fail closed và cần xử lý thủ công các dependency history không tương thích; không tự cascade dữ liệu chưa từng apply.
+- Đã nối API vào nguồn;683 thêm group Trash/Restore/purge/causal Undo qua coordinator/journal, DB6 protocol fence và whole-family conflict guard. Chưa production caller/runtime entry/UI hoặc nghiệm thu unpacked. Native acceptance là cổng trước mở UI/Drive; HTTP module tests không thay thế. Chưa tuyên bố toàn bộ sync xong.
+- Tiếp: nghiệm thu native/crash/upgrade/replay/Undo trên profile thử và legacy nguồn chưa portable (invalid sourceKey, untracked/alias/collision/unsafe URL/old web tombstone); trường hợp thiếu dependency hoặc parent xóa local khi child chưa apply vẫn block, không đoán/cascade/ghi đè. Capture/sourcecheckpoint có thể fail closed và cần xử lý thủ công các dependency history không tương thích; không tự cascade dữ liệu chưa từng apply.
 - Sau nghiệm thu nguồn: conflict UI/opt-in consent/account match và runtime caller đúng sender; delta/compaction/chunk/quota/GC để bỏ prototype bounds; sau đó extension OAuth Drive appDataFolder, scheduler/retry/status, hai thiết bị offline/account-switch/crash/settings tests. Không dùng connector chat làm quyền extension; hỏi xác nhận trước cấp quyền/tác động tài khoản.
 - Replica vẫn1000events/8MiB JSON/128MiBfiles/64MiBfile/10000receipts/depth256/heads64; block khi đầy. Snapshot/hash toàn kho RAM chưa benchmark. Source/storage/auth không chung transaction; raw/phiên cũ không hợp tác còn giới hạn. Không coi nhận vào nguồn là completed Drive sync/account isolation.
 
