@@ -1,11 +1,11 @@
 # Keepit - Hồ sơ dự án
 
 ## 1. Trạng thái hiện tại
-- **3.5.667 — cố định ID bản thử Chromium miễn phí:** manifest.key công khai, ID `llccaghalhdccagffjggkjjfghjcphbm`; Supabase cần thêm `https://llccaghalhdccagffjggkjjfghjcphbm.chromiumapp.org/`. Không cần tài khoản/phí store cho bản unpacked. Không giữ private key, không phát hành CRX.
-- Người dùng đã xác nhận666 đăng nhập Google thật thành công và reload Dashboard còn phiên sau khi sửa Client Secret provider. Chưa xác nhận logout/offline/token expiry hoặc ID mới667; không đồng nhất với cloud backup.
-- 667 chỉ sửa manifest/public key và docs; runtime/UI/kính/scroll/storage nguyên666. Google login PKCE vẫn theo runtime.id; email/Drive/remote edit-delete chưa nối. Firefox auth chưa bật; key này dành Chromium.
-- Đổi ID lần đầu tạo origin/kho dữ liệu riêng: giữ bản666/folder cũ và backup, giữ file tài liệu gốc, cài667 folder riêng rồi nhập dữ liệu hỗ trợ; không tự migrate/session hoặc hứa khôi phục toàn bộ. Xác minh xong tắt bản cũ để tránh overlay trùng. Các cập nhật sau giữ key thì giữ ID.
-- QA: kiểm public SPKI/ID/hash/ZIP và hồi quy auth mock; chưa unpacked/ảnh667. Git metadata/khóa ghi đã xóa theo cleanup, không commit/push. Store sau này lấy public key của mục store để căn chỉnh; không xóa key tùy ý, có thể cần chuyển ID lần nữa.
+- **3.5.668 — popup Google nhỏ không web riêng:** windows.create520×680/about:blank gọi trước crypto/network, tabs.update qua Supabase→Google; callback chỉ đúng tab/top-frame/hostname rồi kiểm PKCE/URL như cũ. Thêm quyền webNavigation, bỏ launchWebAuthFlow; OS/browser có thể điều chỉnh kích thước.
+- Giữ key/ID667 `llccaghalhdccagffjggkjjfghjcphbm` và redirect; không cấu hình Supabase mới nếu URL667 đã có. Dashboard/form/Account/kính/scroll/learning stores nguyên667; không Drive/email/cloud sync hoặc hosted bridge.
+- Close/tab-remove/timeout5phút/logout hủy popup, duplicate dùng chung flow, final dọn timers/đóng cửa sổ; windows.get20s giữ worker sống trong lúc flow. Crash/restart không khôi phục verifier; cần thử lại, không lưu auth code/verifier.
+- QA668:230 service assertions với VM/fake IndexedDB/mock windows/tabs/navigation/HTTP PASS; syntax2JS/i18n14keys×3/byte-package checks. Chưa extension668 thật/Google callback/screenshot/OS geometry/latency; không tuyên bố mở hoặc login nhanh bằng website.666 user đã xác nhận real login+reload còn phiên, không đại diện668.
+- Khi chuyển từ ID trước667: giữ bản cũ/backup/file gốc, kho dữ liệu không tự migrate. Git metadata/quyền ghi bị xóa theo cleanup; chưa commit/push. Firefox auth chưa bật; Store sau này căn chỉnh public key của mục store.
 
 ## 2. Việc đang mở / Tiếp theo (sửa đè)
 ### OCR — chặn nghiệm thu
@@ -23,7 +23,7 @@
 - DOCX658 đã được người dùng xác nhận; tiếp tục kiểm font/layout phức tạp, chọn chữ + notes cũ/mới, dịch/TTS/AI trên extension thật; HTTP đã qua nhưng chưa có ảnh/crop4×/CSP/OS drop.
 - Home/dashboard: giữ hay tắt popup giới thiệu thanh; Documents 3.5.503: thử lại mở/nhập/bôi đen để đóng lỗi 3.5.483–502; kéo-thả: xác nhận lại 3.5.491+.
 ### Tiếp theo
-- Auth667: thêm redirect ID cố định, người dùng thử chuyển origin an toàn/login/reload/logout/dữ liệu.666 đã xác nhận login+reload, còn hủy/restart worker/hết phiên/offline/logout/đổi user. Email/Drive chưa làm; xem docs/pending-notes.md.
+- Auth668: người dùng kiểm popup thật/click-to-window và Google-ready riêng, callback/close/retry/hủy/login/reload/logout/offline/worker trên Chrome. Nếu chưa chuyển ID667 cần backup+redirect trước;666 đã xác nhận login/reload. Email/Drive chưa làm; xem docs/pending-notes.md.
 - Speaking vào danh sách Thùng rác sau Dictation; Documents Batch 3 bỏ VIEWPORT/đo cao, thêm OPEN_RESULT và chuyển entry sang dashboard.
 ### Các việc mở cũ khác
 - Kiểm Documents 3.5.597–611, UI 3.5.593, popup 3.5.586 và Dictation thực; giữ toàn bộ điều kiện cũ tại `docs/pending-notes.md`.
@@ -43,7 +43,7 @@
 
 ## 4. Cấu trúc và kiến trúc dự án
 
-Auth665–667: manifest.key cố định ID unpacked Chromium từ667; redirect hiện tại khớp runtime.id, không khóa ID cũ; Supabase allowlist độc lập. Dashboard form/Account656–660 → core/messaging → Background `auth.js:LHN_AUTH` → Supabase authorize(PKCE)/identity callback/token/user. Credential chỉ DB riêng KeepitAuth, UI nhận profile tối thiểu. Không nối kho học liệu/cloud/Drive hoặc chạy SQL sync. `settings-ui.js:drive({authOnly:true})` bỏ qua mô phỏng. Chi tiết docs/modules/background.md và dashboard.md.
+Auth665–668: windows popup520×680 + owned-tab webNavigation/tab callback từ668 (không hosted bridge); manifest.key cố định ID unpacked Chromium từ667; redirect hiện tại khớp runtime.id, không khóa ID cũ; Supabase allowlist độc lập. Dashboard form/Account656–660 → core/messaging → Background `auth.js:LHN_AUTH` → Supabase authorize(PKCE)/owned popup navigation callback/token/user. Credential chỉ DB riêng KeepitAuth, UI nhận profile tối thiểu. Không nối kho học liệu/cloud/Drive hoặc chạy SQL sync. `settings-ui.js:drive({authOnly:true})` bỏ qua mô phỏng. Chi tiết docs/modules/background.md và dashboard.md.
 
 DOCX: `documents-renderers.office()` → parser local `vendor/office/docx-preview-keepit.mjs` + `documents-docx.mjs:createDocxLayout`; secure detached DOM/CSS → measurement/layout → app `.para/.en`. Xem `docs/documents.md` cho lifecycle/guard/limits.
 
@@ -195,6 +195,12 @@ Các mũi tên qua `core/messaging` là runtime messages. Settings giao diện �
 ## 5. Nhật ký
 
 Nhật ký cũ: `docs/changelog/ocr-clean-base-history.md`.
+
+**2026-11-26 | v3.5.668 | Arena sửa:**
+
+- Tóm tắt: theo yêu cầu popup nhỏ/mở sớm không website riêng, thay launchWebAuthFlow bằng windows.create popup520×680/about:blank trước crypto/network rồi tabs.update Supabase→Google. Nhận callback webNavigation before/commit/error + tab URL chỉ đúng popup tab/top-frame/hostname; giữ scheme/host/path/userinfo/fragment/code check và PKCE + /user. Close/tab-remove/timeout5phút/logout hủy; keepalive windows.get20s trong flow, dọn timers và đóng đúng window. Giữ key/ID667, session/local data và toàn bộ Dashboard UI/kính/scroll.
+- File: js/background/auth.js, manifest668 + webNavigation, authPopup/authTimeout/support text en/vi/ko, README/PROJECT, privacy/data inventory, docs/modules/background.md, docs/google-auth-test.md, docs/supabase/SUPABASE_SYNC.md. Không web/remote JS/secret/provider tokens hoặc Drive; không sửa renderer/controller khác.
+- Kiểm tra:230 assertions production auth trong VM/fake IndexedDB/mock windows/tabs/navigation/HTTP PASS; create trước crypto/network,520×680, callback đúng tab/frame, callback giả/đúp, retry/close/timeout/late-create/logout và session-refresh/logout races. Syntax2JS/i18n14keys×3 và ZIP byte checks riêng. Không extension668 thật/Google callback/ảnh/OS/hardware latency hoặc timing thực tế; user666 login/reload xác nhận riêng, không suy sang668. Chưa commit/push vì metadata/quyền ghi bị xóa theo cleanup.
 
 **2026-11-26 | v3.5.667 | Arena sửa:**
 
@@ -380,9 +386,3 @@ Nhật ký cũ: `docs/changelog/ocr-clean-base-history.md`.
 - Tóm tắt: theo ảnh SlidesCarnival nút cạnh bị kéo dài, thêm min-width/max-width20px và min-height/max-height40px `!important` vào rule gốc #lhn-sidebar-edge-toggle. Bảo vệ kích thước khỏi min/max của website thay vì chỉ width/height; không sửa theo hostname, không đổi button website, SVG/màu/hover/vị trí/controller hoặc DOCX/chú thích636.
 - File: css/content/content.css (chỉ4declaration), manifest637, PROJECT và docs/modules/content.md. Không đổi JS runtime.
 - Kiểm tra:76/76HTTP Chromium: baseline636+CSS min-width220/min-height64 tái hiện220×64,637giữ20×40; hostile normal/important/logical min-size/max-size/native ở1512/390,3class trạng thái, nút site giữ kích thước. Controller nguồn thật qua API/protocol shim: nút mở/đóng Notes/sidebar, aria/right offset và theme app sáng-tối, settingẩn; errors[]. Lượt test đầu khi Documents đóng đo nút0×0 do chính sách inactive, đã mở DOCX thật trước kiểm, không sửa app để né. Chưa bắt rule CSS thực trên SlidesCarnival hoặc kiểm extension unpacked/ảnh/crop4×/touch-device/CSP; không gọi fixture là nghiệm thu website thật. QA `/home/user/qa-keepit-637`.
-
-**2026-11-26 | v3.5.636 | Arena sửa:**
-
-- Tóm tắt: theo hai ảnh người dùng, thay panel chú thích Documents riêng bằng component dùng chung với web. Tách nguyên CSS/markup/tooltip/drag web635 sang legend.js; web gọi cùng component, không đổi tagging/model code ngoài khối UI. Documents dùng cùng title wc_legend, row style và định nghĩa en/vi/ko, close, kéo/lưu vị trí; đặt dưới vBar/clamp theo viewer, theo ResizeObserver khi thu hẹp. Bỏ markup/CSS/handler legend cũ và ngăn repaint mở lại sau×; auto-show theo setting, vẫn mở tay được. Không sửa nhãn dưới từ, renderer DOCX635 hoặc bố cục nội dung.
-- File: js/word-class/legend.js+page.js, js/dashboard/documents.js, pages/documents.html, css/dashboard/documents.css, manifest636 và PROJECT/docs/documents/docs/modules/word-class/docs/INDEX. Cờ model/core/importer/store/OCR/PDF/PPTX/Trash không đổi.
-- Kiểm tra: syntax3JS/diff-check; CSS legend byte-identical web635 và phần page.js ngoài block tách UI nguyên vẹn.41/41check nguồn UI thật HTTP+API/protocol/top-frame shim:1512/390 sáng-tối nút app,112computed properties mỗi trạng thái app/web, label/definition/live en-vi-ko, X/menu/repaint/off/auto-show/close file. POS outputs deterministic fixture để kiểm UI, chưa chạy accuracy/model. Chuột thật hover Prep hiện định nghĩa, kéo panel từ(888,60)→(688,130) và storage nhận tọa độ chuẩn hóa; log cuối rỗng. Chưa ảnh/unpacked/CSP/crop4×/thiết bị touch/Firefox hay pixel extension; công cụ vẫn chặn chrome://extensions. 19/19 hồi quy controller import/Original/Read/reopen IndexedDB cũng qua HTTP+shim, errors[]. QA `/home/user/qa-keepit-636` ngoài source.

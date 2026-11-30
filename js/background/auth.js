@@ -3,7 +3,7 @@
   const BASE = 'https://drpfvxmcxgwlfpotnebh.supabase.co';
   const KEY = 'sb_publishable_76Ao67snoLxIvvarO5PNqA_2nK3QRbV';
   const DB = 'KeepitAuth', STORE = 'credentials';
-  let generation = 0, loginFlight = null, refreshFlight = null, writeQueue = Promise.resolve();
+  let generation = 0, loginFlight = null, refreshFlight = null, writeQueue = Promise.resolve(), popupFlow = null;
   const fail = code => Object.assign(new Error(code), { authCode:code });
   function transaction(mode, operation) {
     return new Promise((resolve, reject) => {
@@ -51,20 +51,83 @@
     return { access:data.access_token, refresh:data.refresh_token, expires:Date.now() + Number(data.expires_in) * 1000, profile:profile(user) };
   }
   const base64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  function closePopup(flow) {
+    if (Number.isInteger(flow.windowId) && !flow.closed) {
+      flow.closed = true;
+      browser.windows.remove(flow.windowId).catch(() => {});
+    }
+  }
+  function popupNavigation(details) {
+    const flow = popupFlow;
+    if (!flow || flow.settled || flow.epoch !== generation || details.tabId !== flow.tabId || details.frameId !== 0) return;
+    let url; try { url = new URL(details.url); } catch { return; }
+    if (url.hostname !== flow.host) return;
+    flow.finish(null, details.url);
+    closePopup(flow);
+  }
+  // Register synchronously: only the owned login tab's top-frame callback is consumed.
+  if (browser.webNavigation) {
+    const filter = { url:[{ hostSuffix:'.chromiumapp.org' }] };
+    browser.webNavigation.onBeforeNavigate.addListener(popupNavigation, filter);
+    browser.webNavigation.onCommitted.addListener(popupNavigation, filter);
+    // A chromiumapp callback may fail to load without launchWebAuthFlow intercepting it.
+    browser.webNavigation.onErrorOccurred.addListener(popupNavigation, filter);
+  }
+  browser.tabs?.onUpdated?.addListener((tabId, change) => {
+    if (change.url) popupNavigation({ tabId, frameId:0, url:change.url });
+  });
+  browser.tabs?.onRemoved?.addListener(tabId => {
+    if (popupFlow?.tabId === tabId) popupFlow.finish(fail('authCancelled'));
+  });
+  browser.windows?.onRemoved?.addListener(windowId => {
+    if (popupFlow?.windowId === windowId) popupFlow.finish(fail('authCancelled'));
+  });
   async function login() {
-    if (!browser.identity?.launchWebAuthFlow || !browser.identity?.getRedirectURL) throw fail('authUnsupported');
+    if (!browser.identity?.getRedirectURL || !browser.windows?.create || !browser.windows?.get || !browser.windows?.remove || !browser.tabs?.update || !browser.webNavigation) throw fail('authUnsupported');
     const epoch = generation;
-    const verifier = base64url(crypto.getRandomValues(new Uint8Array(48)));
-    const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
     const redirect = browser.identity.getRedirectURL();
-    // Accept only this installation's Chromium identity callback, never an arbitrary redirect.
-    // Supabase independently requires this exact URL in its server-side Redirect URLs.
+    // Supabase still independently requires this exact URL in Redirect URLs.
     if (!/^[a-p]{32}$/.test(browser.runtime.id) || redirect !== `https://${browser.runtime.id}.chromiumapp.org/`) throw fail('authRedirect');
-    const url = new URL(BASE + '/auth/v1/authorize');
-    for (const [key,value] of Object.entries({ provider:'google', redirect_to:redirect, code_challenge:challenge, code_challenge_method:'s256', scopes:'openid email profile', prompt:'select_account' })) url.searchParams.set(key,value);
-    let returned;
-    try { returned = await browser.identity.launchWebAuthFlow({ url:url.href, interactive:true }); }
-    catch { throw fail('authCancelled'); }
+    let resolve, reject;
+    const returned = new Promise((yes, no) => { resolve = yes; reject = no; });
+    returned.catch(() => {});
+    const flow = { epoch, host:new URL(redirect).hostname, settled:false,
+      finish(error, url) {
+        if (flow.settled) return;
+        flow.settled = true;
+        if (error) reject(error); else resolve(url);
+      }
+    };
+    popupFlow = flow;
+    const timeout = setTimeout(() => flow.finish(fail('authTimeout')), 300000);
+    let keepAlive;
+    try {
+      // Start opening immediately, before crypto or any network request.
+      const window = await browser.windows.create({ url:'about:blank', type:'popup', width:520, height:680, focused:true });
+      flow.windowId = window?.id; flow.tabId = window?.tabs?.[0]?.id;
+      if (!Number.isInteger(flow.windowId) || !Number.isInteger(flow.tabId)) throw fail('authPopup');
+      if (epoch !== generation || flow.settled) throw fail('authCancelled');
+      // Chrome110+: extension API activity resets the MV3 worker idle timer while login is open.
+      keepAlive = setInterval(() => {
+        browser.windows.get(flow.windowId).catch(() => flow.finish(fail('authCancelled')));
+      }, 20000);
+      const verifier = base64url(crypto.getRandomValues(new Uint8Array(48)));
+      const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+      if (epoch !== generation || flow.settled) throw fail('authCancelled');
+      const url = new URL(BASE + '/auth/v1/authorize');
+      for (const [key,value] of Object.entries({ provider:'google', redirect_to:redirect, code_challenge:challenge, code_challenge_method:'s256', scopes:'openid email profile', prompt:'select_account' })) url.searchParams.set(key,value);
+      await browser.tabs.update(flow.tabId, { url:url.href });
+      const callbackURL = await returned;
+      return await completeLogin(callbackURL, redirect, verifier, epoch);
+    } catch (error) { throw error.authCode ? error : fail('authPopup'); }
+    finally {
+      clearTimeout(timeout); clearInterval(keepAlive);
+      flow.settled = true;
+      if (popupFlow === flow) popupFlow = null;
+      closePopup(flow);
+    }
+  }
+  async function completeLogin(returned, redirect, verifier, epoch) {
     if (epoch !== generation) throw fail('authCancelled');
     let callback; try { callback = new URL(returned); } catch { throw fail('authFailed'); }
     const expected = new URL(redirect);
@@ -102,7 +165,9 @@
     return refreshFlight;
   }
   async function logout() {
-    const epoch = ++generation, session = await read();
+    const epoch = ++generation;
+    popupFlow?.finish(fail('authCancelled'));
+    const session = await read();
     await write(null, epoch); notify();
     let revoked = true;
     if (session?.access) { try { await request('logout?scope=local', {}, session.access); } catch { revoked = false; } }

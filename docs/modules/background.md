@@ -25,7 +25,9 @@ Background điều phối runtime messages cho annotation, usage, TTS, cache, Yo
 
 ## 4. Hợp đồng và quy tắc cần giữ
 
-- Auth665–666: redirect lấy từ identity, phải đúng HTTPS root `<runtime.id>.chromiumapp.org/` và ID Chromium hợp lệ; không khóa ID cài đặt cũ. Supabase vẫn cần cho phép URL chính xác. Firefox auth chưa bật. Thêm quyền `identity`. `KEEPIT_AUTH_STATUS/GOOGLE/SIGN_OUT` chỉ từ đúng URL Dashboard của extension; không nhận từ content/URL giả. Không trả token qua message. PKCE verifier chỉ RAM; callback phải đúng scheme/host/path, không userinfo/fragment, đổi code rồi kiểm `/user` trước khi lưu. Supabase session ở DB riêng `KeepitAuth`, không browser.storage hay kho export. Refresh coalesced; generation + write queue ngăn đăng xuất rồi callback cũ hồi sinh phiên. Lỗi mạng giữ credentials để retry, không báo session hết hạn là đang đăng nhập. Không ghi raw exception/token vào log, không Drive/provider tokens.
+- 668: Google mở `windows.create` popup520×680/about:blank trước crypto/network, `tabs.update` sang Supabase authorize. Thêm `webNavigation`; listener đăng ký đồng bộ (before/commit/error) và tabs.onUpdated, chỉ nhận tabId popup + top frame + hostname callback của ID hiện tại. Callback vẫn kiểm scheme/host/path/userinfo/fragment và code đơn trước token exchange. Không thay web/bridge hoặc load remote JS vào extension. Window/tab close, timeout5phút và logout hủy; final đóng đúng window và dọn timers. `windows.get` mỗi20s giữ worker Chrome110+ hoạt động trong lúc flow; worker restart/crash không khôi phục verifier, phải thử lại.
+
+- Auth665–668: redirect lấy từ identity, phải đúng HTTPS root `<runtime.id>.chromiumapp.org/` và ID Chromium hợp lệ; không khóa ID cài đặt cũ. Supabase vẫn cần cho phép URL chính xác. Firefox auth chưa bật. Thêm quyền `identity`. `KEEPIT_AUTH_STATUS/GOOGLE/SIGN_OUT` chỉ từ đúng URL Dashboard của extension; không nhận từ content/URL giả. Không trả token qua message. PKCE verifier chỉ RAM; callback phải đúng scheme/host/path, không userinfo/fragment, đổi code rồi kiểm `/user` trước khi lưu. Supabase session ở DB riêng `KeepitAuth`, không browser.storage hay kho export. Refresh coalesced; generation + write queue ngăn đăng xuất rồi callback cũ hồi sinh phiên. Lỗi mạng giữ credentials để retry, không báo session hết hạn là đang đăng nhập. Không ghi raw exception/token vào log, không Drive/provider tokens.
 
 - `onInstalled` thêm `arena.ai` một lần vào `lhnSettings.disabledWebsites` và đặt `lhnArenaDisabledSeeded`; giữ mục đã có, người dùng xóa sau đó không bị thêm lại.
 
@@ -35,6 +37,8 @@ Background điều phối runtime messages cho annotation, usage, TTS, cache, Yo
 - ArrayBuffer không qua được message Chrome; giữ chuyển base64.
 
 ## 5. Kiểm tra và xác minh
+
+- 668:230 assertions production auth trong VM/fake IndexedDB/mock windows/tabs/navigation/HTTP PASS; kiểm create trước crypto/mạng, callback filter, close/retry/timeout/duplicate/logout và session cũ. Chưa Chrome popup thật/Google callback/hardware timing; không dùng mock làm bằng chứng latency/UI.
 
 - 666:111 assertions production auth qua VM/fake IndexedDB/mock identity+HTTP PASS, gồm ID cài mới và redirect độc hại. Chưa OAuth thật/unpacked; UI không đổi.
 
