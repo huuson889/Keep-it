@@ -1,14 +1,14 @@
 # Keepit - Hồ sơ dự án
 
 ## 1. Trạng thái hiện tại
-- **3.5.683 — nhận Trash/Restore/purge/Undo theo nhóm tài liệu qua coordinator hiện có.** Parent+owned annotations/legacy notes/OCR được preflight, conflict một child giữ nguyên cả nhóm; prepare Documents+checkpoint+journal → annotation CAS/replay → finish. Giữ binary/review/note xóa riêng/private fields; token Undo cũ vô hiệu khi state mới được chấp nhận, không chuyển token/TTL giữa máy.
-- Documents DB5→6 fence journal protocol mới, không thêm store/reseed/rewrite source; annotations2/storage1 giữ nguyên. Serializer cho document deletedAt:null của native Restore. Journal đã commit được hoàn tất sau logout nhưng API không nhận request mới; không atomic xuyên DB/auth. Chưa UI/production caller/runtime entry/transport/Drive/full sync.
-- QA683: 95family +81library +137inbox +150batch +75scope +136storage +106outbox +212lifecycle +134viewer =1126PASS0FAIL/errors[];9JSsyntax. Modules/schema thật trên HTTP, real IDB/WebLocks/reload/migration5→6; browser/auth/storage mocks. Chưa unpacked/MV3 termination/Firefox/quota/performance/ảnh1512/390/crop4×/hai thiết bị/Drive. UI/auth/key/quyền/settings không đổi; chưa nghiệm thu native679–683, user678ổn.
-- Scope mặc địnhunbound, không partition/ẩn/đổi chủ data. Fullhistory1000events/8MiBJSON/128MiBfiles/64MiBfile/10000receipts/depth256/heads64; block khi đầy, RAM snapshot/hash chưa benchmark. Alias/untracked/sourceKey/thiếu dependency/legacy chưa portable vẫn block và giữ candidate. Không Git/push/Drive; toàn lộ trình đã được user cho làm, chưa hoàn tất.
+- **3.5.684 — xác nhận khôi phục trước khi mở tài liệu trong Thùng rác.** Chọn/kéo file trùng vẫn nhận diện bằng hash, không tạo bản sao. Opener chung hiện Hủy/Khôi phục và mở, gọi Store.restore qua coordinator rồi đọc lại trạng thái; không mở nếu Hủy/lỗi/đã purge. Cancel không gửi lại ID của viewer cũ lên parent.
+- Dùng modal/btn/theme hiện có, nhãn en/vi/ko; focus mặc định Hủy, Escape hủy, Tab giữ trong hai nút; không đổi CSS/renderers/bố cục viewer. Documents6/annotations2/storage1 không đổi, không sửa engine lifecycle/sync/auth/settings/quyền. Nền683 whole-family journal/conflict fence giữ nguyên; không hạ bản về DB5.
+- QA684: 49restore +134viewer =183PASS0FAIL/errors[];2JSsyntax. UI/controller/renderer/lifecycle/annotations nguồn thật, real IDB/WebLocks trên HTTP, browser/runtime/storage mocks. Chưa ảnh extension unpacked1512/390 sáng/tối/crop4×, OS picker/drop, profile/MV3/Firefox/hai thiết bị. Không gọi kiểm HTTP là nghiệm thu UI native; user678ổn,679–684chưa native.
+- Sync vẫn API nội bộ: chưa production caller/transport/conflict UI/Drive/auto-sync. Scope mặc địnhunbound, không partition/ẩn/đổi chủ data; settings local. Bounds/legacy/dependency/scale còn mở như683; không Git/push/Drive. Toàn lộ trình đã được user cho làm, chưa hoàn tất.
 
 ## 2. Việc đang mở / Tiếp theo (sửa đè)
 ### OCR / Documents — nghiệm thu thực
-- Fix viewer676 đã được user xác nhận;683 cần tiếp tục regression unpacked cùng lỗi660 sidebar/popup/cuộn/scan; CSP/worker/model/permission,1512/390 sáng-tối/crop4×. HTTP không thay nghiệm thu.
+- Fix viewer676 đã được user xác nhận;684 cần tiếp tục regression unpacked cùng lỗi660 sidebar/popup/cuộn/scan; CSP/worker/model/permission,1512/390 sáng-tối/crop4×. HTTP không thay nghiệm thu.
 - Tiếp tục profile/tệpPDFxoay–khóa–lớn–hỏng/Office phức tạp/clipboard/anchors/dịch–TTS–AI/picker–OSdrop;632drag và658DOCX đã được user xác nhận trong phạm vi cũ. Chi tiết/chưa đạt giữ nguyên tại `docs/pending-notes.md`.
 ### Giao diện cần người dùng xác nhận
 - 651scroll;641Home→Documents/resize/cuộn/mở–đóng;644overlaykhôngđẩyfooter;638nềntab/theme;636chúthíchhover/chạm/kéo;658font/notes/tools;Homeintro/503mở–nhập–bôiđen/491drag còn mở. Điều kiện native/ảnh/CSP/thiết bị và652đãđượckhen giữ nguyên tại `docs/pending-notes.md`.
@@ -34,6 +34,8 @@
 ## 4. Cấu trúc và kiến trúc dự án
 
 Auth665–673: callback đúng owned tab/top-frame được kiểm trước tabs.update bundled `pages/auth-completing.html` không code/query/hash; trang display-only (`js/pages/auth-completing.js`, `css/pages/auth-completing.css`) dùng settings/i18n/theme, không auth/network; update thành công mới tiếp tục verify.  Google-only UI từ671 (email/register giữ source, ẩn/inert); 673 click→UI immediate close + disabled pending guest entries→Background verify/store→đóng Google window trực tiếp; bỏ ticket/ACK/fallback670, không UI FOCUS; popup căn giữa parent từ669; windows popup520×680 + owned-tab webNavigation/tab callback từ668 (không hosted bridge); manifest.key cố định ID unpacked Chromium từ667; redirect hiện tại khớp runtime.id, không khóa ID cũ; Supabase allowlist độc lập. Dashboard form/Account656–660 → core/messaging → Background `auth.js:LHN_AUTH` → Supabase authorize(PKCE)/owned popup navigation callback/token/user. Credential chỉ DB riêng KeepitAuth, UI nhận profile tối thiểu. Không nối kho học liệu/cloud/Drive hoặc chạy SQL sync. `settings-ui.js:drive({authOnly:true})` bỏ qua mô phỏng. Chi tiết docs/modules/background.md và dashboard.md.
+
+RestoreOpen684: documents.js.importFiles nhận diện hash như cũ → openViewer chung đọc metadata → askRestore modal hiện có nếu deletedAt → Hủy không sửa dữ liệu, hoặc Store.restore qua coordinator rồi đọc lại meta/file → render. Close/parent import-cancel hủy promise; ID gửi parent lấy từ outcome mở thành công, không từ V.doc cũ. pages/documents.html tái dùng modalWrap/modal/mBtns/btn, languages.js cung cấp nhãn en/vi/ko. Không CSS/schema/lifecycle engine mới.
 
 FamilyLifecycle683: sync-library nhóm parent/children và fence cả nhóm khi conflict → sync-sources.commitFamily preflight → document-lifecycle.applyIncoming → documents-store.prepareIncoming trong DB6 ghi native Documents/checkpoints+journal pending → annotations._documents.apply CAS/idempotent → journal.finish bỏ transient plan. Recovery qua coordinator cũ/module load/annotation gate; signed-out chỉ hoàn tất plan đã commit, không nhận mới. Nullable document deletedAt cho Restore; token native cũ bị supersede headeropId. [Contract](docs/sync-library.md).
 
@@ -205,6 +207,12 @@ Các mũi tên qua `core/messaging` là runtime messages. Settings giao diện �
 ## 5. Nhật ký
 
 Nhật ký cũ: `docs/changelog/ocr-clean-base-history.md`.
+
+**2026-11-26 | v3.5.684 | Arena sửa:**
+
+- Tóm tắt: theo user đồng ý đề xuất, mở lại file trùng đang Trash phải xác nhận Hủy hoặc Khôi phục và mở. Đặt gate ở opener chung nên cả import/picker/drop/API/parent-open không bypass; Hủy không reset/mở viewer hoặc sửa source. Restore qua Store.restore/coordinator hiện có, đợi hoàn tất và đọc lại meta rồi mới render; lỗi/purge lúc đang hỏi failclosed, không import thay thế hoặc hồi sinh. Dùng modal styles/classes cũ, không CSS mới; en/vi/ko, tên file dùng textContent, role/aria/focus mặc định Hủy/Escape/Tab focus guard. Parent import-cancel/close/new-open kết thúc prompt; import outcome chỉ báo documentId khi thực sự mở thành công, không lấy V.doc còn lưu sau close/cancel.
+- File: js/dashboard/documents.js, js/core/languages.js, pages/documents.html, manifest684; README/PROJECT/docsINDEX/documents/changelog/pending. Không renderers/CSS/auth/settings/key/quyền/DB/lifecycle/sync sửa đổi; không Git/push/Drive.
+- Kiểm tra: 49restore +134viewer =183PASS0FAIL/errors[];2JSsyntax. Fixture PDF thật, production UI/controller/renderer và coordinator/store/annotation thật trên HTTP, real IDB/WebLocks; browser/runtime/storage mocks. Kiểm Hủy/Escape/Tab/3ngônngữ/1512+390 sáng-tối bằng nút app/restore cùng identity+binary+OCR+review+legacy+note xóa riêng/duplicate active/parent bridge+cancel/lỗi Restore/purge trong consent/reimport sau purge. Chưa ảnh/native extension unpacked/crop4×/OS picker-drop/MV3/Firefox/quota/tệp thực/hai thiết bị; geometry HTTP không là nghiệm thu UI. Nền6831126checks được ghi ở lịch sử, không cộng như test vừa chạy684.
 
 **2026-11-26 | v3.5.683 | Arena sửa:**
 
@@ -379,9 +387,3 @@ Nhật ký cũ: `docs/changelog/ocr-clean-base-history.md`.
 - Tóm tắt: tích hợp UI demo Google Drive v2 đã duyệt vào tab Sao lưu hiện có; đúng PNG Drive offline, card account/status, một nút Đồng bộ và hai công tắc. Chỉ UI: disabled/off, hiển thị chưa triển khai và nhắc xuất cục bộ; không tài khoản giả/giả success/timer demo/OAuth/network/storage. Xuất/Nhập native nguyên markup/handlers. Dịch vi/en/ko; không tạo tab mới.
 - File: `pages/dashboard.html`, `css/dashboard/settings.css`, `assets/icons/google-drive.png`, `js/core/languages.js`, `manifest.json`, `PROJECT.md`, `docs/modules/dashboard.md`, `docs/pending-notes.md`.
 - Kiểm tra:571/571 actualDashboardSettings HTTP/API/protocol/topframeshim,1512/994/650/390/283×760 sáng/tối ×vi/en/ko:route/overflow/material/labels/logo/disabled/localexportmarkup-style-options/importhandler/privacyreachable/errors[]. Manual994dark trustedpointer mở menuXuất. Source ngoài Backupbyte-exact,controllers/backup/settings/defaults/overview/PDFCSS/bar/icons byte-exact,manifest chỉversion,logo byte-exactdemo;nodecheck/gitdiffcheck. Chưaunpacked/CSP/PNGcrop4×/pixel/device;chưaOSfilepicker/import-exportfileendtoend/OAuth/Drive/sync;khôngtuyênbốđồngbộhoạtđộng.
-
-**2026-11-26 | v3.5.652 | Arena sửa:**
-
-- Tóm tắt: theo yêu cầu bỏ vệt xanh bên mép PDF khi chọn chữ. Tái hiện bằng PDF.js vendored/CSS thực/PDF tổng hợp: BR hasEOL absolute không tọa độ sinh hộp chọn x=mép trang. Ẩn BR hết vệt nhưng mất newline nên loại; chỉ BR::selection transparent không đủ. Thêm parent `.pdfTextLayer::selection{background:transparent}`, giữ span/.en::selection tím và BR trong DOM; không đổi JS/renderer/toolbar/dữ liệu.
-- File: `css/dashboard/documents.css`, `manifest.json`, `PROJECT.md`, `docs/documents.md`.
-- Kiểm tra:177/177 actualDocuments HTTP/API/protocol/topframeshim, native fileinput/import/store/render PDF fixture,1512/994/390/283×696 sáng/tối; chọn nhiều dòng xuôi/ngược/một dòng, selectedtextbyte-equalbaseline(4newlinegiữ),BRcount/displaygiữ,rangegeometrykhôngđổi,purpleselectiongiữ,parenttransparent,deselect/errors[]. Browser994dark nhìn thấy hết vệt xanh, chữ tím vẫn chọn, trusted pointer drag kiểm hiển thị. CSSexactonlyruleaddition/gitdiffcheck;khôngđổiJSnhưngchưatestactionDịch/AIexternal/ghiannotationendtoend. Chưaunpacked/CSP/PNGcrop4×/pixel/OSclipboard/userPDF/hardware;khôngdùngHTTPthaynghiệmthuextension.

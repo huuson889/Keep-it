@@ -26,6 +26,23 @@ function showModal(id,on){$(id).classList.toggle('show',on);}
 function errorMessage(error){const value=String(error?.message||error||'');if(/cancel/i.test(value))return '';if(/ArchiveLimit/.test(value))return t('archiveLimit');if(/PageLimit/.test(value))return t('pageLimit');if(/DatabaseBlocked/.test(value))return t('dbBlocked');if(/quota|storage|database|indexeddb/i.test(value))return t('storageFailed');return t('badFile');}
 function showError(error,name=''){const message=errorMessage(error);if(!message)return;$('#errModal').classList.remove('pdfAccessModal');$('#errAccessSteps').hidden=true;$('#errChoose').hidden=true;$('#errOk').classList.remove('btnP');$('#errOk').classList.add('btnG');$('#errOk span').textContent=t('understood');$('#errHint').hidden=false;$('#errTitle').textContent=t('error');$('#errMsg').textContent=name?name+' — '+message:message;$('#errHint').textContent=t('fileLimit');showModal('#errWrap',true);}
 function showPdfFallback(fileAccess=false){const modal=$('#errModal');modal.classList.toggle('pdfAccessModal',fileAccess);$('#errTitle').textContent=t(fileAccess?'pdfFileAccessTitle':'pdfOpenFailedTitle');$('#errMsg').textContent=t(fileAccess?'pdfFileAccessMessage':'pdfOpenFailedMessage');$('#errAccessSteps').hidden=!fileAccess;$('#errHint').hidden=true;$('#errHint').textContent='';$('#errChoose').hidden=false;$('#errChoose').classList.toggle('btnG',fileAccess);$('#errChoose').classList.toggle('btnP',!fileAccess);$('#errOk').classList.toggle('btnP',fileAccess);$('#errOk').classList.toggle('btnG',!fileAccess);$('#errOk span').textContent=t(fileAccess?'pdfAccessAction':'understood');showModal('#errWrap',true);}
+// Reuse the document modal styles; consent never edits metadata directly.
+let restorePrompt=null;
+function finishRestorePrompt(accepted){
+ const prompt=restorePrompt;if(!prompt)return;restorePrompt=null;showModal('#restoreWrap',false);
+ if(prompt.focus?.isConnected)prompt.focus.focus({preventScroll:true});prompt.resolve(accepted);
+}
+function askRestore(meta){
+ finishRestorePrompt(false);$('#restoreName').textContent=meta.title||meta.name;showModal('#restoreWrap',true);
+ return new Promise(resolve=>{restorePrompt={resolve,focus:document.activeElement};$('#restoreCancel').focus({preventScroll:true});});
+}
+$('#restoreCancel').onclick=()=>finishRestorePrompt(false);$('#restoreOpen').onclick=()=>finishRestorePrompt(true);
+document.addEventListener('keydown',event=>{
+ if(!restorePrompt)return;
+ if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();finishRestorePrompt(false);}
+ else if(event.key==='Tab'){event.preventDefault();event.stopImmediatePropagation();(document.activeElement===$('#restoreCancel')?$('#restoreOpen'):$('#restoreCancel')).focus();}
+},true);
+document.addEventListener('focusin',event=>{if(restorePrompt&&!$('#restoreWrap').contains(event.target))$('#restoreCancel').focus({preventScroll:true});});
 let pdfAccessWatchId=0,pdfAccessWatchTimer=0,pdfAccessOpening=false,pdfAccessCheckPending=false;
 async function checkPdfAccessPermission(watchId){if(watchId!==pdfAccessWatchId||pdfAccessCheckPending||!$('#errModal').classList.contains('pdfAccessModal'))return;pdfAccessCheckPending=true;let allowed=false;try{if(typeof api.extension?.isAllowedFileSchemeAccess==='function')allowed=await api.extension.isAllowedFileSchemeAccess();}catch{}pdfAccessCheckPending=false;if(allowed){clearTimeout(pdfAccessWatchTimer);pdfAccessWatchId++;pdfAccessOpening=false;showModal('#errWrap',false);return;}if(watchId===pdfAccessWatchId){clearTimeout(pdfAccessWatchTimer);pdfAccessWatchTimer=setTimeout(()=>void checkPdfAccessPermission(watchId),1000);}}
 function watchPdfAccessPermission(){clearTimeout(pdfAccessWatchTimer);const watchId=++pdfAccessWatchId;void checkPdfAccessPermission(watchId);}
@@ -125,7 +142,7 @@ async function openPdfFromUrl(url,fileAccessDenied=false){
    khung chỉ báo từng bước. */
 function importNote(payload){if(!EMBEDDED||parent===window)return;try{parent.postMessage({type:'KEEPIT_DOCUMENTS_IMPORT_STEP',...payload},location.origin);}catch{}}
 async function importFiles(files){
- const outcome={added:0,skipped:0,error:''};
+ const outcome={added:0,skipped:0,error:'',documentId:''};
  if(loading){outcome.error='documentsBusy';return outcome;}
  loading=true;ttsStop();const cycle=++importCycle;let first=null,firstEngine=null;
  try{
@@ -143,7 +160,7 @@ async function importFiles(files){
     importNote({phase:'save'});$('#oSteps').innerHTML=`<li class="done"><i>✓</i>${t('saving')}</li>`;check();await Store.importFile(meta,file);outcome.added++;check();if(!first){first=id;firstEngine=engine;engine=null;}$('#oFill').style.width='100%';
    }catch(error){if(cycle===importCycle){const raw=String(error?.message||error||'');if(!/cancel/i.test(raw))outcome.error=outcome.error||raw||'documentsBadFile';showError(error,file.name);}}finally{engine?.dispose();showModal('#openWrap',false);}
   }
-  if(first&&cycle===importCycle){await refreshLibrary();filter='all';renderLibrary();const prepared=firstEngine;firstEngine=null;await openViewer(first,'orig',prepared);}
+  if(first&&cycle===importCycle){await refreshLibrary();filter='all';renderLibrary();const prepared=firstEngine;firstEngine=null;if(await openViewer(first,'orig',prepared))outcome.documentId=first;}
  }finally{firstEngine?.dispose();loading=false;showModal('#openWrap',false);try{await refreshLibrary();}catch{}}
  return outcome;
  function check(){if(cycle!==importCycle)throw new Error('cancelled');}
@@ -156,18 +173,26 @@ let pageObserver=null,thumbnailObserver=null,thumbnailJobs=new Map(),drawn=new M
    Mọi lần mở tệp giờ đợi khung khởi tạo xong. */
 let bootResolve; const bootReady=new Promise(resolve=>{bootResolve=resolve;});
 async function openViewer(id,mode='orig',prepared=null){
- await globalThis.KeepitOCR?.reset();
- const cycle=++viewCycle;$('#viewer').dataset.nativeReady='false';LHN_READER_API.reset();LHN_CONTENT_TOOLS.close();ttsStop();hideSel();endPanelResize();setMore(false,false);resetPagerFade();
+ const cycle=++viewCycle;finishRestorePrompt(false);
  try{
-  await bootReady;if(cycle!==viewCycle)return;   // chờ khung khởi tạo xong mới dựng bộ xem
-  const meta=await Store.get('meta',id),file=await Store.get('files',id);if(!meta||!file?.blob)throw new Error('documentsBadFile');if(cycle!==viewCycle)return;await ensureDocumentKey(meta);
+  await bootReady;if(cycle!==viewCycle)return false;
+  let meta=await Store.get('meta',id);if(!meta)throw new Error('documentsBadFile');if(cycle!==viewCycle)return false;
+  if(meta.deletedAt){
+   const accepted=await askRestore(meta);if(!accepted||cycle!==viewCycle){prepared?.dispose();return false;}
+   if(!await Store.restore(id))throw new Error('documentsStorageFailed');
+   meta=await Store.get('meta',id);if(cycle!==viewCycle)return false;
+   if(!meta||meta.deletedAt)throw new Error('documentsStorageFailed');await refreshLibrary();
+  }
+  const file=await Store.get('files',id);if(!file?.blob)throw new Error('documentsBadFile');if(cycle!==viewCycle)return false;
+  await globalThis.KeepitOCR?.reset();if(cycle!==viewCycle)return false;
+  $('#viewer').dataset.nativeReady='false';LHN_READER_API.reset();LHN_CONTENT_TOOLS.close();ttsStop();hideSel();endPanelResize();setMore(false,false);resetPagerFade();await ensureDocumentKey(meta);
   activeEngine?.dispose();activeEngine=null;V={doc:meta,page:Math.max(1,Math.min(meta.pages,meta.at||1)),mode:meta.image?'orig':mode,flow:lastFlow,zoom:'fit',tools:new Set(),panel:null};
   $('#viewer').dataset.nativeReady='false';$('#viewer').setAttribute('aria-busy','true');$('#viewer').classList.add('show');
   try{lockSelectionUntilQuiet(cycle);}catch{ /* không được làm hỏng việc mở tệp */ }$('#viewer').classList.remove('notesOpen','aiOpen','transOpen','translate','ttsOn');$('#viewer').classList.toggle('imageMode',!!meta.image);notifyParent(true);$('#stage').innerHTML=`<div class="docsViewerBusy">${t('loading')}</div>`;$('#vName').textContent=meta.name;$('#vName').title=meta.name;$('#vType').innerHTML=fileLabel(meta.type,true);
   const engine=prepared||await KeepitDocumentRenderers.prepare(file.blob,meta.type,{password:reason=>askPassword(reason,meta.name,true),check:()=>{if(cycle!==viewCycle)throw new Error('cancelled');}});if(cycle!==viewCycle){engine.dispose();return;}activeEngine=engine;await globalThis.KeepitOCR?.open();V.doc.pages=engine.pages.length;V.page=Math.min(V.page,engine.pages.length);V.flow=V.doc.pages===1?'single':lastFlow;if(cycle!==viewCycle)return;
   if(meta.thumbnailVersion!==KeepitDocumentRenderers.thumbnailVersion)try{await saveThumbnail(meta,engine);}catch{}
   if(cycle!==viewCycle)return;
-  for(const el of[$('.pageNav'),$('#flowGroup')])el.style.display=meta.image?'none':'';applyRail();document.body.style.overflow='hidden';hideWordClassLegend();$('#toast').classList.remove('show');nativeCards.clear();translationView.doc=null;applyTools();renderViewer();layoutPanelWidths();await ensurePage(V.page);await migrateDocumentNotes();await refreshNativeSource();$('#viewer').dataset.nativeReady='true';$('#viewer').setAttribute('aria-busy','false');if(EMBEDDED){try{parent.postMessage({type:'KEEPIT_DOCUMENTS_VIEWER_READY'},location.origin);}catch{}}$('#stage').setAttribute('tabindex','-1');$('#stage').setAttribute('aria-label',meta.name);$('#stage').focus({preventScroll:true});await Store.patch(id,{opened:Date.now()});
+  for(const el of[$('.pageNav'),$('#flowGroup')])el.style.display=meta.image?'none':'';applyRail();document.body.style.overflow='hidden';hideWordClassLegend();$('#toast').classList.remove('show');nativeCards.clear();translationView.doc=null;applyTools();renderViewer();layoutPanelWidths();await ensurePage(V.page);await migrateDocumentNotes();await refreshNativeSource();$('#viewer').dataset.nativeReady='true';$('#viewer').setAttribute('aria-busy','false');if(EMBEDDED){try{parent.postMessage({type:'KEEPIT_DOCUMENTS_VIEWER_READY'},location.origin);}catch{}}$('#stage').setAttribute('tabindex','-1');$('#stage').setAttribute('aria-label',meta.name);$('#stage').focus({preventScroll:true});await Store.patch(id,{opened:Date.now()});return true;
  }catch(error){prepared?.dispose();if(cycle===viewCycle){$('#viewer').classList.remove('show');notifyParent(false);showError(error);}}
 }
 /* v3.5.491: khoá chọn chữ cho tới khi #stage không còn đổi DOM trong 500 ms (tối đa 8 giây).
@@ -306,7 +331,7 @@ function setZoom(value){
   setMore(false,false);applyZoom(value,null);scrollToPage(V.page);
 }
 function stepZoom(direction){const p=zoomPercent(),step=p>400?Math.max(ZOOM_STEP,Math.round(p*.1/10)*10):ZOOM_STEP,next=roundZoom(p+direction*step);if(Math.abs(next-p)<.4)return;setMore(false,false);applyZoom(next,{...stageCenterAnchor()});}
-async function closeViewer(){await globalThis.KeepitOCR?.reset();if(document.fullscreenElement)await document.exitFullscreen().catch(()=>{});++viewCycle;hideWordClassLegend();const old=V.doc,engine=activeEngine;LHN_READER_API.reset();LHN_CONTENT_TOOLS.close();ttsStop();pageObserver?.disconnect();thumbnailObserver?.disconnect();translationView.observer?.disconnect();nativeCards.clear();V.tools.clear();V.panel=null;endPanelResize();setMore(false,false);hideSel();getSelection()?.removeAllRanges();finishPassword(null);clearTimeout(savePositionTimer);$('#viewer').dataset.nativeReady='false';$('#viewer').classList.remove('show');resetPagerFade();document.body.style.overflow='';notifyParent(false);$('#stage').replaceChildren();drawn.clear();activeEngine=null;document.documentElement.classList.add('documents-native-inactive');await LHN_DOCUMENT_CONTEXT.refresh();engine?.dispose();if(old)await Store.patch(old.id,{at:V.page,opened:Date.now()}).catch(()=>toast(t('storageFailed')));await refreshLibrary();/* v3.5.521: bấm ← về thư viện thì chạy lại hiệu ứng hiện dần y như lần đầu mở tab Tài liệu. */revealLibrary();}
+async function closeViewer(){finishRestorePrompt(false);await globalThis.KeepitOCR?.reset();if(document.fullscreenElement)await document.exitFullscreen().catch(()=>{});++viewCycle;hideWordClassLegend();const old=V.doc,engine=activeEngine;LHN_READER_API.reset();LHN_CONTENT_TOOLS.close();ttsStop();pageObserver?.disconnect();thumbnailObserver?.disconnect();translationView.observer?.disconnect();nativeCards.clear();V.tools.clear();V.panel=null;endPanelResize();setMore(false,false);hideSel();getSelection()?.removeAllRanges();finishPassword(null);clearTimeout(savePositionTimer);$('#viewer').dataset.nativeReady='false';$('#viewer').classList.remove('show');resetPagerFade();document.body.style.overflow='';notifyParent(false);$('#stage').replaceChildren();drawn.clear();activeEngine=null;document.documentElement.classList.add('documents-native-inactive');await LHN_DOCUMENT_CONTEXT.refresh();engine?.dispose();if(old)await Store.patch(old.id,{at:V.page,opened:Date.now()}).catch(()=>toast(t('storageFailed')));await refreshLibrary();/* v3.5.521: bấm ← về thư viện thì chạy lại hiệu ứng hiện dần y như lần đầu mở tab Tài liệu. */revealLibrary();}
 $('#vBack').onclick=()=>void closeViewer();$('#vFlow').onchange=e=>{setMore(false,false);setFlow(e.target.value);};$('#vZoom').onchange=e=>setZoom(e.target.value);$('#zOut').onclick=()=>stepZoom(-1);$('#zIn').onclick=()=>stepZoom(1);$('#pPrev').onclick=()=>navigateStep(-1);$('#pNext').onclick=()=>navigateStep(1);$('#pNum').onchange=e=>{setPage(e.target.value);e.target.value=V.page;};$('#pNum').onfocus=e=>e.target.select();$('#pNum').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();setPage(e.target.value);e.target.blur();}if(e.key==='Escape'){e.target.value=V.page;e.target.blur();e.stopPropagation();}};$('#rail').onclick=e=>{const b=e.target.closest('[data-p]');if(b)setPage(+b.dataset.p);};$('#vMode').onclick=e=>{const b=e.target.closest('[data-m]');if(!b||V.mode===b.dataset.m||!activeEngine?.pages.some((_,i)=>sourceEntries(i+1).length))return;ttsStop();setMore(false,false);hideSel();V.mode=b.dataset.m;if(V.panel==='translation')V.panel=null;paintPanels();renderViewer();void (async()=>{await ensurePage(V.page);await refreshNativeSource();})();};
 // OCR follow keeps its destination current while smooth scrolling crosses earlier pages.
 for(const type of ['wheel','touchstart','pointerdown','keydown'])$('#stage').addEventListener(type,()=>{ocrScrollTarget=null;},{passive:true});
@@ -986,7 +1011,7 @@ if(EMBEDDED)addEventListener('message',event=>{
   void openViewer(data.id,data.mode==='read'?'read':'orig').catch(()=>toast(t('storageFailed')));
   return;
  }
- if(data.type==='KEEPIT_DOCUMENTS_IMPORT_CANCEL'){++importCycle;showModal('#openWrap',false);return;}
+ if(data.type==='KEEPIT_DOCUMENTS_IMPORT_CANCEL'){++importCycle;finishRestorePrompt(false);showModal('#openWrap',false);return;}
  if(data.type==='KEEPIT_DOCUMENTS_IMPORT_FILES'&&Array.isArray(data.files)&&data.files.length){
   void (async()=>{
    // v3.5.478: importFiles tự đếm số tài liệu mới / bị trùng / lỗi — không nuốt lỗi nữa,
@@ -994,7 +1019,7 @@ if(EMBEDDED)addEventListener('message',event=>{
    let result={added:0,skipped:0,error:''};
    try{result=(await importFiles(data.files))||result;}
    catch(error){result={added:0,skipped:0,error:String(error?.message||'')};}
-   /* v3.5.498: gửi kèm id tệp vừa mở để Dashboard mở lại bằng ?document= (đường lớp chữ dựng đúng). */try{parent.postMessage({type:'KEEPIT_DOCUMENTS_IMPORTED',count:result.added||0,skipped:result.skipped||0,error:result.error||'',documentId:(V.doc&&V.doc.id)||''},location.origin);}catch{}
+   /* v3.5.498: gửi kèm id tệp vừa mở để Dashboard mở lại bằng ?document= (đường lớp chữ dựng đúng). */try{parent.postMessage({type:'KEEPIT_DOCUMENTS_IMPORTED',count:result.added||0,skipped:result.skipped||0,error:result.error||'',documentId:result.documentId||''},location.origin);}catch{}
   })();
  }
 });

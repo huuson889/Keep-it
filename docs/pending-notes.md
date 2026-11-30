@@ -3,6 +3,10 @@
 Tách từ `PROJECT.md` mục 2 để mục 2 ngắn (quy định: tối đa ~20 dòng).
 Đây là **ghi chú chi tiết**: việc đã làm xong rồi thì ghi vào mục 5 «Nhật ký» của `PROJECT.md`, không ghi ở đây.
 
+## Restore trước mở file Trash684 — nghiệm thu native còn mở
+
+- Đã sửa gate chung/Hủy/Restore+open theo user; cần thử extension thật picker và OS drop file trùng đang Trash, Hủy/accept/fault/cross-tab purge, giữ ghi chú/OCR/review/identity. Kiểm ảnh1512/390 sáng-tối/crop4× và focus touch/keyboard; HTTP production-module geometry không thay native acceptance. Không sửa CSS/layout viewer hoặc engine lifecycle.
+
 ## Library adapter683 — chặng nguồn của toàn lộ trình user đã cho làm
 
 - Đã nối API vào nguồn;683 thêm group Trash/Restore/purge/causal Undo qua coordinator/journal, DB6 protocol fence và whole-family conflict guard. Chưa production caller/runtime entry/UI hoặc nghiệm thu unpacked. Native acceptance là cổng trước mở UI/Drive; HTTP module tests không thay thế. Chưa tuyên bố toàn bộ sync xong.
