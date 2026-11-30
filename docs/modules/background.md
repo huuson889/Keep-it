@@ -12,6 +12,7 @@ Background điều phối runtime messages cho annotation, usage, TTS, cache, Yo
 | [`js/background/background.js`](../../js/background/background.js) | `LHN_MESSAGING.onMessage` | Router, `onInstalled`/`onStartup`, TTS, Dashboard, highlight. |
 | [`js/background/auth.js`](../../js/background/auth.js) | `LHN_AUTH.handle/localIdentity/isIdentityCurrent` | Google/Supabase PKCE; identity nội bộ không token/mạng, [guard](../sync-scope.md). |
 | [`js/background/annotations.js`](../../js/background/annotations.js) | `LHN_ANNOTATIONS` | IndexedDB annotations, review, import/export, change notify. |
+| [`js/background/sync-batch.js`](../../js/background/sync-batch.js) | `KeepitSyncBatch.prepare/acknowledge` | Snapshot thật/offer/ACK nộibộ680, [contract](../sync-batch.md), không runtime route/network. |
 | [`js/background/sync-scope.js`](../../js/background/sync-scope.js) | `KeepitSyncScope` | Internal unbound dataset/CAS/contexts, không runtime route/UI/Drive; [contract](../sync-scope.md). |
 | [`js/background/storage-data.js`](../../js/background/storage-data.js) | `LHN_STORAGE_DATA` | Owner intent/replay storage học/yêu thích, [contract](storage-data.md), không Drive. |
 | [`js/background/document-lifecycle.js`](../../js/background/document-lifecycle.js), [`js/dashboard/documents-store.js`](../../js/dashboard/documents-store.js) | `LHN_DOCUMENT_LIFECYCLE` / document journal | Local cross-DB saga, shared lock, durable replay, JSON Undo token; không Drive. |

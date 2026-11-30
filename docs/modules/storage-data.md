@@ -7,7 +7,7 @@
 ## 2. File chính và điểm vào
 
 - `js/core/local-data.js:LHN_LOCAL_DATA`: client `ready/get/set/remove` qua runtime `KEEPIT_LOCAL_DATA`. Writer truyền snapshot trước sửa làm base local; không fallback ghi thẳng khi lỗi.
-- `js/background/storage-data.js:LHN_STORAGE_DATA`: owner/queue/Web Lock; module-load recovery, `handle/recover/set` (set dùng nội bộ Background).
+- `js/background/storage-data.js:LHN_STORAGE_DATA`: owner/queue/Web Lock; module-load recovery, `handle/recover/set/withSync` (set/withSync dùng nội bộ Background).
 - Dashboard favorite/import/lesson migration/Trash và Overlay heart/Study save/web metadata dùng client; Background wrong-word migration gọi owner trực tiếp.
 - DB riêng `keepit-storage-data` v1: intents/catalog/receipts/conflicts và hai store của [local-outbox](local-outbox.md). DB nguồn annotations2/Documents5 không đổi.
 
@@ -21,11 +21,13 @@ Baseline đọc source khi owner khởi động, chỉ lưu catalog identity/has
 
 ## 4. Hợp đồng và quy tắc cần giữ
 
-Intent giữ tạm đúng source trước/sau để retry; hoàn tất thì xóa payload. Catalog chỉ SHA-256/identity; pending outbox không chứa nội dung. Replay kiểm source còn bằng before hoặc target; nếu bị sửa xen, giữ candidate ở conflicts, không đè dữ liệu mới, trả lỗi và giải phóng pending slot. Stale-base candidate cũng được giữ local; **chưa có UI chọn/giải quyết conflict**, không quảng bá đã tự hòa giải. Conflict payload không tự GC.
+Intent giữ tạm đúng source trước/sau để retry; hoàn tất thì xóa payload. Catalog giữ SHA-256/identity; từ680 có URLhint địnhdanh web ở catalog/marker để tombstone mới còn nguồn portable, không nội dung lesson/settings. Pending outbox không chứa nội dung. Replay kiểm source còn bằng before hoặc target; nếu bị sửa xen, giữ candidate ở conflicts, không đè dữ liệu mới, trả lỗi và giải phóng pending slot. Stale-base candidate cũng được giữ local; **chưa có UI chọn/giải quyết conflict**, không quảng bá đã tự hòa giải. Conflict payload không tự GC.
 
 Receipt gần nhất256 operation ID/hash chống retry phản hồi thất lạc; không là dedupe vô hạn hay giao thức ACK remote. Replica DB riêng/account null; chưa account/dataset fence, portable payload/base field hashes/remote apply/transport. Mọi settings tiếp tục dùng storage.local gốc, ngoài journal. Cần đi qua owner cho mọi writer mới; không monkeypatch browser.storage. Source thay đổi trực tiếp bởi phiên cũ có reconciliation bổ trợ nhưng không hứa atomic trước writer không hợp tác.
 
 Lesson và index còn hai intent riêng; Dashboard có reconciliation cũ từ lesson. Trash Dictation hiện purge index, không tự đổi thành purge lesson; đường Speaking/optimistic Trash lỗi còn ngoài vòng này. Web source hash32bit/URL identity và remote conflict vẫn cần thiết kế trước sync. [Pending notes](../pending-notes.md).
+
+680: `withSync` recover/fullreconcile dưới cùng queue/WebLock trước snapshot/ACK; không mở route cho callback. [Portable batch](../sync-batch.md) dùng allowlist để đọc key học được chọn, không settings. Tombstone web cũ thiếuURL vẫn bị block, không bịa nguồn.
 
 ## 5. Kiểm tra và xác minh
 

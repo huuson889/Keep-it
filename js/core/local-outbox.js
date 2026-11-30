@@ -1,4 +1,4 @@
-// Local dirty-entity index only. No transport, account binding, remote apply or ACK.
+// Local dirty index and exact-revision ACK primitive. No transport or remote apply.
 // The source write and its marker MUST share this IndexedDB transaction.
 (() => {
   'use strict';
@@ -10,7 +10,7 @@
     r.onsuccess = () => { if (!r.result) tx.objectStore(STATE).put({ key:['$', 'replica'], replicaId:crypto.randomUUID(), schema:1, accountId:null }); };
   }
   function stores(names) { return [...new Set([...(Array.isArray(names) ? names : [names]), STATE, OUTBOX])]; }
-  function mark(tx, entityType, entityId, { deleted = false, parentId = null } = {}) {
+  function mark(tx, entityType, entityId, { deleted = false, parentId = null, source = null } = {}) {
     if (typeof entityId !== 'string' || !entityId) throw new Error('Invalid local outbox identity');
     let scope = scopes.get(tx);
     if (!scope) {
@@ -27,6 +27,7 @@
       const state = { key, schema:1, replicaId:scope.replica, accountId:null, entityType, entityId, parentId:row.deleted && row.parentId === null ? (entry.state?.parentId || null) : row.parentId,
         revision, opId, previousOpId:entry.state?.opId || null, deleted:row.deleted,
         lastDeletedRevision:row.deleted ? revision : (entry.state?.lastDeletedRevision || null) };
+      if (row.source || entry.state?.source) state.source = row.source || entry.state.source;
       const pending = { ...state, baseRevision:entry.pending?.baseRevision ?? (entry.state?.revision || 0), operation:row.deleted ? 'delete' : 'upsert', updatedAt:Date.now() };
       tx.objectStore(STATE).put(state); tx.objectStore(OUTBOX).put(pending);
       entry.state = state; entry.pending = pending;
@@ -40,7 +41,7 @@
         entry.queue.length = 0;
       };
     }
-    const row = { deleted:Boolean(deleted), parentId:typeof parentId === 'string' ? parentId : null };
+    const row = { deleted:Boolean(deleted), parentId:typeof parentId === 'string' ? parentId : null, source:source && typeof source.url === 'string' ? { url:source.url } : null };
     if (entry.ready) apply(row); else entry.queue.push(row);
   }
   function seed(tx, storeName, entityType, parent = null) {
@@ -50,5 +51,31 @@
       mark(tx, entityType, cursor.value.id, { parentId:typeof parent === 'function' ? parent(cursor.value) : parent ? cursor.value[parent] : null }); cursor.continue();
     };
   }
-  globalThis.KeepitLocalOutbox = Object.freeze({ STATE, OUTBOX, upgrade, stores, mark, seed });
+  // Freeze the offered hash before exposing a snapshot; completion clears only
+  // that exact offer/revision. Source rows, tombstones and later edits are retained.
+  function settle(tx, expected, checkpoint, completing) {
+    return new Promise((resolve, reject) => {
+      const same = row => row?.replicaId === expected.replicaId && row?.revision === expected.revision && row?.opId === expected.opId;
+      const scoped = row => same(row) && row.payloadHash === checkpoint.payloadHash && row.datasetId === checkpoint.datasetId && row.datasetEpoch === checkpoint.datasetEpoch && row.accountId === checkpoint.accountId;
+      const key = [expected.entityType, expected.entityId], ackKey = ['$ack', ...key], offerKey = ['$offer', ...key];
+      const states = tx.objectStore(STATE), outbox = tx.objectStore(OUTBOX);
+      const state = states.get(key), pending = outbox.get(key), offer = states.get(offerKey), previous = states.get(ackKey);
+      previous.onsuccess = () => {
+        try {
+          if (!same(state.result) || !same(pending.result)) { resolve(completing && scoped(previous.result) ? 'already-acknowledged' : 'stale'); return; }
+          if (same(offer.result) && !scoped(offer.result)) { resolve('source-changed'); return; }
+          if (completing && !scoped(offer.result)) { resolve('not-offered'); return; }
+          if (!completing && scoped(offer.result)) { resolve('offered'); return; }
+          const row = { key:completing ? ackKey : offerKey, replicaId:expected.replicaId, revision:expected.revision, opId:expected.opId,
+            payloadHash:checkpoint.payloadHash, accountId:checkpoint.accountId, datasetId:checkpoint.datasetId, datasetEpoch:checkpoint.datasetEpoch };
+          states.put(row);
+          if (completing) outbox.delete(key);
+          resolve(completing ? 'acknowledged' : 'offered');
+        } catch (error) { tx.abort(); reject(error); }
+      };
+    });
+  }
+  const offer = (tx, expected, checkpoint) => settle(tx, expected, checkpoint, false);
+  const acknowledge = (tx, expected, checkpoint) => settle(tx, expected, checkpoint, true);
+  globalThis.KeepitLocalOutbox = Object.freeze({ STATE, OUTBOX, upgrade, stores, mark, seed, offer, acknowledge });
 })();

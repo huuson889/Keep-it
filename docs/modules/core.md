@@ -17,6 +17,7 @@
 | [`js/core/messaging.js`](../../js/core/messaging.js) | `LHN_MESSAGING` | Wrapper gửi/nhận runtime message. |
 | [`js/core/languages.js`](../../js/core/languages.js) | `LHN_LANGUAGES` | (v3.5.193: thêm khoá `bar_<tên>` cho thanh Keepit, chuyển từ bảng `T` của `touch-ui.js`.) Ngôn ngữ giao diện, dịch label và phát hiện language. |
 | [`js/core/local-data.js`](../../js/core/local-data.js) | `LHN_LOCAL_DATA` | Client runtime explicit cho dữ liệu học/yêu thích, [contract](storage-data.md); không monkeypatch/settings. |
+| [`js/core/sync-payload.js`](../../js/core/sync-payload.js) | `KeepitSyncPayload` | Schema portable/canonical/hash680, [contract](../sync-batch.md); không IO/transport. |
 | [`js/core/local-outbox.js`](../../js/core/local-outbox.js) | `KeepitLocalOutbox` | Pending index trong cùng transaction DB nguồn; [contract](local-outbox.md), không transport/settings. |
 | [`js/core/cache.js`](../../js/core/cache.js) | `LHN_CACHE` | Cache bản dịch song ngữ, transcript YouTube, cue Web Study và TTS audio. |
 | [`js/core/shortcuts.js`](../../js/core/shortcuts.js), [`js/core/error-logger.js`](../../js/core/error-logger.js) | `LHN_SHORTCUTS`, `LHN_ERROR_LOGGER` | Chuẩn hóa phím và lưu diagnostic error. |

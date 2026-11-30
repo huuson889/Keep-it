@@ -1,30 +1,41 @@
-# Local outbox — chỉ mục thay đổi cục bộ
+# Local outbox — Hướng dẫn kỹ thuật
 
 ## 1. Mục đích và phạm vi
 
-677 bắt đầu A0c: đánh dấu entity bẩn trong IndexedDB, chưa là engine đồng bộ. Phạm vi: annotation (nội dung và review lưu trong note), document metadata/file dependency, notes cũ và OCR đã lưu. Từ678, dữ liệu học/yêu thích storage.local có [owner adapter](storage-data.md) riêng; mọi settings/credentials/cache ngoài phạm vi. Không đổi giao diện, không transport hay cấp quyền Drive.
+677 tạo chỉ mục pending cục bộ trong IndexedDB cho annotations (gồm review), Documents/legacy notes/OCR;678 thêm [owner học/yêu thích storage.local](storage-data.md).680 thêm durable offer/hash và primitive ACK đúng phiên bản, được dùng bởi [portable batch](../sync-batch.md). Không transport, remote apply hay quyền Drive.
 
 ## 2. File chính và điểm vào
 
-- `js/core/local-outbox.js:KeepitLocalOutbox`: `upgrade`, `stores`, `mark`, `seed`.
-- `js/background/annotations.js`: transaction writer/migration/cursor/parent lifecycle.
-- `js/dashboard/documents-store.js`: import/metadata/OCR/legacy notes và purge/Undo.
-- Nạp helper trước annotations trong cả background importScripts và manifest.scripts; trước documents-store trong Dashboard/Documents HTML.
+| File | Điểm vào/symbol | Vai trò |
+|---|---|---|
+| `js/core/local-outbox.js` | `KeepitLocalOutbox.upgrade/stores/mark/seed/offer/acknowledge` | State/revision/pending và CAS offer/checkpoint. |
+| `js/background/annotations.js` | Source writers/migration/lifecycle | Source+mark cùng tx, annotationsDB2. |
+| `js/dashboard/documents-store.js` | Import/metadata/OCR/purge/Undo | Source+mark cùng tx, DocumentsDB5. |
+| `js/background/storage-data.js` | `LHN_STORAGE_DATA` | Durable intent storage.local, catalog/source identity hints, DB1. |
+| `js/background/sync-batch.js` | `KeepitSyncBatch` | Chụp source/revision/hash/context và kiểm trusted receipt trước primitive ACK. |
 
 ## 3. Luồng chính
 
-Mỗi DB nguồn có thêm `keepit-sync-state` và `keepit-sync-outbox`, keyPath `key`, khóa entity `[entityType, entityId]`. Annotations v1→2; Documents v4→5. Upgrade seed marker cho dữ liệu cũ bằng cursor, không rewrite source/blob. Library chưa dùng không bị tạo/upgrade chỉ bởi recovery read. Purged document headers cũ được seed dấu xóa; không dựng bản ghi xóa từ snapshot thiếu.
+Mỗi DB có `keepit-sync-state` và `keepit-sync-outbox`, keyPath `key`. Khóa entity `[type,id]`; state chứa replica/opId/revision/previousOpId/lastDeletedRevision/parentId/deleted. Marker pending gộp bản mới nhất, `baseRevision` là mốc local trước lần pending đầu, không common base remote. `mark` nhiều lần cùng key/tx có queue để không mất revision.
 
-Transaction nguồn mở cả hai store mới. Mọi write tương ứng gọi mark trong cùng transaction: lỗi nguồn hoặc journal đều abort tất cả. Mỗi entity có local revision tăng, opId mới, previousOpId và lastDeletedRevision. Nhiều mark cùng key trong một transaction dùng hàng đợi, không đọc revision cũ rồi ghi đè nhau. Outbox gộp thành một marker mới nhất; baseRevision giữ mốc local trước lần pending đầu. Đây không phải remote/base revision cho merge.
+Upgrade seed dữ liệu cũ bằng cursor, không rewrite source/blob. Outbox helper nạp trước source writers; source write và mark cùng transaction, lỗi một phía abort cả hai. Storage.local dùng intent/replay riêng, không giả atomic giữa API storage và IDB.
 
-Soft-delete là upsert của record có deletedAt/parent marker; hard-delete để tombstone. Undo ghi upsert revision mới, giữ lastDeletedRevision. Replay annotation saga không đánh dấu lại khi source đã ở đúng trạng thái. Journal lifecycle675 vẫn điều phối hai DB riêng, không có transaction atomic xuyên DB.
+Soft-delete giữ record, là upsert có deletedAt/parent state. Purge có tombstone; Undo tạo upsert revision mới, giữ lastDeletedRevision. Replay lifecycle không đánh dấu lại source đã áp dụng. Translation cache/thumbnail-only patch không tạo marker.
+
+680 `offer(tx, expected, checkpoint)` CAS đúng marker+state, lưu khóa `['$offer',type,id]` trong STATE: scope/replica/revision/opId/hash nhỏ. Cùng opId khác hash/scope thì không thay offer. Chưa xóa pending.
+
+`acknowledge` chỉ chấp nhận marker+state+offer khớp đúng bản đã chuẩn bị: ghi `['$ack',type,id]` và xóa pending cùng tx. Row source, state và tombstone không bị xóa. Sai/stale receipt không xóa bản sửa mới; checkpoint khớp cho retry idempotent. Caller phải chờ transaction complete, không chỉ Promise request.
 
 ## 4. Hợp đồng và quy tắc cần giữ
 
-Marker chỉ có identity/parent/operation/revisions và timestamp chẩn đoán, không payload/file/cache/settings/token. File gốc vẫn ở files, OCR vẫn ở ocr; không nhân đôi binary. Translation cache và thumbnail-only patch không tạo marker. Timestamp không quyết định thắng thua.
-
-Replica ID là UUID riêng từng DB, **không phải device/dataset/account identity toàn app**; accountId luôn null, chưa tự gán dữ liệu cho tài khoản đăng nhập. Tombstone không tự GC. Không có API ACK/drain/clear, không upload/pull/remote apply; không coi marker là immutable operation log hay snapshot khôi phục. Future sender phải recover saga và chụp source+revision cùng read transaction, lọc payload portable/cache/URL; cần thiết kế ACK có revision fence, field bases/conflicts và account binding trước khi bật mạng.679 có [guard nội bộ](../sync-scope.md) riêng; chưa caller/UI bind, không stamp hay sửa các marker accountnull hiện có. Không hydrate marker đang có lifecycle pending.
+- Marker không chứa nội dung/cache/settings/token/binary.680 sourceURL hint chỉ là định danh web để tombstone mới còn portable; catalog cũng có hint. File/OCR vẫn ở source, không nhân đôi binary bền. Offer/checkpoint chỉ ID/hash/scope.
+- Replica UUID riêng DB, không phải globaldevice/account identity. Marker accountId vẫn null. [Scope679](../sync-scope.md) và offer/checkpoint ghi scope riêng, không tự nhận/chuyển dataset hoặc sửa source account ownership.
+- Primitive không tự xác minh upload: caller kiểm context/issued batch/receipt/dependency/payloadhash, recovery và chụp source+revision nhất quán trước gọi. Không expose qua runtime; chưa production caller gửi/ACK.
+- Không clear/drain/GC tombstone vô điều kiện; không coi coalesced index là immutable log, backup hoặc remote field-base. Không hydrate/ACK source khi lifecycle/intents còn pending.
+- ACK local từng entity/DB, không crossDB/auth atomicity hoặc merge protocol. Chưa transport trust/accountGoogleDrive match/remote ACK/dependency publication/download/opt-inUI; chưa fullphaA.
 
 ## 5. Kiểm tra và xác minh
 
-QA677 ngoài source:106 outbox checks,212 lifecycle regression,108 full Dashboard/PDF viewer checks trên HTTP+real IndexedDB/Web Locks, browser API/protocol/top-frame adapters. Outbox có old DB migration,1200row seed/upgrade abort+retry, source/outbox abort, coalescing/duplicate key/concurrent writes, purge/Undo/OCR/cache exclusion, actual context reload và second context. Settings mock nguyên vẹn. Viewer1512/390 sáng-tối qua nút app, open/Back/route/Settings/bar/errors[] đạt; không phải ảnh extension unpacked/CSP/worker/Firefox/profile/hiệu năng/quota. Không dùng các số này để tuyên bố hoàn tất pha A hoặc đồng bộ toàn bộ.
+QA680 ngoài source:106outbox regression và150batch checks, kèm storage/lifecycle/scope/Dashboard regression (số cuối PROJECT). Có migrate1200row abort/retry, source+marker rollback, coalescing/concurrent writer/purge/Undo/cache exclusions, offer/checkpoint abort+retry, exact/stale/duplicate ACK và actual reload giữ pending/hash. RealIDB/WebLocks; API/storage/auth/remote receipts tổng hợp trên HTTP.
+
+Chưa native extension/MV3/CSP/Firefox/OS/quota/kho lớn/ảnh1512/390/crop4×/thiết bị thật/Drive. Mock hoặc HTTP reload không thay cổng nghiệm thu đó.

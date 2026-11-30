@@ -3,19 +3,25 @@
 Tách từ `PROJECT.md` mục 2 để mục 2 ngắn (quy định: tối đa ~20 dòng).
 Đây là **ghi chú chi tiết**: việc đã làm xong rồi thì ghi vào mục 5 «Nhật ký» của `PROJECT.md`, không ghi ở đây.
 
+## Portable batch680 — còn mở trước transport
+
+- Snapshot schemaallowlist và durableoffer/exactrevisionACK đã nối source thật; chưa scheduler/upload/remoteapply/opt-inUI/callerbind/caller gửi/ACK production. ReceiptQA là giảlập, không bằng chứngcloudsave. Tiếp fieldbases/merge/immutable remotebatch/dependency-publish/checkpoint/download và accountGoogleDrive match/authatomicguardedcommit; chưa fullphaA.
+- UnsafeURL/credentialquery/missingdata/file/oldwebtombstonekhôngURL/extensionfavorite/aliascollisioncùngpage/unknownschema giữpending+blocked. Cần migrationbảo toàn identity/source normalization/aliasxuyênscanpage và xử lýconflict UX; indexcapomission khôngdelete. Unknownfields khôngcopytheoschema, không hứa toàn bộpayloadlegacyđãportable.
+- Blobhash đọc tối đa64MiB/file vàoRAM, chưa chunk/resumable/performance/kholớn/quota. BatchRAM16/TTL5phút; reloadrepreparepending+offermetadata, chưa durableoutgoingbatch/remoteacceptancereceipts. ACK từngentity/DB, partialcommitretryidempotent, khôngcrossDBtransaction. Source không hợp tác/phiêncũ còn giới hạnstorageAPIatomicity. Chưa nativeextension/MV3/OAuth/Firefox/ảnh1512/390/crop4×/hai thiết bị/Drive.
+
 ## Scopeguard679 — chưa là account isolation hoặc quyền mạng
 
-- Có internal proposal/confirmCAS/contextguard, nhưng chưa opt-inUI hoặc caller bind production; localdataset mặc địnhunbound. Cần kiểm cloud/localadoption consent, accountSupabase↔GoogleDriveprovider match, identitymapping/accountstampportablepayload/ACKrevisionfence. Không tự lấy SupabaseID làm GoogleDriveID; không tự gán pendingmarkers sang account. Source vẫn dùng chungnhưcũ, chưa namespace/hide/switch/reset/rebase dataset.
+- Có internal proposal/confirmCAS/contextguard, nhưng chưa opt-inUI hoặc caller bind production; localdataset mặc địnhunbound. Cần kiểm cloud/localadoption consent, accountSupabase↔GoogleDriveprovider match, identitymapping/accountstamppayload/transportACK; snapshot/offer/localACKrevisionfence đã có680. Không tự lấy SupabaseID làm GoogleDriveID; không tự gán pendingmarkers sang account. Source vẫn dùng chungnhưcũ, chưa namespace/hide/switch/reset/rebase dataset.
 - Contextvalidate không khóa auth/sourceDB chungtx và không hủy request đã gửi. Khi có transport phải check trướcgửi/sauresponse/trướccommit, tích hợp atomicguardedapply/revisionfence và crashrecovery; không gọi helper là engine đã được cô lập hoàn chỉnh. Chưa nativeOAuth/workertermination/Firefox/quota/latency/hai thiết bị/ảnhnative; user đã xác nhận678ổn,679 vẫn cần thử.
 
 ## Storage owner678 — còn mở
 
-- Known writers học/yêu thích đã qua owner; chưa portable payload/field bases/ACK/guard integration/remote apply/Drive, không gọi fullphaA hoàn tất. Native storage/quota/worker restart/YouTubeNói-Chép/import thiết bị và latency kho lớn cần đo; mockfault/reload không thay acceptance.
+- Known writers học/yêu thích đã qua owner; portable snapshot/localACK có680; chưa field bases/guard transport integration/remote apply/Drive, không gọi fullphaA hoàn tất. Native storage/quota/worker restart/YouTubeNói-Chép/import thiết bị và latency kho lớn cần đo; mockfault/reload không thay acceptance.
 - Conflicts giữ candidate local, chưa màn chọn/GC. Receipt chỉ256gần nhất, không replaydedupe vô hạn. Lesson và sessionindex vẫn2intent; cap500 không là remote delete. DictationTrash vẫn purgeindex như baseline, lesson/source normalization/webhashcollision/SpeakingTrash/optimistic error UX còn ngoài vòng này. Writer không hợp tác (tabcode cũ) không có crossAPIatomicity; onChanged/startup reconcile chỉ bổ trợ.
 
 ## Outbox677 — phạm vi còn mở
 
-- Chỉ mới coalesced dirty index trong source DB annotations/Documents/OCR, không immutable op log/portable snapshot. Adapter storage.local đã nối ở678, xem mục trên; không settings. Cần portable payload filters/field bases, revision-fenced ACK/hydration, account/dataset identity/first-binding consent, conflict preservation/source normalization trước transport. Replica UUID hiện riêng DB/account null, không tái dùng làm account identity.
+- Chỉ mới coalesced dirty index trong source DB annotations/Documents/OCR, không immutable op log; portable snapshot đã nối680. Adapter storage.local đã nối ở678, xem mục trên; không settings. 680 có payload filters/localACK; còn field bases/remote hydration, first-binding consent/accountmatch, conflict preservation/source normalization trước transport. Replica UUID hiện riêng DB/account null, không tái dùng làm account identity.
 - Không GC tombstone; đo migration1200row mới fixture nhỏ, chưa kho lớn/quota/worker/profile thật. Future sender bắt buộc recover saga, khóa/chụp source+revision nhất quán, không upload lifecycle pending; marker không là backup. Không gọi bước1/fullphaA xong.
 
 ## Viewer676 đã được người dùng xác nhận; nghiệm thu rộng còn mở

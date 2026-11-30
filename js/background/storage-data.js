@@ -81,9 +81,9 @@
     if (value === undefined) return [];
     if (FAVORITES.includes(key) || key === INDEX) {
       const type = key === INDEX ? 'study-session' : key === 'lhnFavoriteNotes' ? 'favorite-note' : key === 'lhnFavorites' ? 'favorite-page' : 'favorite-media';
-      return Promise.all([...listMap(key, value)].map(async ([id, item]) => ({ type, id, hash:await hash(item) })));
+      return Promise.all([...listMap(key, value)].map(async ([id, item]) => ({ type, id, hash:await hash(item), ...(key === INDEX && item.sourceType === 'web' && typeof item.url === 'string' ? { source:{ url:item.url } } : {}) })));
     }
-    return [{ type:'study-lesson', id:key.slice(10), hash:await hash(value) }];
+    return [{ type:'study-lesson', id:key.slice(10), hash:await hash(value), ...(/^dictation:web-[0-9a-f]{1,8}$/.test(key) && typeof value?.url === 'string' ? { source:{ url:value.url } } : {}) }];
   }
   function difference(key, prior, next, allowRemoval) {
     const before = new Map((prior || []).map(row => [row.id, row])), after = new Map(next.map(row => [row.id, row])), changes = [];
@@ -94,7 +94,7 @@
   async function finish(intent) {
     await transaction(['intents', 'catalog', 'receipts'], tx => {
       for (const entry of intent.catalog) tx.objectStore('catalog').put(entry);
-      for (const row of intent.changes) B.mark(tx, row.type, row.id, { deleted:row.deleted });
+      for (const row of intent.changes) B.mark(tx, row.type, row.id, { deleted:row.deleted, source:row.source });
       const receipts = tx.objectStore('receipts'), r = receipts.get('recent');
       r.onsuccess = () => receipts.put({ id:'recent', entries:[{ id:intent.requestId, hash:intent.requestHash }, ...(r.result?.entries || []).filter(row => row.id !== intent.requestId)].slice(0,256) });
       tx.objectStore('intents').delete('pending');
@@ -132,7 +132,7 @@
     if (!updates.length) return;
     await transaction(['catalog'], tx => {
       for (const row of updates) tx.objectStore('catalog').put(row);
-      for (const row of changes) B.mark(tx, row.type, row.id, { deleted:row.deleted });
+      for (const row of changes) B.mark(tx, row.type, row.id, { deleted:row.deleted, source:row.source });
     });
   }
   async function write(message) {
@@ -191,7 +191,7 @@
       return { ok:true, value };
     } catch (error) { return { ok:false, error:error.message === 'conflict' ? 'conflict' : 'storage' }; }
   }
-  globalThis.LHN_STORAGE_DATA = Object.freeze({ handle, recover, set:async (values, before) => { const result = await handle({ action:'set', values, before, requestId:crypto.randomUUID() }, { id:browser.runtime.id, url:browser.runtime.getURL('pages/dashboard.html') }); if (!result.ok) throw new Error('Could not save local learning data'); } });
+  globalThis.LHN_STORAGE_DATA = Object.freeze({ handle, recover, withSync:run => locked(async () => { await prepareAccess(true); return run(await open()); }), set:async (values, before) => { const result = await handle({ action:'set', values, before, requestId:crypto.randomUUID() }, { id:browser.runtime.id, url:browser.runtime.getURL('pages/dashboard.html') }); if (!result.ok) throw new Error('Could not save local learning data'); } });
   browser.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !Object.keys(changes).some(allowed)) return;
     for (const key of Object.keys(changes).filter(allowed)) dirtyKeys.add(key);

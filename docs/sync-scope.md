@@ -26,7 +26,7 @@
 - Scope chỉ lưu ID ổn định Supabase, không suy ra Google Drive account; xác minh account token provider Drive còn thiếu. Đăng xuất/đổi account không xóa, gán lại hoặc sửa source/outbox/settings.
 - WebLock serialize liên-context, IDB CAS là chốt bind; nếu không WebLocks vẫn có CAS. Record sai schema/trường/ID/mất row thì failclosed, không tự reset thành unbound. DB bị xóa hoàn toàn sẽ có ID mới; context cũ không dùng được.
 - Proposal/context chỉ ở RAM, tối đa128mỗi loại, TTL≤5phút; eviction/refresh/restart có thể yêu cầu tạo lại. Không là credential hay quyền upload.
-- Context không khóa auth và source DB chung transaction. Engine tương lai phải kiểm trước gửi/commit và có revision-fenced ACK/apply transaction; helper này **chưa** bảo đảm atomic commit hoặc hủy request mạng đang chạy. Không bật transport chỉ vì validate trả true.
+- Context không khóa auth và source DB chung transaction.680 đã có [snapshot/offer/exact-revision ACK](sync-batch.md) và kiểm context trước thao tác; transport/apply tương lai vẫn cần guard trước gửi/commit; helper này **chưa** bảo đảm atomic commit hoặc hủy request mạng đang chạy. Không bật transport chỉ vì validate trả true.
 - Chưa opt-in UI, lựa chọn dataset/cloud-empty kiểm chứng, đổi dataset/rebase/khôi phục/reset, namespaces per-account, portable payload/account stamp trên outbox, ACK hoặc source normalization. Chưa hoàn tất pha A. Settings luôn local.
 
 ## 5. Kiểm tra và xác minh

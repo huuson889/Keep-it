@@ -9,6 +9,7 @@
 | [Ask AI](modules/ask-ai.md) | AI panel ChatGPT/Gemini/Claude: providers, panel, script trong trang AI, background service | Sửa AI panel, chọn provider, route/mapping, prompt/Send hoặc Alt+X/Hỏi AI. |
 | [Background](modules/background.md) | Service worker, runtime router, IndexedDB annotations, usage, TTS | Sửa router message, annotation storage, usage hoặc TTS. |
 | [Content](modules/content.md) | Tương tác trang: highlight, note, Sidebar trang, selection, restore | Sửa luồng website, DOM observer, sidebar trang hoặc annotation UI. |
+| [Portable batch/ACK](sync-batch.md) | Allowlisted source snapshots, binary dependencies, durable offer/hash và ACKrevision680; không transport | Sửa serializer/source snapshot/receipt hoặc nối transport tương lai. |
 | [Account/dataset fence](sync-scope.md) | Internal identity/proposal/context679; không UI hoặc transport | Sửa Auth identity, adoption consent hoặc guard tác vụ sync tương lai. |
 | [Storage learning owner](modules/storage-data.md) | Intent/replay và pending index storage.local678; loại settings | Sửa học/yêu thích, writer Dashboard/Overlay/import/Trash hoặc recovery. |
 | [Local outbox](modules/local-outbox.md) | Chỉ mục pending/revision/tombstone IndexedDB677; chưa sync | Sửa transaction annotations/Documents/OCR hoặc chuẩn bị adapters. |
@@ -32,6 +33,7 @@ Tên file là đường dẫn từ gốc repo. "(nền)" = chạy trong service 
 
 | Muốn sửa | Mở file |
 |---|---|
+| Gói portable và xác nhận đúng revision | `js/core/sync-payload.js`, `js/background/sync-batch.js`, `js/core/local-outbox.js`; [contract](sync-batch.md) |
 | Hàng rào tài khoản/bộ dữ liệu nội bộ | `js/background/sync-scope.js`, `js/background/auth.js`; [contract](sync-scope.md) |
 | Đăng nhập Google / Supabase, phiên / đăng xuất | `js/background/auth.js` (nền), `js/dashboard/dashboard.js`; kiểm thử ở [Google Auth](google-auth-test.md) |
 | Thanh Keepit, ☰, cuộn ẩn/hiện, nút lên đầu trang | `js/content/keepit-bar.js`; giao diện (CSS) ở `js/content/keepit-bar-css.js` |
