@@ -89,12 +89,19 @@
       SK.attach(dialog, { isOpen:() => dialog.open, close:() => dialog.close(), watch:dialog, get drag() { return PHONE.matches ? undefined : false; } });
     };
     const sync = () => {
+      if (!dialog.open) { dialog.style.removeProperty("display"); dialog.style.removeProperty("transition"); }
       dialog.classList.toggle("is-dark", !!opts.dark?.());
       dialog.classList.toggle("is-coarse", !!opts.coarse?.());
       kit();
     };
     // đóng: CSS tự trượt sheet xuống / mờ thẻ (như sheet Cài đặt) — không cần hẹn giờ
-    function close() { if (dialog.open) dialog.close(); }
+    function close({ immediate = false } = {}) {
+      if (immediate) {
+        dialog.style.setProperty("transition", "none", "important");
+        dialog.style.setProperty("display", "none", "important");
+      }
+      if (dialog.open) dialog.close();
+    }
     // bàn phím ảo (điện thoại): sheet nâng lên ngay trên bàn phím (CSS cho chuyển động), cao tối đa 96% phần còn thấy
     const vv = globalThis.visualViewport;
     const kb = () => {

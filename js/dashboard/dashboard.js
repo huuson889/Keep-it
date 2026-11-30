@@ -673,10 +673,13 @@ async function refreshSignedInProfile() {
   if ($("dashboardSettingsDialog").open) refreshDashboardSettings();
 }
 async function signInGoogle() {
-  if (googleAuthBusy) return;
+  if (googleAuthBusy) {
+    try { await LHN_MESSAGING.sendMessage({ type:"KEEPIT_AUTH_FOCUS" }); } catch { /* Original request still owns errors. */ }
+    return;
+  }
   googleAuthBusy = true;
   const epoch = ++authUiGeneration, button = $("profileGoogleLogin");
-  button.disabled = true; button.setAttribute("aria-busy", "true"); hideProfileAuthError();
+  button.setAttribute("aria-busy", "true"); hideProfileAuthError();
   try {
     const result = await LHN_MESSAGING.sendMessage({ type:"KEEPIT_AUTH_GOOGLE" });
     if (epoch !== authUiGeneration) return;
@@ -684,7 +687,9 @@ async function signInGoogle() {
     previewIdentityOverride = drivePreviewSession = true;
     demoProfile = result.profile;
     $("profilePassword").value = $("profileRetypePassword").value = "";
-    AUTH_POPUP.close(); renderProfileMenu();
+    AUTH_POPUP.close({ immediate:true });
+    if (result.completionId) void LHN_MESSAGING.sendMessage({ type:"KEEPIT_AUTH_CLOSE_POPUP", completionId:result.completionId }).catch(() => {});
+    renderProfileMenu();
     if ($("dashboardSettingsDialog").open) refreshDashboardSettings();
     SETTINGS_KIT.undo.note(t("kpSignedIn", { name:profileDisplayName(demoProfile) }));
   } catch { showProfileAuthError(t("authNetwork")); }

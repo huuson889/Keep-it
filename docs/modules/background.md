@@ -25,6 +25,8 @@ Background điều phối runtime messages cho annotation, usage, TTS, cache, Yo
 
 ## 4. Hợp đồng và quy tắc cần giữ
 
+- 670: không đóng window ngay khi bắt callback. Sau token+/user/DB verified, trả profile + completionId ngẫu nhiên (không credential, không persist). Dashboard ẩn form rồi gửi KEEPIT_AUTH_CLOSE_POPUP với ticket; Background chỉ đóng completed popup khớp ticket, fallback1.5s nếu Dashboard mất. Logout dọn completed popup. KEEPIT_AUTH_FOCUS chỉ owned Dashboard, chờ window creation nếu cần, active tab và windows.update focused/restore minimized; không tạo login mới, lỗi focus không hủy flow gốc. Request Google trùng join flight và focus.
+
 - 669: login nhận sender.tab.windowId từ runtime sender đã kiểm; đọc windows.get của cửa sổ đó, thiếu windowId thì getLastFocused normal. Tính left/top căn giữa, giữ tọa độ âm, thu nhỏ popup khi parent nhỏ hơn520×680. Bounds lỗi/không hợp lệ dùng vị trí mặc định để không chặn login. Sau await local bounds kiểm generation/settled trước create, tránh orphan khi logout. Không chờ crypto/network để mở.
 
 - 668: Google mở `windows.create` popup520×680/about:blank trước crypto/network, `tabs.update` sang Supabase authorize. Thêm `webNavigation`; listener đăng ký đồng bộ (before/commit/error) và tabs.onUpdated, chỉ nhận tabId popup + top frame + hostname callback của ID hiện tại. Callback vẫn kiểm scheme/host/path/userinfo/fragment và code đơn trước token exchange. Không thay web/bridge hoặc load remote JS vào extension. Window/tab close, timeout5phút và logout hủy; final đóng đúng window và dọn timers. `windows.get` mỗi20s giữ worker Chrome110+ hoạt động trong lúc flow; worker restart/crash không khôi phục verifier, phải thử lại.
@@ -39,6 +41,8 @@ Background điều phối runtime messages cho annotation, usage, TTS, cache, Yo
 - ArrayBuffer không qua được message Chrome; giữ chuyển base64.
 
 ## 5. Kiểm tra và xác minh
+
+- 670:386 service assertions VM/fake IndexedDB/mock APIs PASS, gồm delayed verification/ack ticket/wrong-sender/replay/fallback/focus/minimized/early focus và hồi quy669.122 HTTP Dashboard assertions PASS1512/390 sáng-tối/mock Background: form display:none trước ACK, busy click refocus, mở lại style bình thường, errors[]. Chưa extension670 thật/OS focus/timing/Google callback.
 
 - 669:319 assertions VM/fake IndexedDB/mock APIs PASS, gồm bounds sender/fallback, centering, monitor tọa độ âm/lệch, parent nhỏ/invalid/missing và logout khi chờ bounds; chưa Chrome/Windows geometry thật.
 

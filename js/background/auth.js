@@ -3,7 +3,7 @@
   const BASE = 'https://drpfvxmcxgwlfpotnebh.supabase.co';
   const KEY = 'sb_publishable_76Ao67snoLxIvvarO5PNqA_2nK3QRbV';
   const DB = 'KeepitAuth', STORE = 'credentials';
-  let generation = 0, loginFlight = null, refreshFlight = null, writeQueue = Promise.resolve(), popupFlow = null;
+  let generation = 0, loginFlight = null, refreshFlight = null, writeQueue = Promise.resolve(), popupFlow = null, completedPopup = null;
   const fail = code => Object.assign(new Error(code), { authCode:code });
   function transaction(mode, operation) {
     return new Promise((resolve, reject) => {
@@ -57,13 +57,29 @@
       browser.windows.remove(flow.windowId).catch(() => {});
     }
   }
+  function closeCompletedPopup(completionId) {
+    if (!completedPopup || completedPopup.completionId !== completionId) return false;
+    const flow = completedPopup; completedPopup = null;
+    clearTimeout(flow.closeTimeout); closePopup(flow); return true;
+  }
+  async function focusPopup(flow) {
+    if (!flow) return { focused:false };
+    await flow.ready;
+    if (flow.closed || flow.epoch !== generation || !Number.isInteger(flow.windowId)) return { focused:false };
+    try {
+      const window = await browser.windows.get(flow.windowId);
+      if (flow.closed || flow.epoch !== generation) return { focused:false };
+      await browser.tabs.update(flow.tabId, { active:true });
+      await browser.windows.update(flow.windowId, { ...(window.state === 'minimized' ? { state:'normal' } : {}), focused:true });
+      return { focused:true };
+    } catch { return { focused:false }; }
+  }
   function popupNavigation(details) {
     const flow = popupFlow;
     if (!flow || flow.settled || flow.epoch !== generation || details.tabId !== flow.tabId || details.frameId !== 0) return;
     let url; try { url = new URL(details.url); } catch { return; }
     if (url.hostname !== flow.host) return;
     flow.finish(null, details.url);
-    closePopup(flow);
   }
   // Register synchronously: only the owned login tab's top-frame callback is consumed.
   if (browser.webNavigation) {
@@ -84,6 +100,7 @@
   });
   async function login(parentWindowId) {
     if (!browser.identity?.getRedirectURL || !browser.windows?.create || !browser.windows?.get || !browser.windows?.remove || !browser.tabs?.update || !browser.webNavigation) throw fail('authUnsupported');
+    if (completedPopup) closeCompletedPopup(completedPopup.completionId);
     const epoch = generation;
     const redirect = browser.identity.getRedirectURL();
     // Supabase still independently requires this exact URL in Redirect URLs.
@@ -98,6 +115,8 @@
         if (error) reject(error); else resolve(url);
       }
     };
+    let windowReady;
+    flow.ready = new Promise(resolve => { windowReady = resolve; });
     popupFlow = flow;
     const timeout = setTimeout(() => flow.finish(fail('authTimeout')), 300000);
     let keepAlive;
@@ -120,6 +139,7 @@
       }
       const window = await browser.windows.create(options);
       flow.windowId = window?.id; flow.tabId = window?.tabs?.[0]?.id;
+      windowReady();
       if (!Number.isInteger(flow.windowId) || !Number.isInteger(flow.tabId)) throw fail('authPopup');
       if (epoch !== generation || flow.settled) throw fail('authCancelled');
       // Chrome110+: extension API activity resets the MV3 worker idle timer while login is open.
@@ -133,13 +153,20 @@
       for (const [key,value] of Object.entries({ provider:'google', redirect_to:redirect, code_challenge:challenge, code_challenge_method:'s256', scopes:'openid email profile', prompt:'select_account' })) url.searchParams.set(key,value);
       await browser.tabs.update(flow.tabId, { url:url.href });
       const callbackURL = await returned;
-      return await completeLogin(callbackURL, redirect, verifier, epoch);
+      const result = await completeLogin(callbackURL, redirect, verifier, epoch);
+      if (epoch !== generation) throw fail('authCancelled');
+      // Let Dashboard hide its form before closing the Google window. Ticket is not a credential.
+      flow.completionId = base64url(crypto.getRandomValues(new Uint8Array(16)));
+      completedPopup = flow;
+      flow.closeTimeout = setTimeout(() => closeCompletedPopup(flow.completionId), 1500);
+      return { ...result, completionId:flow.completionId };
     } catch (error) { throw error.authCode ? error : fail('authPopup'); }
     finally {
       clearTimeout(timeout); clearInterval(keepAlive);
+      windowReady();
       flow.settled = true;
       if (popupFlow === flow) popupFlow = null;
-      closePopup(flow);
+      if (completedPopup !== flow) closePopup(flow);
     }
   }
   async function completeLogin(returned, redirect, verifier, epoch) {
@@ -182,6 +209,7 @@
   async function logout() {
     const epoch = ++generation;
     popupFlow?.finish(fail('authCancelled'));
+    if (completedPopup) closeCompletedPopup(completedPopup.completionId);
     const session = await read();
     await write(null, epoch); notify();
     let revoked = true;
@@ -190,17 +218,19 @@
   }
   function notify() { browser.runtime.sendMessage({ type:'KEEPIT_AUTH_CHANGED' }).catch(() => {}); }
   async function handle(message, sender) {
-    if (!['KEEPIT_AUTH_STATUS','KEEPIT_AUTH_GOOGLE','KEEPIT_AUTH_SIGN_OUT'].includes(message?.type)) return;
+    if (!['KEEPIT_AUTH_STATUS','KEEPIT_AUTH_GOOGLE','KEEPIT_AUTH_SIGN_OUT','KEEPIT_AUTH_FOCUS','KEEPIT_AUTH_CLOSE_POPUP'].includes(message?.type)) return;
     if (sender?.id !== browser.runtime.id || typeof sender.url !== 'string' || sender.url.split(/[?#]/, 1)[0] !== browser.runtime.getURL('pages/dashboard.html')) return { ok:false, error:'authForbidden' };
     try {
       let value;
-      if (message.type === 'KEEPIT_AUTH_STATUS') value = await status();
+      if (message.type === 'KEEPIT_AUTH_FOCUS') value = await focusPopup(popupFlow || completedPopup);
+      else if (message.type === 'KEEPIT_AUTH_CLOSE_POPUP') value = { closed:closeCompletedPopup(message.completionId) };
+      else if (message.type === 'KEEPIT_AUTH_STATUS') value = await status();
       else if (message.type === 'KEEPIT_AUTH_SIGN_OUT') value = await logout();
       else {
         if (!loginFlight) {
           const flight = login(sender.tab?.windowId); loginFlight = flight;
           flight.finally(() => { if (loginFlight === flight) loginFlight = null; }).catch(() => {});
-        }
+        } else { void focusPopup(popupFlow); }
         value = await loginFlight;
       }
       return { ok:true, ...value };
