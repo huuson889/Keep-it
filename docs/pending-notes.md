@@ -3,6 +3,10 @@
 Tách từ `PROJECT.md` mục 2 để mục 2 ngắn (quy định: tối đa ~20 dòng).
 Đây là **ghi chú chi tiết**: việc đã làm xong rồi thì ghi vào mục 5 «Nhật ký» của `PROJECT.md`, không ghi ở đây.
 
+## Nghiệm thu viewer676 còn mở
+
+- Đã tái hiện lỗi675 trong full Dashboard và sửa JS routing;111HTTPchecks+10handlerchecks đạt. Chưa ảnh extension unpacked1512/390 sáng-tối/crop4×, profile/CSP/worker/Firefox/PDF–Office thực; không coi HTTP mock là native acceptance. Browser tool chặn chrome://extensions; hướng dẫn `/home/user/qa/README.md` được AGENTS trỏ tới không tồn tại ở workspace phiên này. Giữ UI đã duyệt, không thay CSS để che lỗi.
+
 ## Phát hiện trong QA675 — thứ tự annotation trang (baseline, chưa sửa)
 
 - Regression GetPage khi syncPageOrder lưu 0/1: comparator dùng `Number(pageOrder) || Number(createdAt)` nên giá trị0 rơi về ngày tạo. Biểu thức byte-identical với674, không do gate675. Giữ ngoài phạm vi lifecycle, chưa sửa hành vi sắp xếp; cần test riêng trước khi đổi. QA675 chỉ xác nhận API lưu đúng0/1 và GetPage giữ đủ records, không chứng nhận thứ tự đọc trường hợp0.

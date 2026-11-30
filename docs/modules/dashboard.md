@@ -4,6 +4,8 @@
 
 Dashboard quản lý Overview, Dictation, Highlights & Notes, Tài liệu và các action Flashcards/Settings/Account/Backup. H&N chạy cùng document; Tài liệu hiện vẽ thư viện và bộ đọc trong iframe cục bộ; shell giữ header, route và scroll root. Hợp đồng tài liệu chi tiết ở [luồng Tài liệu](../documents.md); quy tắc giao diện chung ở [ui-layout](../ui-layout.md).
 
+Auth notification676 dùng runtime `LHN_MESSAGING.onMessage`, giữ `googleAuthBusy`. Không đọc biến `message` trong DOM callback `event`: ReferenceError sẽ ngắt mọi thông báo viewer. Bridge Documents kiểm `event.origin`/`event.source` trước `event.data`; Viewer/Ready điều khiển overlay, Settings/Toast/route giữ nguyên. QA676111HTTPchecks +10handlerchecks, chưa native/ảnh.
+
 ## 2. File chính và điểm vào
 
 | File | Điểm vào/symbol | Vai trò |

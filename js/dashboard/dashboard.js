@@ -3668,7 +3668,6 @@ LHN_MESSAGING.onMessage.addListener(message=>{
   return dashboardDocumentsFrame.contentWindow?.LHN_DOCUMENT_CONTEXT?.receiveAIMessage?.(message);
 });
 window.addEventListener("message", event => {
-  if (message?.type === "KEEPIT_AUTH_CHANGED") { if (!googleAuthBusy) void refreshSignedInProfile(); return; }
   if (event.origin !== location.origin || event.source !== dashboardDocumentsFrame.contentWindow) return;
   if(event.data?.type==="KEEPIT_DOCUMENTS_SETTINGS"&&activeDashboardView==="documents"){const tab=event.data.tab==="documents"?"documents":"bilingualReader";openDashboardSettings(tab,event.data.singlePage===true);if(tab==="documents"&&matchMedia("(orientation: portrait)").matches)requestAnimationFrame(()=>document.querySelector('[data-settings-tab="documents"]')?.click());return;}
   if(event.data?.type==="KEEPIT_DOCUMENTS_TOAST"){
@@ -4499,6 +4498,7 @@ function scrollToFavoriteVideos(smooth, tries = 0) {
   dashboardScroller.scrollTo({ top: Math.max(0, y - cover - 12), behavior: smooth ? "smooth" : "auto" });
 }
 LHN_MESSAGING.onMessage.addListener(message => {
+  if (message?.type === "KEEPIT_AUTH_CHANGED") { if (!googleAuthBusy) void refreshSignedInProfile(); return; }
   if (message?.type === "OPEN_DASHBOARD_DOCUMENTS") { setDashboardView("documents"); return; }
   if (message?.type === "OPEN_DASHBOARD_FAVORITES") { openFavoriteVideos(); return; }
   if (message?.type === "OPEN_DASHBOARD_SETTINGS") { openDashboardSettings(); return; }

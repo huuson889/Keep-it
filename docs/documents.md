@@ -4,6 +4,8 @@
 
 Tài liệu dùng bố cục demo v13 nhưng phải gọi module app có sẵn cho Reader, chọn chữ, Ghi chú và AI; không mang bản mô phỏng vào ứng dụng. Hỗ trợ PDF/DOCX/PPTX/JPG/PNG/WebP, không sửa file gốc. OCR cục bộ Tesseract được mô tả bên dưới; chưa hỗ trợ XFA, sửa form PDF hoặc hiệu ứng Office nâng cao.
 
+676 sửa hồi quy routing Dashboard: auth notifications chỉ ở runtime listener; DOM message bridge của iframe không còn ReferenceError trước origin/source guard. Giữ nguyên CSS/renderers/store675. QA full app+PDF2trang trên HTTP:111checks/0fail, viewerframe(0,0,1512,900)/(0,0,390,844) sáng/tối, Back/bar/header/route/Settings/auth refresh và errors[];10exact-handler checks thêm busy guard. Đây là kiểm tích hợp có mock browser APIs, không phải ảnh/nghiệm thu unpacked.212data tests675 đã bỏ sót viewer; không suy UI từ byteCSS không đổi.
+
 ## Điểm vào
 
 | File | Vai trò |

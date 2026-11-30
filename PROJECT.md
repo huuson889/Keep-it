@@ -1,14 +1,14 @@
 # Keepit - Hồ sơ dự án
 
 ## 1. Trạng thái hiện tại
-- **3.5.675 — A0b, vòng đời tài liệu + annotations sở hữu:** Background điều phối xóa mềm/khôi phục/purge/Undo theo `documentAnchor.documentId`; ghi chú nguồn khác không bị đụng. Ghi chú đã xóa riêng giữ nguyên trạng thái khi khôi phục tài liệu.
-- `keepit-documents` nâng schema3→4 bổ sung `lifecycle`; không di chuyển/rewrite annotations DB. Journal+payload cùng transaction; commit annotations riêng, rồi ack. Pending intent được replay khi worker nạp/annotation access. Undo dùng token JSON/TTL6s, giữ snapshot trong DB tạm rồi dọn payload, giữ header revision/tombstone local; chưa phải backup/UI phục hồi qua reload.
-- QA675:212 PASS/0FAIL/errors[] với production JS + IndexedDB/Web Locks thật HTTP/fixture, abort trước/sau commit, Undo gián đoạn, reload ngữ cảnh thực, lock2context, Trash events/expiry và annotation API regression.6JS syntax PASS. Chưa native extension/worker lifecycle thực/CSP/ảnh1512+390/crop4×/Firefox/tệp thật/quota lớn.
-- Giữ UI/kính/auth673/key/quyền và toàn bộ settings riêng từng máy; chưa OAuth/Drive/engine sync. Web Locks thiếu: thao tác liên DB từ chối an toàn, notes/import local cơ bản vẫn dùng được nếu không pending. Chưa full pha A/outbox toàn entity/account fence/merge/source normalization. Git metadata/quyền ghi đã xóa, không commit/push; legal dự thảo.
+- **3.5.676 — sửa hồi quy viewer Dashboard:** chuyển `KEEPIT_AUTH_CHANGED` từ DOM message handler (biến `message` không tồn tại, làm ngắt thông báo iframe) về `LHN_MESSAGING.onMessage`; giữ busy guard. Viewer trở lại overlay viewport, Back trả thư viện; không đổi CSS/layout/renderer/backend/lifecycle675.
+- QA676:111 PASS/0FAIL full Dashboard/Documents/PDF.js với PDF tổng hợp2trang, IDB thật trên HTTP và API/protocol/top-frame shim. Baseline675 tái hiện lỗi;676 đo frame(0,0,1512,900)/(0,0,390,844) sáng/tối bằng nút app; auth runtime, Settings, Back/reopen/route, bar và errors[] đều đạt.10 PASS exact-handler tests gồm busy guard; dashboard JS syntax PASS. Không phải ảnh/nghiệm thu native extension.
+- A0b675 giữ nguyên: `keepit-documents` v4 journal+payload transaction, annotations commit riêng rồi ack; replay pending, private ownership marker và Undo6s. QA675212data checks không kiểm full viewer nên đã bỏ sót hồi quy; không dùng kết quả đó để khẳng định UI đạt. Chưa full pha A/outbox/account fence/merge/source normalization/backup hay sync.
+- Giữ kính/UI đã duyệt/auth673/key/quyền/settings từng máy; chưa OAuth/Drive. Cần unpacked/CSP/worker/profile/Firefox/tệp thực/quota/ảnh1512+390/crop4×; chrome://extensions bị tool chặn, `/home/user/qa/README.md` không có trong workspace. Không khôi phục Git/commit/push; legal dự thảo.
 
 ## 2. Việc đang mở / Tiếp theo (sửa đè)
 ### OCR / Documents — nghiệm thu thực
-- Kiểm lại lỗi660 sidebar/popup/cuộn/scan trên extension, CSP/worker/model/permission,1512/390 sáng-tối/crop4× so demo; HTTP không thay nghiệm thu.
+- Nghiệm thu fix676 mởPDF→overlay→Back/reopen trên unpacked, cùng lỗi660 sidebar/popup/cuộn/scan; CSP/worker/model/permission,1512/390 sáng-tối/crop4× so demo.111HTTPchecks không thay nghiệm thu.
 - Tiếp tục profile/tệpPDFxoay–khóa–lớn–hỏng/Office phức tạp/clipboard/anchors/dịch–TTS–AI/picker–OSdrop;632drag và658DOCX đã được user xác nhận trong phạm vi cũ. Chi tiết/chưa đạt giữ nguyên tại `docs/pending-notes.md`.
 ### Giao diện cần người dùng xác nhận
 - 651scroll;641Home→Documents/resize/cuộn/mở–đóng;644overlaykhôngđẩyfooter;638nềntab/theme;636chúthíchhover/chạm/kéo;658font/notes/tools;Homeintro/503mở–nhập–bôiđen/491drag còn mở. Điều kiện native/ảnh/CSP/thiết bị và652đãđượckhen giữ nguyên tại `docs/pending-notes.md`.
@@ -34,6 +34,8 @@
 ## 4. Cấu trúc và kiến trúc dự án
 
 Auth665–673: callback đúng owned tab/top-frame được kiểm trước tabs.update bundled `pages/auth-completing.html` không code/query/hash; trang display-only (`js/pages/auth-completing.js`, `css/pages/auth-completing.css`) dùng settings/i18n/theme, không auth/network; update thành công mới tiếp tục verify.  Google-only UI từ671 (email/register giữ source, ẩn/inert); 673 click→UI immediate close + disabled pending guest entries→Background verify/store→đóng Google window trực tiếp; bỏ ticket/ACK/fallback670, không UI FOCUS; popup căn giữa parent từ669; windows popup520×680 + owned-tab webNavigation/tab callback từ668 (không hosted bridge); manifest.key cố định ID unpacked Chromium từ667; redirect hiện tại khớp runtime.id, không khóa ID cũ; Supabase allowlist độc lập. Dashboard form/Account656–660 → core/messaging → Background `auth.js:LHN_AUTH` → Supabase authorize(PKCE)/owned popup navigation callback/token/user. Credential chỉ DB riêng KeepitAuth, UI nhận profile tối thiểu. Không nối kho học liệu/cloud/Drive hoặc chạy SQL sync. `settings-ui.js:drive({authOnly:true})` bỏ qua mô phỏng. Chi tiết docs/modules/background.md và dashboard.md.
+
+Routing676: `KEEPIT_AUTH_CHANGED` đi qua `LHN_MESSAGING.onMessage` (Background runtime.sendMessage), giữ guard `googleAuthBusy`; DOM window message chỉ dùng `event.data` sau origin+source check cho Documents Settings/Toast/Viewer/Ready/route. Không trộn hai kênh.
 
 DOCX: `documents-renderers.office()` → parser local `vendor/office/docx-preview-keepit.mjs` + `documents-docx.mjs:createDocxLayout`; secure detached DOM/CSS → measurement/layout → app `.para/.en`. Xem `docs/documents.md` cho lifecycle/guard/limits.
 
@@ -189,6 +191,12 @@ Các mũi tên qua `core/messaging` là runtime messages. Settings giao diện �
 ## 5. Nhật ký
 
 Nhật ký cũ: `docs/changelog/ocr-clean-base-history.md`.
+
+**2026-11-26 | v3.5.676 | Arena sửa:**
+
+- Tóm tắt: sửa gốc hồi quy PDF nằm trong Dashboard chrome. Nhánh auth đặt nhầm ở DOM message callback đọc biến `message` không khai báo, ném ReferenceError trước bridge iframe. Chuyển nguyên nhánh vào runtime listener đang có, giữ googleAuthBusy guard và refresh profile; không đổi CSS/layout/glass/HTML/renderers/DB/lifecycle/auth backend/key/permissions/settings.
+- File: `js/dashboard/dashboard.js` (chỉ di chuyển1dòng), `manifest.json` (version), README/PROJECT/docs INDEX/documents/module dashboard/pending-notes và rotate history. Không Git/push/Drive.
+- Kiểm tra:111 PASS/0FAIL full production Dashboard/Documents + PDF.js/IDB thật trên HTTP với shim API/protocol/top-frame; import PDF tổng hợp2trang, real card→viewer→Back→route roundtrip→reopen, Settings, trang2, auth runtime refresh, DOM auth/wrong origin/source rejected. Baseline675fullflow tái hiện ReferenceError và frame x220/y75;676frame0/0/1512/900 và0/0/390/844 sáng/tối qua nút app, parent bar ẩn khi viewer/mở lại khi Back, URL/header và errors[] cả4case.10PASS exact-handler gồm idle/busy auth; node--check PASS. Source diff chỉ1dòng di chuyển và manifest version ngoài docs.212data checks675 không có viewer integration và đã bỏ sót lỗi; không coi chúng là UI acceptance. Chưa native unpacked/ảnh/crop4×/CSP/worker/Firefox/profile/tệp thực: browser chặn chrome://extensions và đường dẫn QA hướng dẫn không tồn tại. Không tuyên bố nghiệm thu UI từ HTTP.
 
 **2026-11-26 | v3.5.675 | Arena sửa:**
 
@@ -371,9 +379,3 @@ Nhật ký cũ: `docs/changelog/ocr-clean-base-history.md`.
 - Giữ644baroverlayfootermọitabkhôngdịch,notesouterpage/observer,khôngđổisource642/landscapecolumns/Docs641/CRUD/Settings. Phạmvi2logicfiles+manifest/docs. QA645:184/184HTTP/API/protocolshim,6viewport1238/994/696vuông/650/283×696và800×1100,sángtối,3dataempty/1/37notes. Backẩnsource/ngang/empty,showchỉdetaildọc;upperrowsgiữcontentY(trừstickyportal),mởworkspacekèmscrollclampởpagebottomkhionenotengắn,scrolltop0thấyintro/statsvẫndetail,searchreachable/filter0/clear,37lastnote,footercontentYinvariantbarfold/show,Backrestore/rotate,errors[]. QAassertanchor≤topbar+50đượcchỉnhđểchấpnhậnpagebottomclampởsinglenote;khôngthêmpaddinggiảvàoroot.
 - PointerHTTP650real37notes18trustedwheel:clickdetail→vuốtlênstats→đầutab(pageTop0,introY91,all4upperdisplayed,bodyvẫnrn-hn-detail)→cuộnxuốngsearchthấyởtrênnotespanelkhôngBack. ui-final.json,pointer-stats-in-detail.json,pointer-tab-top-in-detail.json,pointer-search-above-detail.jsonởqa645. SHA2uploadgốcnguyênbyte;keepit-bar644/dashboard641/highlightsNotesJS+CSS642byteunchanged. Chưaunpacked/CSP/device/crop4×;privateJSONchỉcopylocalQA.
 
-**2026-11-26 | v3.5.644 | Arena sửa:**
-
-- Userảnh14/15/16vàchốtfooterMỌITAB:barẩnhiệnkhôngđẩyfooter,nestedscrollNotesdetailkhócchịu/phảivuốttranggiốngchưabấmvào. GỡtoànbộsyncDashboardBottom/clearancevar/gắnheightvớibar/preservebottomlastTop;baroverlaykhônglayoutsideeffect,scrollpadding/paddingphoneKeepit0cốđịnh. KhôngchỉváfooterNotes. Fallbackrnnavgiữreserve72cốđịnhvìkhôngphảiKeepitbar.
-- DọcNotesdetailroot/workspace/panel/cardlistheightauto,notesListoverflowvisible/flexnone,header/filtercuộncùngouterdashboardScroller. Giữwraptitle643 vàgridautofit,Backdùngicon-buttonchungthaynềnbluegeneric;khôngđổisource642/ngang/CRUD/storage/Settings. NotesrevealrootdashboardScrollertheoviewportđúngkhicuộntrang;ngangvẫntínhnotesListclipping.
-- QA644:201/201global(1baseline+200checks5routeOverview/Dictation/Notes/Documents/Trash×650/283/518/994×sángtối),actualbarfold/show/repeatedfold;scrollHeight/rootheight/padding/footercontentYinvariant.Trashkhôngcófooterđượcđoshell,Documentsđofooteriframe;tail1200pxQAngoàimainđểđiềukhiểnbartrênshortview,khôngđổiapp.76/76detail(baseline643nestedscroll+real1/37notes),650/283/518×696và800×1100sángtối;outerheadercuộnkhuất/vềtop,lastnotereveal/backsourceposition/grid-list/empty,errors[]. InitassertscrollHeight==clientHeightbắtvisualrevealtransform+5pxtrênoverflowvisible,khôngphảinestedscroll;đổitiêuchíđúngoverflowvisible+scrollTop0vàthửcuộnouter,cũngbỏoverflowhiddennotespanelđểfocuskhôngtạoinnerscrollcontainer. Global201phầnpassedđượclưuriêngtrướcrundetail76.
-- PointerHTTP650real37notes:54trustedwheel,cảtrangcuộn0→2592→0,cardlisttop0,headerY17→-2575→17;barshid→bbarfootercontentY3254.4375,height3288,pad0khôngđổi,errors[].global-201.json,detail-final.json,pointer-folded/shown/top.jsonởqa644;JSONgốcSHAnguyênbyte,chỉcopylocalQA/khôngGitHub/package.Chưaunpacked/CSP/device/crop4×.
