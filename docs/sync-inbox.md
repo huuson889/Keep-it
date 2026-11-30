@@ -2,7 +2,7 @@
 
 ## 1. Mục đích và phạm vi
 
-681 thêm replica thử nghiệm riêng, không nhận vào thư viện đang dùng. Không UI, runtime route, caller production, transport, Drive hay tự chạy khi nạp module. Settings luôn local. Hash kiểm toàn vẹn, không chứng minh người gửi đáng tin.
+681 thêm replica riêng; bản thân inbox không ghi thư viện.682 có [library adapter](sync-library.md) gọi rõ ràng để áp dụng vào nguồn. Không UI, runtime route, caller production, transport, Drive hay tự chạy khi nạp module. Settings luôn local. Hash kiểm toàn vẹn, không chứng minh người gửi đáng tin.
 
 ## 2. File chính và điểm vào
 

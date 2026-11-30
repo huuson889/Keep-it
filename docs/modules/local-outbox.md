@@ -2,7 +2,7 @@
 
 ## 1. Mục đích và phạm vi
 
-677 tạo chỉ mục pending cục bộ trong IndexedDB cho annotations (gồm review), Documents/legacy notes/OCR;678 thêm [owner học/yêu thích storage.local](storage-data.md).680 thêm durable offer/hash và primitive ACK đúng phiên bản, được dùng bởi [portable batch](../sync-batch.md). Không transport, remote apply hay quyền Drive.
+682 thêm trusted `receive` CAS/checkpoint nguồn cho [library adapter](../sync-library.md), không transport/UI.677 tạo chỉ mục pending cục bộ trong IndexedDB cho annotations (gồm review), Documents/legacy notes/OCR;678 thêm [owner học/yêu thích storage.local](storage-data.md).680 thêm durable offer/hash và primitive ACK đúng phiên bản, được dùng bởi [portable batch](../sync-batch.md). Không transport hay quyền Drive; incoming chỉ qua caller nội bộ được kiểm.
 
 ## 2. File chính và điểm vào
 
@@ -28,6 +28,7 @@ Soft-delete giữ record, là upsert có deletedAt/parent state. Purge có tombs
 
 ## 4. Hợp đồng và quy tắc cần giữ
 
+- Checkpoint682 `['$incoming',type,nativeId]` thêm portable JSON record/heads/scope làm base, không Blob. Incoming-source và checkpoint cùng tx, expectedState CAS; local events bền trong replica trước xóa pending bị thay thế, không cloud ACK.
 - Marker không chứa nội dung/cache/settings/token/binary.680 sourceURL hint chỉ là định danh web để tombstone mới còn portable; catalog cũng có hint. File/OCR vẫn ở source, không nhân đôi binary bền. Offer/checkpoint chỉ ID/hash/scope.
 - Replica UUID riêng DB, không phải globaldevice/account identity. Marker accountId vẫn null. [Scope679](../sync-scope.md) và offer/checkpoint ghi scope riêng, không tự nhận/chuyển dataset hoặc sửa source account ownership.
 - Primitive không tự xác minh upload: caller kiểm context/issued batch/receipt/dependency/payloadhash, recovery và chụp source+revision nhất quán trước gọi. Không expose qua runtime; chưa production caller gửi/ACK.

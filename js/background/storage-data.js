@@ -94,7 +94,8 @@
   async function finish(intent) {
     await transaction(['intents', 'catalog', 'receipts'], tx => {
       for (const entry of intent.catalog) tx.objectStore('catalog').put(entry);
-      for (const row of intent.changes) B.mark(tx, row.type, row.id, { deleted:row.deleted, source:row.source });
+      if(intent.incoming)B.receive(tx,intent.incoming);
+      else for (const row of intent.changes) B.mark(tx, row.type, row.id, { deleted:row.deleted, source:row.source });
       const receipts = tx.objectStore('receipts'), r = receipts.get('recent');
       r.onsuccess = () => receipts.put({ id:'recent', entries:[{ id:intent.requestId, hash:intent.requestHash }, ...(r.result?.entries || []).filter(row => row.id !== intent.requestId)].slice(0,256) });
       tx.objectStore('intents').delete('pending');
@@ -107,6 +108,10 @@
     for (const key of keys) if (!equal(current[key], intent.beforeMissing.includes(key) ? undefined : intent.before[key]) && !equal(current[key], intent.set[key])) {
       await transaction(['intents','conflicts'], tx => { tx.objectStore('conflicts').put({ ...intent, id:intent.requestId, reason:'source-diverged' }); tx.objectStore('intents').delete('pending'); });
       throw new Error('conflict');
+    }
+    if(intent.incoming && keys.some(key=>!equal(current[key],intent.set[key])) && !globalThis.LHN_AUTH?.isIdentityCurrent(intent.context)) {
+      await transaction(['intents','conflicts'],tx=>{tx.objectStore('conflicts').put({...intent,id:intent.requestId,reason:'incoming-stale-context'});tx.objectStore('intents').delete('pending');});
+      throw new Error('incoming-stale-context');
     }
     if (Object.keys(intent.set).length) await browser.storage.local.set(intent.set);
     if (intent.remove.length) await browser.storage.local.remove(intent.remove);
@@ -163,6 +168,16 @@
     await transaction(['intents'], tx => tx.objectStore('intents').put(intent));
     await apply(intent);
   }
+  async function incoming(input) {
+    const {key,before,value,entry,context}=structuredClone(input);
+    if(!allowed(key)||!Array.isArray(entry?.key)||!globalThis.LHN_AUTH?.isIdentityCurrent(context)||context.expiresAt<=Date.now())throw new Error('incoming-stale-context');
+    const current=(await browser.storage.local.get(key))[key];if(!equal(current,before))throw new Error('incoming-stale-source');
+    const oldEntities=await project(key,current),entities=await project(key,value),changes=difference(key,oldEntities,entities,true);
+    if(changes.some(row=>row.type!==entry.key[0]||row.id!==entry.key[1]))throw new Error('incoming-list-diverged');
+    const intent={id:'pending',requestId:crypto.randomUUID(),requestHash:await hash({key,entry}),set:value===undefined?{}:{[key]:value},remove:value===undefined?[key]:[],
+      before:{[key]:current===undefined?null:current},beforeMissing:current===undefined?[key]:[],catalog:[{id:key,entities}],changes:[],incoming:entry,context};
+    await transaction(['intents'],tx=>tx.objectStore('intents').put(intent));await apply(intent);
+  }
   async function prepareAccess(full = false) {
     await recoverPending();
     const keys = [...dirtyKeys]; dirtyKeys.clear();
@@ -191,7 +206,7 @@
       return { ok:true, value };
     } catch (error) { return { ok:false, error:error.message === 'conflict' ? 'conflict' : 'storage' }; }
   }
-  globalThis.LHN_STORAGE_DATA = Object.freeze({ handle, recover, withSync:run => locked(async () => { await prepareAccess(true); return run(await open()); }), set:async (values, before) => { const result = await handle({ action:'set', values, before, requestId:crypto.randomUUID() }, { id:browser.runtime.id, url:browser.runtime.getURL('pages/dashboard.html') }); if (!result.ok) throw new Error('Could not save local learning data'); } });
+  globalThis.LHN_STORAGE_DATA = Object.freeze({ handle, recover, withSync:run => locked(async () => { await prepareAccess(true); return run(await open(), incoming); }), set:async (values, before) => { const result = await handle({ action:'set', values, before, requestId:crypto.randomUUID() }, { id:browser.runtime.id, url:browser.runtime.getURL('pages/dashboard.html') }); if (!result.ok) throw new Error('Could not save local learning data'); } });
   browser.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !Object.keys(changes).some(allowed)) return;
     for (const key of Object.keys(changes).filter(allowed)) dirtyKeys.add(key);

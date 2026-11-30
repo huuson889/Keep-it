@@ -1,4 +1,4 @@
-// Local dirty index and exact-revision ACK primitive. No transport or remote apply.
+// Local dirty index, exact-revision ACK and trusted incoming-source CAS. No transport.
 // The source write and its marker MUST share this IndexedDB transaction.
 (() => {
   'use strict';
@@ -75,7 +75,27 @@
       };
     });
   }
+  // Trusted incoming-source commit only. The caller includes the source stores
+  // in this SAME transaction and compares the raw source before writing.
+  function receive(tx, entry) {
+    const states=tx.objectStore(STATE), key=entry.key;
+    const r=states.get(key), identity=states.get(['$','replica']);
+    identity.onsuccess=()=>{
+      try {
+        const canonical=value=>JSON.stringify(value===undefined?null:value,function(k,v){return v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(n=>[n,v[n]])):v;});
+        if(canonical(r.result)!==canonical(entry.expectedState)||!identity.result?.replicaId||identity.result.accountId!==null)throw new Error('incoming-stale-source');
+        if(entry.changed){
+          const revision=(r.result?.revision||0)+1;if(!Number.isSafeInteger(revision))throw new Error('incoming-revision-limit');
+          const state={key,schema:1,replicaId:identity.result.replicaId,accountId:null,entityType:key[0],entityId:key[1],parentId:entry.checkpoint.record.parentId,
+            revision,opId:crypto.randomUUID(),previousOpId:r.result?.opId||null,deleted:entry.checkpoint.record.operation==='delete',lastDeletedRevision:entry.checkpoint.record.operation==='delete'?revision:r.result?.lastDeletedRevision||null};
+          if(entry.source)state.source=entry.source;
+          states.put(state);tx.objectStore(OUTBOX).delete(key);
+        }
+        states.put({...entry.checkpoint,key:['$incoming',...key]});
+      }catch{tx.abort();}
+    };
+  }
   const offer = (tx, expected, checkpoint) => settle(tx, expected, checkpoint, false);
   const acknowledge = (tx, expected, checkpoint) => settle(tx, expected, checkpoint, true);
-  globalThis.KeepitLocalOutbox = Object.freeze({ STATE, OUTBOX, upgrade, stores, mark, seed, offer, acknowledge });
+  globalThis.KeepitLocalOutbox = Object.freeze({ STATE, OUTBOX, upgrade, stores, mark, seed, offer, acknowledge, receive });
 })();

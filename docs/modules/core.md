@@ -17,7 +17,7 @@ Core cung cấp polyfill, defaults/config, settings, messaging, ngôn ngữ, cac
 | `js/core/languages.js` | `LHN_LANGUAGES` | UI labels en/vi/ko và fallback. |
 | `js/core/local-outbox.js` | `KeepitLocalOutbox` | Atomic pending/revision/offer/ACK; [contract](local-outbox.md). |
 | `js/core/sync-payload.js` | `KeepitSyncPayload` | Portable allowlist/canonical/hash680, exact incoming validate681; [batch](../sync-batch.md). |
-| `js/core/sync-merge.js` | `KeepitSyncMerge.evaluator` | Causal common-base/field merge/conflict; [inbox](../sync-inbox.md), không clock winner/IO. |
+| `js/core/sync-merge.js`, `sync-native.js` | `KeepitSyncMerge.evaluator`, `KeepitSyncNative` | Common-base/conflict và native mappings682; [library](../sync-library.md), không clock winner/IO. |
 | `js/core/cache.js` | `LHN_CACHE` | Dịch, transcript/cue và TTS cache. |
 | `js/core/shortcuts.js`, `error-logger.js` | `LHN_SHORTCUTS`, `LHN_ERROR_LOGGER` | Phím và diagnostics local. |
 

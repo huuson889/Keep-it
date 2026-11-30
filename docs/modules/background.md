@@ -2,7 +2,7 @@
 
 ## 1. Mục đích và phạm vi
 
-Background điều phối runtime messages, annotations, usage, TTS, cache, YouTube, Dashboard và Auth. AI panel thuộc [Ask AI](ask-ai.md). Sync681 chỉ API nội bộ với replica riêng; không production receiver/Drive.
+Background điều phối runtime messages, annotations, usage, TTS, cache, YouTube, Dashboard và Auth. AI panel thuộc [Ask AI](ask-ai.md). Sync682 có API nhận vào nguồn; chưa production caller/UI/Drive.
 
 ## 2. File chính và điểm vào
 
@@ -11,9 +11,9 @@ Background điều phối runtime messages, annotations, usage, TTS, cache, YouT
 | `js/background/background.js`, `manifest.json` | Router/importScripts/background.scripts | Entry Chromium/Firefox, listeners, startup, TTS. |
 | `js/background/auth.js` | `LHN_AUTH` | PKCE/session/identity; [Auth](../google-auth-test.md). |
 | `js/background/annotations.js` | `LHN_ANNOTATIONS` | IDB annotations/review/import/export/notify. |
+| `js/background/sync-library.js`, `sync-sources.js` | `KeepitSyncLibrary`, `KeepitSyncSources` | Adapter nguồn682; [contract](../sync-library.md), chưa UI/caller/mạng. |
 | `js/background/sync-inbox.js` | `KeepitSyncInbox.open` | Replica riêng681; [contract](../sync-inbox.md). |
-| `js/background/sync-batch.js` | `KeepitSyncBatch` | Source snapshot/offer/ACK680; [contract](../sync-batch.md). |
-| `js/background/sync-scope.js` | `KeepitSyncScope` | Unbound dataset/CAS/context; [contract](../sync-scope.md). |
+| `js/background/sync-batch.js`, `sync-scope.js` | `KeepitSyncBatch`, `KeepitSyncScope` | [Snapshot/offer/ACK](../sync-batch.md) và [unbound scope/CAS/context](../sync-scope.md). |
 | `js/background/storage-data.js` | `LHN_STORAGE_DATA` | Intent/replay học/yêu thích; [contract](storage-data.md). |
 | `js/background/document-lifecycle.js`, `js/dashboard/documents-store.js` | Lifecycle coordinator | Cross-DB saga; [Documents](../documents.md). |
 | `js/background/usage-limits.js` | `LHN_USAGE_LIMITS.create` | Trial/key. |
@@ -22,10 +22,10 @@ Background điều phối runtime messages, annotations, usage, TTS, cache, YouT
 ## 3. Luồng chính
 
 1. Chromium importScripts và Firefox background.scripts nạp cùng thứ tự; outbox trước annotations/Documents/storage, Auth trước scope, payload/batch trước merge/inbox. Listeners đăng ký đồng bộ.
-2. Installed/startup dọn AI request hết hạn, cấu hình DNR/context menu/usage; storage/lifecycle recovery theo owner. Inbox không tự mở DB/chạy job.
+2. Installed/startup dọn AI request hết hạn, cấu hình DNR/context menu/usage; storage/lifecycle recovery theo owner. Inbox/library không tự mở DB/chạy job.
 3. Router giữ vị trí Auth/AI; AI dispatch không await trước user gesture. Annotation thay đổi phát `ANNOTATIONS_CHANGED`.
 4. TTS trả base64 vì Chrome message không hỗ trợ ArrayBuffer; Chromium DNR9001 đặt Referer Google TTS.
-5. Sync prepare/ACK và isolated receive chỉ được gọi rõ ràng qua API; chưa runtime route/scheduler/caller production hoặc upload.
+5. Sync prepare/ACK và isolated receive chỉ được gọi rõ ràng qua API; chưa runtime route/scheduler/caller production hoặc upload; library API682 có live apply khi gọi rõ ràng.
 
 ## 4. Hợp đồng và quy tắc cần giữ
 
@@ -33,7 +33,7 @@ Background điều phối runtime messages, annotations, usage, TTS, cache, YouT
 - Outbox source+marker cùng transaction từng DB, không copy payload. Storage owner allowlisted học/yêu thích, sender đúng Dashboard/content topframeHTTP(S); durable intent/source/catalog/completion, divergent candidates giữ lại. Settings không journal. Xem contracts thay vì coi pending là đã sync.
 - Auth chỉ bundled Dashboard; token không qua message. Redirect HTTPS root runtimeID.chromiumapp.org, Supabase allowlist riêng; Firefox Auth chưa bật. PKCE verifier RAM; callback owned-tab/top-frame/scheme/host/path/code đơn, không userinfo/fragment. Kiểm `/user` trước lưu DB `KeepitAuth` riêng, không export/storage.local/provider tokens. Refresh coalesced/generation/write queue chặn callback cũ sau logout; lỗi mạng giữ credential để retry, không báo login sai.
 - Popup mở about:blank trước crypto/network, căn giữa sender-window hoặc last-focused, giữ tọa độ âm/thu nhỏ dưới520×680; lookup lỗi dùng browser placement. Owned callback chuyển bundled auth-completing display-only trước verify; sau verified DB/profile tự đóng Google window, không ACKticket/fallback. Duplicate join flight; close/timeout5phút/logout hủy;20s presence check không phục hồi verifier sau worker crash.
-- Scope không partition/ẩn/đổi chủ live data.681 DB riêng/WebLock/CAS/common-base/recovery, không live apply hoặc auth-source transaction. Hash không sender authentication; settings local.
+- Scope không partition/ẩn/đổi chủ live data. Library682 nối replica→source bằng checkpoint/CAS/owner intent, chặn lifecycle/alias chưa an toàn; chưa auth-source transaction. Hash không sender authentication; settings local.
 - Không đọc body/title/clipboard/credentials website hoặc mở rộng DNR. Arena disabledWebsites seed một lần, không thêm lại sau user xóa. OPEN_HOME dùng tabs.update about:home/chrome:newtab, không lưu dữ liệu.
 
 ## 5. Kiểm tra và xác minh
