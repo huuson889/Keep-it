@@ -644,7 +644,7 @@
     globalThis.toast?.(t(documentFailures ? 'docs_storageFailed' : 'trashRestoreDone', { count: ids.length - documentFailures }));
   }
   /* Document payloads are captured by the delete transaction, not from the list cache.
-     Common annotations remain a separate lifecycle (cross-database coordination pending). */
+     Background journals the payload and owned annotations before deleting either. */
   async function purgeForever(rawIds) {
     const ids = expandIds(rawIds);
     const { noteIds, documentIds, dictationIds } = splitKinds(ids);
@@ -658,11 +658,11 @@
       }
     }
     let documentFailures = 0;
-    for (const id of documentIds) {
+    if (documentIds.length) {
       try {
-        const snapshot = await DocumentStore.purge(id, { snapshot:true });
-        if (snapshot) documents.push(snapshot); else documentFailures++;
-      } catch { documentFailures++; }
+        const result = await DocumentStore.purgeMany(documentIds, { snapshot:true });
+        documents.push(...result.tokens); documentFailures = result.failed;
+      } catch { documentFailures = documentIds.length; }
     }
     for (const id of noteIds) { const item = itemById(id); if (item) { const { kind, expires, ...record } = item; notes.push(record); } }
     await purgeNotes(noteIds);
@@ -695,13 +695,13 @@
       globalThis.toast?.(t(failures ? 'docs_storageFailed' : 'trashPurgeUndone'));
     };
     const count = ids.length - documentIds.length + documents.length;
-    // Once Undo is no longer offered, release Blob/OCR references even if a hidden
-    // toast button or the keyboard handler still retains the closure.
+    const expiresAt = documents.length ? Math.min(...documents.map(token => token.undoUntil)) : Date.now() + 6000;
+    // Tokens, not Blob/OCR payloads, cross the runtime boundary.
     setTimeout(() => {
       undoExpired = true;
       if (!undoRunning) { documents.length = 0; notes.length = 0; dictations.length = 0; }
-    }, globalThis.LHN_CONFIG?.TIMINGS?.TOAST_LONG_MS || 6000);
-    if (count && globalThis.toast) globalThis.toast(t(documentFailures ? 'docs_storageFailed' : 'trashPurgeDone', { count }), { label:t('trashUndo'), run:undo });
+    }, Math.max(0, expiresAt - Date.now()));
+    if (count && globalThis.toast) globalThis.toast(t(documentFailures ? 'docs_storageFailed' : 'trashPurgeDone', { count }), { label:t('trashUndo'), run:undo, expiresAt });
     else if (documentFailures) globalThis.toast?.(t('docs_storageFailed'));
   }
   async function purgeItems(rawIds) {

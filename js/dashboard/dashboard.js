@@ -776,11 +776,11 @@ let toastTimer = null, activeToastElement = null;
    does the same thing while the toast is still on screen. */
 let pendingUndo = null, pendingUndoTimer = null;
 const UNDO_TTL_MS = 6000;
-function registerUndo(run, label = "") {
+function registerUndo(run, label = "", ttl = UNDO_TTL_MS) {
   if (typeof run !== "function") return;
   clearTimeout(pendingUndoTimer);
   pendingUndo = { run, label };
-  pendingUndoTimer = setTimeout(() => { pendingUndo = null; }, UNDO_TTL_MS);
+  pendingUndoTimer = setTimeout(() => { pendingUndo = null; }, ttl);
 }
 function runPendingUndo() {
   const entry = pendingUndo;
@@ -804,6 +804,8 @@ document.addEventListener("keydown", event => {
 /* A toast may carry one action (the Undo of a move to Trash). It lives as long as the
    action is offered, so the user still has time to click it. */
 function toast(message, action = null) {
+  if (action?.expiresAt && action.expiresAt <= Date.now()) action = null;
+  const actionTTL = action?.expiresAt ? Math.max(0, action.expiresAt - Date.now()) : CONFIG.TIMINGS.TOAST_LONG_MS || 6000;
   clearTimeout(toastTimer);
   if (activeToastElement) {
     if (activeToastElement instanceof HTMLDialogElement) { if (activeToastElement.open) activeToastElement.close(); }
@@ -817,7 +819,7 @@ function toast(message, action = null) {
   el.textContent = message;
   el.classList.toggle("hasAction", Boolean(action));
   if (action) {
-    registerUndo(action.run, action.label);
+    registerUndo(action.run, action.label, actionTTL);
     const button = document.createElement("button");
     button.type = "button";
     button.className = "toastAction";
@@ -848,7 +850,7 @@ function toast(message, action = null) {
     else el.hidden = true;
     el.classList.remove("hasAction");
     if (activeToastElement === el) activeToastElement = null;
-  }, action ? CONFIG.TIMINGS.TOAST_LONG_MS || 6000 : CONFIG.TIMINGS.TOAST_MS);
+  }, action ? actionTTL : CONFIG.TIMINGS.TOAST_MS);
 }
 /* Trashed notes are hidden from every page, so a restore has to ask the open tabs to
    draw their highlights again. */

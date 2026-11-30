@@ -3,6 +3,11 @@
 Tách từ `PROJECT.md` mục 2 để mục 2 ngắn (quy định: tối đa ~20 dòng).
 Đây là **ghi chú chi tiết**: việc đã làm xong rồi thì ghi vào mục 5 «Nhật ký» của `PROJECT.md`, không ghi ở đây.
 
+## Phát hiện trong QA675 — thứ tự annotation trang (baseline, chưa sửa)
+
+- Regression GetPage khi syncPageOrder lưu 0/1: comparator dùng `Number(pageOrder) || Number(createdAt)` nên giá trị0 rơi về ngày tạo. Biểu thức byte-identical với674, không do gate675. Giữ ngoài phạm vi lifecycle, chưa sửa hành vi sắp xếp; cần test riêng trước khi đổi. QA675 chỉ xác nhận API lưu đúng0/1 và GetPage giữ đủ records, không chứng nhận thứ tự đọc trường hợp0.
+- 675 cần đo kho lớn/latency trước khi quảng bá tối ưu; harness correctness dùng fixture nhỏ, không chứng minh throughput/quota/worker thực.
+
 ## Checklist đang mở được giữ nguyên khi rút gọn handoff674
 
 Chưa mục nào bên dưới được coi là đã nghiệm thu.674 chỉ sửa payload Documents cùng DB; không giải quyết các checklist cũ. Nội dung mục2 trước khi rút gọn:

@@ -8,7 +8,8 @@
   /* Soft delete: a record with deletedAt goes to the dashboard Trash for 30 days.
      Every read path below hides trashed records; the Trash route reads them on purpose. */
   const TRASH_RETAIN_DAYS = 30, TRASH_DAY = 86400000;
-  const isTrashed = item => Number(item?.deletedAt) > 0;
+  const isTrashed = item => Number(item?.deletedAt) > 0 || Boolean(item?._keepitDocumentTrash);
+  const cleanInput = item => { const { _keepitDocumentTrash, ...rest } = item || {}; return rest; };
   let dbPromise, readyPromise;
   const requestResult = request => new Promise((resolve, reject) => { request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
   const transactionDone = tx => new Promise((resolve, reject) => { tx.oncomplete = () => resolve(); tx.onabort = tx.onerror = () => reject(tx.error || new Error('IndexedDB transaction failed')); });
@@ -91,17 +92,18 @@ async function getPage(url) {
   const items = await requestResult(db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).index("url").getAll(url));
   return items.filter(item => !isTrashed(item)).sort((a, b) => (Number(a.pageOrder) || Number(a.createdAt) || 0) - (Number(b.pageOrder) || Number(b.createdAt) || 0));
 }
-async function getOne(id) {
+async function readOneRaw(id) {
   if (typeof id !== "string" || !id) return null;
   const db = await ensureDatabaseReady();
   return requestResult(db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).get(id));
 }
+async function getOne(id) { const item = await readOneRaw(id); return item?._keepitDocumentTrash ? null : item; }
 function notifyAnnotationsChanged(change = null, origin = null) {
   LHN_MESSAGING.sendMessage({ type: "ANNOTATIONS_CHANGED", change: change ? { ...change, origin } : null }).catch(() => {});
 }
 async function addOne(item) {
   const db = await ensureDatabaseReady(), now = Date.now();
-  const saved = { ...item, id: crypto.randomUUID(), createdAt: now, updatedAt: now };
+  const saved = { ...cleanInput(item), id: crypto.randomUUID(), createdAt: now, updatedAt: now };
   const tx = db.transaction(STORE_NAME, "readwrite"); tx.objectStore(STORE_NAME).add(saved); await transactionDone(tx); return saved;
 }
 async function updateOne(item) {
@@ -111,7 +113,7 @@ async function updateOne(item) {
     const tx = db.transaction(STORE_NAME, "readwrite"), store = tx.objectStore(STORE_NAME);
     let updated = null;
     const request = store.get(item.id);
-    request.onsuccess = () => { if (!request.result) return; updated = { ...request.result, ...item, updatedAt: Date.now() }; store.put(updated); };
+    request.onsuccess = () => { if (!request.result) return; updated = { ...request.result, ...cleanInput(item), updatedAt: Date.now() }; store.put(updated); };
     tx.oncomplete = () => updated ? resolve(updated) : reject(new Error("Annotation not found"));
     tx.onabort = tx.onerror = () => reject(tx.error || request.error || new Error("Could not update annotation"));
   });
@@ -198,7 +200,7 @@ async function softDeletePage(url) {
 }
 async function listTrashed() {
   const items = await readAllRaw();
-  return items.filter(isTrashed).sort((a, b) => Number(b.deletedAt) - Number(a.deletedAt));
+  return items.filter(item => isTrashed(item) && !item._keepitDocumentTrash).sort((a, b) => Number(b.deletedAt) - Number(a.deletedAt));
 }
 async function restoreMany(ids) {
   const wanted = new Set((Array.isArray(ids) ? ids : []).filter(id => typeof id === "string" && id));
@@ -240,7 +242,7 @@ async function putMany(items) {
   const written = await new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, "readwrite"), store = tx.objectStore(STORE_NAME);
     let count = 0;
-    for (const item of list) { store.put(item); count++; }
+    for (const item of list) { store.put(cleanInput(item)); count++; }
     tx.oncomplete = () => resolve(count);
     tx.onabort = tx.onerror = () => reject(tx.error || new Error("Could not restore annotations"));
   });
@@ -249,7 +251,7 @@ async function putMany(items) {
 async function purgeExpiredTrashed() {
   const items = await readAllRaw();
   const now = Date.now();
-  const dead = items.filter(item => isTrashed(item) && Number(item.deletedAt) + TRASH_RETAIN_DAYS * TRASH_DAY <= now);
+  const dead = items.filter(item => !item._keepitDocumentTrash && isTrashed(item) && Number(item.deletedAt) + TRASH_RETAIN_DAYS * TRASH_DAY <= now);
   let purged = 0;
   for (const item of dead) { try { await deleteOne(item.id); purged++; } catch { /* keep going */ } }
   return purged;
@@ -287,12 +289,77 @@ async function syncPageOrder(url, ids) {
           let id = typeof source.id === 'string' && source.id ? source.id : crypto.randomUUID();
           while (known.has(id)) id = crypto.randomUUID(); known.add(id);
           const existing = store.get(id);
-          existing.onsuccess = () => { if (existing.result) id = crypto.randomUUID(); store.put({ ...source, id, importedAt: Date.now() }); imported++; };
+          existing.onsuccess = () => { if (existing.result) id = crypto.randomUUID(); store.put({ ...cleanInput(source), id, importedAt: Date.now() }); imported++; };
         });
       });
     }
     if (imported) notifyAnnotationsChanged({ type: 'refresh' }, origin);
     return { imported };
   }
-  globalThis.LHN_ANNOTATIONS = Object.freeze({ getAll, getBatch, getPage, getOne, addOne, updateOne, updateReview, resetReviews, deleteOne, deletePage, syncPageOrder, importItems, notifyAnnotationsChanged, softDelete, softDeletePage, listTrashed, restoreMany, purgeMany, purgeExpiredTrashed, putMany, TRASH_RETAIN_DAYS });
+  // Only the background coordinator uses these raw helpers, while holding the shared
+  // document/annotation lock. Replays are idempotent across worker termination.
+  const documentIdOf = item => item?.documentAnchor?.documentId;
+  async function documentRows(id) { return (await readAllRaw()).filter(item => documentIdOf(item) === id); }
+  async function applyDocument(record) {
+    const db = await ensureDatabaseReady();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite'), store = tx.objectStore(STORE_NAME); let failure;
+      const guard = fn => () => { try { fn(); } catch (error) { failure = error; tx.abort(); } };
+      tx.oncomplete = resolve;
+      tx.onabort = tx.onerror = () => reject(failure || tx.error || new Error('documentsStorageFailed'));
+      if (record.action === 'undo') {
+        for (const item of record.annotations || []) {
+          if (documentIdOf(item) !== record.id) { tx.abort(); return; }
+          const r = store.get(item.id);
+          r.onsuccess = guard(() => {
+            if (!r.result) store.add(item);
+            else if (JSON.stringify(r.result) !== JSON.stringify(item)) throw new Error('documentsStorageFailed');
+          });
+        }
+        return;
+      }
+      const r = store.openCursor();
+      r.onsuccess = guard(() => {
+        const cursor = r.result; if (!cursor) return;
+        const item = cursor.value;
+        if (documentIdOf(item) === record.id) {
+          if (record.action === 'purge') cursor.delete();
+          else if (record.action === 'trash') cursor.update({ ...item, _keepitDocumentTrash:record.id });
+          else if (record.action === 'restore' && item._keepitDocumentTrash) { delete item._keepitDocumentTrash; cursor.update(item); }
+        }
+        cursor.continue();
+      });
+    });
+  }
+  async function guardDocumentWrite(name, args) {
+    let items = [];
+    if (name === 'addOne') items = [args[0]];
+    else if (name === 'updateOne') {
+      const old = await readOneRaw(args[0]?.id);
+      if (old && documentIdOf({ ...old, ...args[0] }) !== documentIdOf(old)) throw new Error('documentsStorageFailed');
+      items = [old, args[0]];
+    } else if (name === 'putMany' || name === 'importItems') {
+      items = Array.isArray(args[0]) ? args[0] : [];
+      // putMany is the ordinary notes Undo path; it must not overwrite an owned row.
+      if (name === 'putMany') {
+        const previous = await Promise.all(items.map(item => readOneRaw(item?.id)));
+        if (items.some((item, index) => previous[index] && documentIdOf(item) !== documentIdOf(previous[index]))) throw new Error('documentsStorageFailed');
+        items = [...items, ...previous];
+      }
+    } else if (['updateReview', 'deleteOne', 'softDelete'].includes(name)) items = [await readOneRaw(args[0])];
+    else if (['restoreMany', 'purgeMany', 'resetReviews'].includes(name)) items = await Promise.all([...(args[0] || [])].map(readOneRaw));
+    else if (['deletePage', 'softDeletePage', 'syncPageOrder'].includes(name)) items = (await readAllRaw()).filter(item => item.url === args[0]);
+    else if (name === 'purgeExpiredTrashed') items = (await readAllRaw()).filter(item => !item._keepitDocumentTrash && Number(item.deletedAt) > 0 && Number(item.deletedAt) + TRASH_RETAIN_DAYS * TRASH_DAY <= Date.now());
+    for (const id of new Set(items.map(documentIdOf).filter(Boolean))) {
+      const state = await globalThis.KeepitDocumentsStore.lifecycle.state(id);
+      if (state === 'trashed' || state === 'purged') throw new Error('documentsStorageFailed');
+    }
+  }
+  const methods = { getAll, getBatch, getPage, getOne, addOne, updateOne, updateReview, resetReviews, deleteOne, deletePage, syncPageOrder, importItems, softDelete, softDeletePage, listTrashed, restoreMany, purgeMany, purgeExpiredTrashed, putMany };
+  const exposed = { notifyAnnotationsChanged, TRASH_RETAIN_DAYS, _documents:Object.freeze({ rows:documentRows, apply:applyDocument, guard:guardDocumentWrite }) };
+  for (const [name, method] of Object.entries(methods)) exposed[name] = (...args) => {
+    if (!globalThis.LHN_DOCUMENT_LIFECYCLE) return Promise.reject(new Error('documentsStorageFailed'));
+    return LHN_DOCUMENT_LIFECYCLE.withAnnotations(() => method(...args), name, args);
+  };
+  globalThis.LHN_ANNOTATIONS = Object.freeze(exposed);
 })();
