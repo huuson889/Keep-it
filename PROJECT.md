@@ -1,10 +1,10 @@
 # Keepit - Hồ sơ dự án
 
 ## 1. Trạng thái hiện tại
-- **3.5.672 — trang hoàn tất đăng nhập cục bộ:** khi bắt/kiểm callback đúng popup, yêu cầu chuyển sang bundled auth-completing trước token/user verification; tránh để popup nằm ở địa chỉ chromiumapp gây DNS error. Không chuyển code/query/token sang trang hiển thị; không website/DNS/Supabase config mới.
-- Giữ Google-only671 “ẩn không bỏ”, kính660, key/ID/quyền/PKCE/DB/học liệu, căn giữa669, verified-session→Dashboard hide→ticket ACK/close và refocus670. Trang mới chỉ hiển thị en/vi/ko, sáng/tối theo settings; không auth message/network.
-- QA672:460 Background VM/mock +272 trang hoàn tất HTTP/mock +495 Dashboard HTTP/mock assertions PASS; errors[] ở kiểm UI. Chưa native callback/error-flash/OS/ảnh extension4×; không coi HTTP/mock là nghiệm thu Google thực. User đã chấp nhận UI671, báo DNS error sau login là mục tiêu672.
-- Local chỉ giữ ZIP672 sau CRC/manifest/byte validation rồi xóa671; source và ảnh upload mới giữ nguyên. Không có Git metadata/quyền ghi sau cleanup, chưa commit/push; Firefox auth chưa bật. Legal vẫn dự thảo.
+- **3.5.673 — click Google ẩn form Keepit ngay:** không đợi thành công; các nút đăng nhập Dashboard yêu cầu hiện “Đang đăng nhập…” + disabled/aria-busy cho tới kết thúc, giữ qua settings/menu/ngôn ngữ redraw. User đổi quyết định từ “Quay lại Google” sang disabled; không UI refocus.
+- Verified token/user/DB → Background đóng owned Google window trực tiếp; đã bỏ completionId/completedPopup/ACK/fallback1.5s. Cancel/close không mở lại form; error thật toast Dashboard, nút khôi phục; success hiện tài khoản. Giữ Google-only671/kính, callback local-page672, căn giữa669/key/ID/quyền/PKCE/kho học liệu.
+- QA673:456 Background VM/mock +675 Dashboard HTTP/mock assertions PASS1512×900/390×844/844×390 sáng/tối nút app, en/vi/ko, errors[]. Đã nhìn pending qua browser HTTP; chưa native Chrome/Google/OS/ảnh extension4×; không coi mocks là nghiệm thu thực.
+- Local chỉ giữ ZIP673 sau kiểm CRC/manifest/allbytes rồi xóa672; source/ảnh upload mới giữ nguyên. Git metadata/quyền ghi đã xóa, chưa commit/push; Firefox auth chưa bật, legal vẫn dự thảo.
 
 ## 2. Việc đang mở / Tiếp theo (sửa đè)
 ### OCR — chặn nghiệm thu
@@ -22,7 +22,7 @@
 - DOCX658 đã được người dùng xác nhận; tiếp tục kiểm font/layout phức tạp, chọn chữ + notes cũ/mới, dịch/TTS/AI trên extension thật; HTTP đã qua nhưng chưa có ảnh/crop4×/CSP/OS drop.
 - Home/dashboard: giữ hay tắt popup giới thiệu thanh; Documents 3.5.503: thử lại mở/nhập/bôi đen để đóng lỗi 3.5.483–502; kéo-thả: xác nhận lại 3.5.491+.
 ### Tiếp theo
-- Auth672: thử Google thực sau reload đúng ID, trang hoàn tất thay DNS error (ghi nếu còn flash), close/focus/cancel/retry/logout/offline/worker; cần ảnh extension thật.671UI và669căn giữa đã được user chấp nhận,666login/reload xác nhận. Email chỉ ẩn/chưa nối; Drive chưa làm, xem docs/pending-notes.md.
+- Auth673: thử Google thực: click ẩn form ngay, nút Dashboard yêu cầu disabled/Đang đăng nhập, cancel/error/retry/success direct-close, callback672 không DNS error/flash; reload/logout/offline/worker và ảnh extension thật còn thiếu.671UI/669căn giữa/666login-reload user đã xác nhận. Email ẩn/chưa nối; Drive chưa làm, xem docs/pending-notes.md.
 - Speaking vào danh sách Thùng rác sau Dictation; Documents Batch 3 bỏ VIEWPORT/đo cao, thêm OPEN_RESULT và chuyển entry sang dashboard.
 ### Các việc mở cũ khác
 - Kiểm Documents 3.5.597–611, UI 3.5.593, popup 3.5.586 và Dictation thực; giữ toàn bộ điều kiện cũ tại `docs/pending-notes.md`.
@@ -42,7 +42,7 @@
 
 ## 4. Cấu trúc và kiến trúc dự án
 
-Auth665–672: callback đúng owned tab/top-frame được kiểm trước tabs.update bundled `pages/auth-completing.html` không code/query/hash; trang display-only (`js/pages/auth-completing.js`, `css/pages/auth-completing.css`) dùng settings/i18n/theme, không auth/network; update thành công mới tiếp tục verify.  Google-only UI từ671 (email/register giữ source, ẩn/inert); verified result→UI immediate close→completion-ticket ACK→đóng Google window, FOCUS tái dùng popup từ670; popup căn giữa parent từ669; windows popup520×680 + owned-tab webNavigation/tab callback từ668 (không hosted bridge); manifest.key cố định ID unpacked Chromium từ667; redirect hiện tại khớp runtime.id, không khóa ID cũ; Supabase allowlist độc lập. Dashboard form/Account656–660 → core/messaging → Background `auth.js:LHN_AUTH` → Supabase authorize(PKCE)/owned popup navigation callback/token/user. Credential chỉ DB riêng KeepitAuth, UI nhận profile tối thiểu. Không nối kho học liệu/cloud/Drive hoặc chạy SQL sync. `settings-ui.js:drive({authOnly:true})` bỏ qua mô phỏng. Chi tiết docs/modules/background.md và dashboard.md.
+Auth665–673: callback đúng owned tab/top-frame được kiểm trước tabs.update bundled `pages/auth-completing.html` không code/query/hash; trang display-only (`js/pages/auth-completing.js`, `css/pages/auth-completing.css`) dùng settings/i18n/theme, không auth/network; update thành công mới tiếp tục verify.  Google-only UI từ671 (email/register giữ source, ẩn/inert); 673 click→UI immediate close + disabled pending guest entries→Background verify/store→đóng Google window trực tiếp; bỏ ticket/ACK/fallback670, không UI FOCUS; popup căn giữa parent từ669; windows popup520×680 + owned-tab webNavigation/tab callback từ668 (không hosted bridge); manifest.key cố định ID unpacked Chromium từ667; redirect hiện tại khớp runtime.id, không khóa ID cũ; Supabase allowlist độc lập. Dashboard form/Account656–660 → core/messaging → Background `auth.js:LHN_AUTH` → Supabase authorize(PKCE)/owned popup navigation callback/token/user. Credential chỉ DB riêng KeepitAuth, UI nhận profile tối thiểu. Không nối kho học liệu/cloud/Drive hoặc chạy SQL sync. `settings-ui.js:drive({authOnly:true})` bỏ qua mô phỏng. Chi tiết docs/modules/background.md và dashboard.md.
 
 DOCX: `documents-renderers.office()` → parser local `vendor/office/docx-preview-keepit.mjs` + `documents-docx.mjs:createDocxLayout`; secure detached DOM/CSS → measurement/layout → app `.para/.en`. Xem `docs/documents.md` cho lifecycle/guard/limits.
 
@@ -195,6 +195,12 @@ Các mũi tên qua `core/messaging` là runtime messages. Settings giao diện �
 ## 5. Nhật ký
 
 Nhật ký cũ: `docs/changelog/ocr-clean-base-history.md`.
+
+**2026-11-26 | v3.5.673 | Arena sửa:**
+
+- Tóm tắt: theo user đơn giản hóa và chốt “Đang đăng nhập…” disabled (không “Quay lại Google”): click Google ẩn form tức thì trước gửi request, xóa password trong RAM fields; busy guard không reopen/focus/trùng.3guest entries Dashboard + Google ẩn disabled/aria-busy, nhãn en/vi/ko đồng bộ sau menu/settings/translation redraw. Cancel/close giữ form đóng và khôi phục nút; error thật toast Dashboard; success hiện profile. Background bỏ completedPopup/completionId/CLOSE_POPUP ACK và timeout1.5s, finally close owned window sau verify/store hoặc error. Giữ PKCE/session/callback local-page672/căn giữa/key/quyền/Google-only email “ẩn không bỏ”/kính/dữ liệu; focus defense trong service chỉ giữ cho request trùng, UI không gọi.
+- File: js/dashboard/dashboard.js, js/background/auth.js, js/core/languages.js (authSigningIn×3), manifest673, README/PROJECT, docs/modules/background.md, docs/modules/dashboard.md, docs/google-auth-test.md; rotate history30. ZIP đầy đủ vendor từ672; chỉ xóa672 sau CRC/manifest/allbytes673. Không source/upload deletion, không commit/push do metadata/quyền ghi đã xóa.
+- Kiểm tra:456 Background production VM/fake IndexedDB/mock assertions PASS (direct-close/no-ticket/no-ACK/no1.5s/verified-user gate và PKCE/storage/geometry/callback672/cancel/logout/duplicate regressions).675 production Dashboard HTTP/mock PASS1512×900/390×844/844×390 sáng/tối bằng nút app, en/vi/ko, errors[]: form hidden đồng bộ trước dispatch, disabled/pending3guest entries qua redraw, no-reopen/no-focus/no-ACK/no-duplicate, pending cancel và retry, error toast, profile/old local data/Google-only IDs/legal/computed glass. Browser HTTP click/view pending disabled đã xem; syntax3JS/manifest-onlyversion/i18n×3/ZIP byte+CRC kiểm trước giao. Chưa native extension/Google/OS timing/CSP/ảnh1512+390/crop4×, không coi HTTP/mock là nghiệm thu.
 
 **2026-11-26 | v3.5.672 | Arena sửa:**
 
@@ -379,10 +385,4 @@ Nhật ký cũ: `docs/changelog/ocr-clean-base-history.md`.
 - Tóm tắt: bỏ minimum650 và stacked panels dưới680 của Highlights & Notes; ngang hai cột co giãn bằng cao, dọc cao>rộng dùng list→detail nhất quán. Workspace clamp360–560px theo100dvh-240px. Nguồn rỗng/lọc không kết quả hiện thông báo dịch sẵn, giữa vùng thoáng; note list rỗng không chiếm khoảng trước empty state. Giữ cuộn bên trong và notes detail display:flex; footer detail luôn sau workspace.
 - Phạm vi: CSS embedded/responsive, controller Notes trong responsive-nav, renderSources, manifest và docs. Không đổi shared PHONE/RAIL, Settings, Documents641/Keepitbar640, storage hay CRUD.
 - Kiểm tra:209/209ChromiumHTTPactualDashboard+API/protocol/topframeshim,8viewport1238×696/641×696/518×696/283×696/800×1100/994×696/696×696/518×400,sángtối,rỗng/150fixture/filteredempty/nhãnen-vi-ko/list→detail→back/Enter/xoayngang;notesoverflowauto,sourceoverflowauto,equalheight,footerdướidetail,errors[]. MediaorientationportraitcònbaoquátvuôngnênNotesdùngaspect-ratio<1/1đúngquyướccao>rộng;Settingskhôngđổi. Pointer641bấmnguồn,cuộn8wheelsteps từhighlight29→9 (chờrevealhiện),header/panelkhôngdiđộng,backvềlist,errors[]. Bắtfooterauto-placementnhảylêntrướcworkspacekhiẩncácpanelđầu,đãđặtgrid-row1workspace/2footerchỉdetail. TestfootercầnscopetrongH&NthayvìfooterOverviewẩn. Documents641/bar640sourcebyte-identical. KhôngcoiHTTPshimlànghiệmthuunpacked/CSP/thiếtbị/crop4×.
-
-**2026-11-26 | v3.5.641 | Arena sửa:**
-
-- Userảnhimage7/8:HomevàoDocumentscuộntrốngkéo dài. Baseline640đo544lúcđầuscrollổn1125px,khôngtáihiệntăngvôhạnsimple-scroll;283→544thìroot/iframe1870pxtrongkhilibrary1124.906px,dư745pxkhôngco. Nguyênnhânroot.scrollHeight>=viewporthiệntạicủaiframe. Đổiđoceil(body>.app.getBoundingClientRect.height),chỉflowlibrarykhôngfixedoverlay;ROtheolibrarythayroot/body,gộpwritequaRAF/cancelrebind. Giữviewer/hiddenbranch. KhôngsửaCSS,keepitbar640,docxrender/import/store/router.
--162/162HTTPactualDashboard+child+bar/API/protocol/topframeshim:544/283/398/710/994→544×696sángtối,4scrolltobottom/lượt,theme/tab/idle;heightframe=ceilapp,footerchừađúngpaddingtheowidthiframe(khôngdùngouterwidth994khicósidebar220). Fixturegrow1600vàremovevềoldheight;realDOCXimportviewer696→vềlibrary;filter/clear và5route. Errorsbaseline/parent/childcuối[]. LượtđầufixcóROdeliverywarnings,đãđưawritequarAFchạylạihết;khônghidewarnings.
-- RealpointerHTTPHome544→bấmbarTàiliệu(location.assigndashboard)→283→544→wheelđáy:frame1319/app1318.422(vìcó1DOCXQA),scrollTop=max695,footerbottom671.422/696,barshid,errorsparent/child[]. Đãviewbrowserảnhfooterđúngcuốikhôngkéo dài. Manualwheels[]vìeventnằmiframecon,khôngclaimđếmtrusted. Chưaunpacked/CSP/device/safearea/pixelcrop4×. QAui-final-162.json+baseline-stale-height-1870.json+real-pointer-home-documents.json. Userđãkhen/xácnhận640 trướcảnhDocumentsmới;khôngrevivebugđáy640.
 

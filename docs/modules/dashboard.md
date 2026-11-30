@@ -31,9 +31,9 @@ Dashboard quản lý Overview, Dictation, Highlights & Notes, Tài liệu và c�
 
 ## 4. Hợp đồng và quy tắc cần giữ
 
-- Auth671: Google-only class ở form, shared GOOGLE_ONLY=true và email group inert khi sync. Giữ mọi field/ID/eye/checkbox/register handler, chỉ CSS scoped ẩn divider/email/submit/switch. Error/legal panel chuyển ra ngoài email group để vẫn thấy. Notices dưới Google, câu xác nhận không checkbox, hai link mở panel và full draft. Force login mode/focus Google khi Google-only; tắt flag chỉ phục hồi UI, không triển khai email auth. HTML/shared markup đồng bộ; không đổi kính/blur/màu gốc hay auth service670.
+- Auth671: Google-only class ở form, shared GOOGLE_ONLY=true và email group inert khi sync. Giữ mọi field/ID/eye/checkbox/register handler, chỉ CSS scoped ẩn divider/email/submit/switch. Error/legal panel chuyển ra ngoài email group để vẫn thấy. Notices dưới Google, câu xác nhận không checkbox, hai link mở panel và full draft. Force login mode/focus Google khi Google-only; tắt flag chỉ phục hồi UI, không triển khai email auth. HTML/shared markup đồng bộ; không đổi kính/blur/màu gốc hay auth service ngoài thay đổi673.
 
-- Auth670: signInGoogle busy vẫn cho click để gửi KEEPIT_AUTH_FOCUS; không tăng generation/khởi tạo login mới. Khi nhận profile verified + completionId, AUTH_POPUP.close({immediate:true}) tắt transition/display riêng lần success, rồi ACK KEEPIT_AUTH_CLOSE_POPUP trước render; shared auth-popup.sync gỡ inline overrides khi mở lại. Close thông thường giữ animation cũ. Không đổi CSS/markup/kính.
+- Auth673 thay670: Google click đóng AUTH_POPUP ngay bằng immediate:true trước sendMessage; googleAuthBusy chặn openProfileAuth/request trùng. syncGoogleAuthButtons đổi3guest entries sang authSigningIn + disabled/aria-busy (và khóa Google ẩn), gọi sau menu/settings/i18n redraw. Cancel không toast/reopen; lỗi thật toast Dashboard, cuối request khôi phục buttons. Verified success render account; không completionId/ACK. Shared sync vẫn gỡ inline display/transition khi mở lại; normal close/glass giữ nguyên.
 
 - Auth665: form/Account656–660 nguyên HTML/CSS, Google click gọi Background `KEEPIT_AUTH_GOOGLE`, không `googleDemo`/RAM bridge. Khôi phục profile từ `KEEPIT_AUTH_STATUS`, logout gọi `KEEPIT_AUTH_SIGN_OUT`; UI không nhận token. Giữ dữ liệu/profile cục bộ cũ nhưng không coi profile demo là xác thực. Email submit báo chưa kết nối, không giả đăng nhập/tạo tài khoản; sửa/xóa hồ sơ từ xa tạm disabled và có tooltip. `drive({authOnly:true})` không khởi tạo mô phỏng Drive: review strip ẩn, Sync/Auto/files disabled/off, không sample account/consent/progress sau Google. Local export/import vẫn giữ. Callback nonce checks phía Supabase không tắt; session không cấp quyền Drive hoặc entitlement. Các mô tả Backup654–656 bên dưới là lịch sử UI mẫu, không phải dịch vụ đồng bộ đang hoạt động.
 
@@ -64,6 +64,8 @@ Dashboard quản lý Overview, Dictation, Highlights & Notes, Tài liệu và c�
 - `OPEN_DASHBOARD_DOCUMENTS` chuyển view hiện tại sang Tài liệu; route mới `?view=documents` là fallback. PDF local bị chặn quyền hiển thị hướng dẫn ngắn; CTA mở trang Tiện ích Chrome tới Keepit nhưng giữ modal mở, polling quyền đến khi được cấp mới đóng. Nút chọn PDF là lựa chọn phụ; lỗi mở PDF thông thường vẫn giữ picker chính.
 
 ## 5. Kiểm tra và xác minh
+
+- 673:675 Dashboard HTTP/mock assertions PASS1512×900/390×844/844×390, app-button light/dark, en/vi/ko; errors[]. Kiểm form hidden trước auth dispatch, disabled3entries/busy label qua i18n redraw, cancel/error/retry/reopen, không focus/ACK/duplicate, account/data/glass/legal regressions.456 Background mocks PASS. Đã nhìn trạng thái pending qua browser HTTP; chưa ảnh extension/OS/Google thực.
 
 - 671:495 HTTP Dashboard assertions1512×900/390×844/844×390, sáng/tối bằng nút app, en/vi/ko PASS, errors[]; ẩn/inert vẫn giữ IDs, notice/legal/full-link/reopen/auth-close/refocus/local data và computed glass.386 service mocks PASS; chưa unpacked/ảnh4×/OS/Google671.
 

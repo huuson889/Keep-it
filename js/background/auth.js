@@ -3,7 +3,7 @@
   const BASE = 'https://drpfvxmcxgwlfpotnebh.supabase.co';
   const KEY = 'sb_publishable_76Ao67snoLxIvvarO5PNqA_2nK3QRbV';
   const DB = 'KeepitAuth', STORE = 'credentials';
-  let generation = 0, loginFlight = null, refreshFlight = null, writeQueue = Promise.resolve(), popupFlow = null, completedPopup = null;
+  let generation = 0, loginFlight = null, refreshFlight = null, writeQueue = Promise.resolve(), popupFlow = null;
   const fail = code => Object.assign(new Error(code), { authCode:code });
   function transaction(mode, operation) {
     return new Promise((resolve, reject) => {
@@ -57,11 +57,6 @@
       browser.windows.remove(flow.windowId).catch(() => {});
     }
   }
-  function closeCompletedPopup(completionId) {
-    if (!completedPopup || completedPopup.completionId !== completionId) return false;
-    const flow = completedPopup; completedPopup = null;
-    clearTimeout(flow.closeTimeout); closePopup(flow); return true;
-  }
   async function focusPopup(flow) {
     if (!flow) return { focused:false };
     await flow.ready;
@@ -107,7 +102,6 @@
   });
   async function login(parentWindowId) {
     if (!browser.identity?.getRedirectURL || !browser.windows?.create || !browser.windows?.get || !browser.windows?.remove || !browser.tabs?.update || !browser.webNavigation) throw fail('authUnsupported');
-    if (completedPopup) closeCompletedPopup(completedPopup.completionId);
     const epoch = generation;
     const redirect = browser.identity.getRedirectURL();
     // Supabase still independently requires this exact URL in Redirect URLs.
@@ -162,18 +156,14 @@
       const callbackURL = await returned;
       const result = await completeLogin(callbackURL, redirect, verifier, epoch);
       if (epoch !== generation) throw fail('authCancelled');
-      // Let Dashboard hide its form before closing the Google window. Ticket is not a credential.
-      flow.completionId = base64url(crypto.getRandomValues(new Uint8Array(16)));
-      completedPopup = flow;
-      flow.closeTimeout = setTimeout(() => closeCompletedPopup(flow.completionId), 1500);
-      return { ...result, completionId:flow.completionId };
+      return result;
     } catch (error) { throw error.authCode ? error : fail('authPopup'); }
     finally {
       clearTimeout(timeout); clearInterval(keepAlive);
       windowReady();
       flow.settled = true;
       if (popupFlow === flow) popupFlow = null;
-      if (completedPopup !== flow) closePopup(flow);
+      closePopup(flow);
     }
   }
   function callbackCode(returned, redirect) {
@@ -220,7 +210,6 @@
   async function logout() {
     const epoch = ++generation;
     popupFlow?.finish(fail('authCancelled'));
-    if (completedPopup) closeCompletedPopup(completedPopup.completionId);
     const session = await read();
     await write(null, epoch); notify();
     let revoked = true;
@@ -229,12 +218,11 @@
   }
   function notify() { browser.runtime.sendMessage({ type:'KEEPIT_AUTH_CHANGED' }).catch(() => {}); }
   async function handle(message, sender) {
-    if (!['KEEPIT_AUTH_STATUS','KEEPIT_AUTH_GOOGLE','KEEPIT_AUTH_SIGN_OUT','KEEPIT_AUTH_FOCUS','KEEPIT_AUTH_CLOSE_POPUP'].includes(message?.type)) return;
+    if (!['KEEPIT_AUTH_STATUS','KEEPIT_AUTH_GOOGLE','KEEPIT_AUTH_SIGN_OUT','KEEPIT_AUTH_FOCUS'].includes(message?.type)) return;
     if (sender?.id !== browser.runtime.id || typeof sender.url !== 'string' || sender.url.split(/[?#]/, 1)[0] !== browser.runtime.getURL('pages/dashboard.html')) return { ok:false, error:'authForbidden' };
     try {
       let value;
-      if (message.type === 'KEEPIT_AUTH_FOCUS') value = await focusPopup(popupFlow || completedPopup);
-      else if (message.type === 'KEEPIT_AUTH_CLOSE_POPUP') value = { closed:closeCompletedPopup(message.completionId) };
+      if (message.type === 'KEEPIT_AUTH_FOCUS') value = await focusPopup(popupFlow);
       else if (message.type === 'KEEPIT_AUTH_STATUS') value = await status();
       else if (message.type === 'KEEPIT_AUTH_SIGN_OUT') value = await logout();
       else {

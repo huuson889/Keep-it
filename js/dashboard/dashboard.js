@@ -324,6 +324,7 @@ function refreshDashboardSettings() {
     accountState.dataset.mode = accountMode;
   }
   accountState.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+  syncGoogleAuthButtons();
   if (demoProfile) {
     accountState.querySelector("#settingsAccountDisplayName").value = demoProfile.displayName || "";
     accountState.querySelector("#settingsAccountUsername").value = profileUsername();
@@ -593,6 +594,7 @@ function renderProfileMenu() {
   }
   if (signOutButton) signOutButton.hidden = !demoProfile;
   renderOverviewGreeting();
+  syncGoogleAuthButtons();
 
 }
 // lỗi từng ô: viền đỏ cho ô sai + aria-invalid + aria-describedby (như app hiện đại)
@@ -658,6 +660,7 @@ function setProfileAuthMode(mode) {
 }
 // Login popup opens above Settings (Settings stays open); touch: no auto focus (the keyboard would cover the sheet)
 function openProfileAuth(mode = "login") {
+  if (googleAuthBusy) return;
   profileAuthAutoRegister = false;
   setProfileAuthMode(mode); AUTH_POPUP.sync();
   if (!$("profileAuthDialog").open) $("profileAuthDialog").showModal();
@@ -673,28 +676,43 @@ async function refreshSignedInProfile() {
   renderProfileMenu();
   if ($("dashboardSettingsDialog").open) refreshDashboardSettings();
 }
-async function signInGoogle() {
-  if (googleAuthBusy) {
-    try { await LHN_MESSAGING.sendMessage({ type:"KEEPIT_AUTH_FOCUS" }); } catch { /* Original request still owns errors. */ }
-    return;
+function syncGoogleAuthButtons() {
+  for (const id of ["settingsAccountSignIn", "profileMenuSignIn", "profileMenuGuestLogin"]) {
+    const button = $(id);
+    if (!button) continue;
+    const label = button.querySelector("[data-i18n], .profile-menu-item-label > span") || button;
+    label.textContent = t(googleAuthBusy ? "authSigningIn" : "profileLogin");
+    button.disabled = googleAuthBusy;
+    if (googleAuthBusy) button.setAttribute("aria-busy", "true");
+    else button.removeAttribute("aria-busy");
   }
+  const google = $("profileGoogleLogin");
+  google.disabled = googleAuthBusy;
+  if (googleAuthBusy) google.setAttribute("aria-busy", "true");
+  else google.removeAttribute("aria-busy");
+}
+async function signInGoogle() {
+  if (googleAuthBusy) return;
   googleAuthBusy = true;
-  const epoch = ++authUiGeneration, button = $("profileGoogleLogin");
-  button.setAttribute("aria-busy", "true"); hideProfileAuthError();
+  const epoch = ++authUiGeneration;
+  hideProfileAuthError();
+  $("profilePassword").value = $("profileRetypePassword").value = "";
+  AUTH_POPUP.close({ immediate:true });
+  syncGoogleAuthButtons();
   try {
     const result = await LHN_MESSAGING.sendMessage({ type:"KEEPIT_AUTH_GOOGLE" });
     if (epoch !== authUiGeneration) return;
-    if (!result?.ok || !result.profile) { showProfileAuthError(t(result?.error || "authFailed", { redirect:result?.redirect || "" })); return; }
+    if (!result?.ok || !result.profile) {
+      if (result?.error !== "authCancelled") toast(t(result?.error || "authFailed", { redirect:result?.redirect || "" }));
+      return;
+    }
     previewIdentityOverride = drivePreviewSession = true;
     demoProfile = result.profile;
-    $("profilePassword").value = $("profileRetypePassword").value = "";
-    AUTH_POPUP.close({ immediate:true });
-    if (result.completionId) void LHN_MESSAGING.sendMessage({ type:"KEEPIT_AUTH_CLOSE_POPUP", completionId:result.completionId }).catch(() => {});
     renderProfileMenu();
     if ($("dashboardSettingsDialog").open) refreshDashboardSettings();
     SETTINGS_KIT.undo.note(t("kpSignedIn", { name:profileDisplayName(demoProfile) }));
-  } catch { showProfileAuthError(t("authNetwork")); }
-  finally { googleAuthBusy = false; button.disabled = false; button.removeAttribute("aria-busy"); }
+  } catch { if (epoch === authUiGeneration) toast(t("authNetwork")); }
+  finally { googleAuthBusy = false; syncGoogleAuthButtons(); }
 }
 async function signOutDemoProfile(reason = "") {
   if (reason === "delete") { toast(t("authProfileReadOnly")); return; }
@@ -1350,6 +1368,7 @@ function applyTranslations() {
   renderExportMenus();
   refreshDictationView();
   if (typeof activeDashboardView !== "undefined") updateSharedTopbarContent(activeDashboardView);
+  syncGoogleAuthButtons();
 }
 function renderBilingualReaderControls() {
   $("bilingualTransFont").value = bilingualReaderSettings.fontFamily;
