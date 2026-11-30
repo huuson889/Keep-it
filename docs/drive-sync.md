@@ -1,8 +1,8 @@
-# Google Drive thủ công — hướng dẫn kỹ thuật694
+# Google Drive thủ công — hướng dẫn kỹ thuật695
 
 ## 1. Phạm vi
 
-Settings dùng OAuth Google/Supabase và Drive REST hiện có; không connector chat/autosync. Tệp gốc OFF vẫn truyền metadata, OCR đã lưu, notes/highlights, vị trí đọc, lifecycle cùng web/favorites/learning; chỉ bỏ binary. Máy thiếu tệp giữ cả family chờ. Không tạo Blob giả/orphan native. Settings/auth/cache/drafts luôn local. Thumbnail URL portable, cache ảnh local; renderer/notify hiện có giữ nguyên.
+Settings→Đồng bộ (dưới Tài khoản) dùng OAuth Google/Supabase và Drive REST hiện có; không connector chat/autosync. Tệp gốc OFF vẫn truyền metadata, OCR đã lưu, notes/highlights, vị trí đọc, lifecycle cùng web/favorites/learning; chỉ bỏ binary. Máy thiếu tệp giữ cả family chờ. Không tạo Blob giả/orphan native. Settings/auth/cache/drafts luôn local. Thumbnail URL portable, cache ảnh local; renderer/notify hiện có giữ nguyên.
 
 ## 2. Điểm vào
 
