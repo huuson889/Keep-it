@@ -1071,6 +1071,15 @@
   .profile-auth-switch.is-register, .profile-auth-dialog form.is-register .profile-auth-switch.is-login { display: none; }
   .profile-auth-dialog form.is-register .profile-auth-switch.is-register { display: block; }
 
+  /* Google-only presentation: retain all email/register markup for later use. */
+  .profile-auth-google-notice { display: none; }
+  .profile-auth-dialog .is-google-only .profile-auth-body { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; grid-template-rows: auto; }
+  .is-google-only .profile-auth-side { grid-area: auto; }
+  .profile-auth-dialog .is-google-only :is(.profile-auth-divider, .profile-auth-fields, .profile-auth-switch) { display: none; }
+  .is-google-only .profile-auth-google-notice { display: grid; gap: 10px; }
+  .profile-auth-google-notice p { margin: 0; color: var(--au-mu); font-size: 12.5px; line-height: 19px; text-align: center; }
+  .is-google-only .profile-auth-legal-panel:not(.is-open) { display: none; }
+
   /* sheet điện thoại (dọc + ngang): y như sheet Cài đặt (#dashboardSettingsDialog) — chính hộp thoại là sheet nằm ở đáy, trượt lên bằng
      transform + @starting-style, kéo lên / xuống bằng js/shared/sheet-kit.js gắn vào hộp thoại; nền tối = ::backdrop mờ dần.
      Bàn phím ảo: sheet nâng lên trên bàn phím có chuyển động (--au-kb / --au-max do auth-popup.js đặt), không nhảy. */

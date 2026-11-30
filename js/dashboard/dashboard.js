@@ -634,6 +634,7 @@ function profileEmailLooksValid(value) {
 // Một form duy nhất, 2 tab đã bỏ. Chỉ khi bấm "Đăng nhập ngay" mà email CHƯA có tài khoản
 // thì mới báo và mở thêm "Nhập lại mật khẩu" + "Tạo tài khoản" (không đoán lúc đang gõ).
 function setProfileAuthMode(mode) {
+  if (LHN_AUTH_POPUP.GOOGLE_ONLY) mode = "login";
   const isRegister = mode === "register";
   $("profileAuthForm").classList.toggle("is-register", isRegister);
   $("profileRetypePasswordLabel").hidden = !isRegister;
@@ -660,7 +661,7 @@ function openProfileAuth(mode = "login") {
   profileAuthAutoRegister = false;
   setProfileAuthMode(mode); AUTH_POPUP.sync();
   if (!$("profileAuthDialog").open) $("profileAuthDialog").showModal();
-  if (!document.documentElement.classList.contains("kp-coarse")) $("profileUsername").focus(); else document.activeElement?.blur?.();
+  if (!document.documentElement.classList.contains("kp-coarse")) $(LHN_AUTH_POPUP.GOOGLE_ONLY ? "profileGoogleLogin" : "profileUsername").focus(); else document.activeElement?.blur?.();
 }
 async function refreshSignedInProfile() {
   const epoch = ++authUiGeneration;
