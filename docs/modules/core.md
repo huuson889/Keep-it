@@ -19,7 +19,7 @@ Core cung cấp polyfill, defaults/config, settings, messaging, ngôn ngữ, cac
 | `js/core/sync-payload.js` | `KeepitSyncPayload` | Portable allowlist/canonical/hash680, exact incoming validate681; [batch](../sync-batch.md). |
 | `js/core/sync-merge.js`, `sync-native.js` | `KeepitSyncMerge.evaluator`, `KeepitSyncNative` | Common-base/conflict và native mappings/owned Trash marker683; [library](../sync-library.md), không clock winner/IO. |
 | `js/core/cache.js` | `LHN_CACHE` | Dịch, transcript/cue và TTS cache. |
-| `js/core/shortcuts.js`, `error-logger.js` | `LHN_SHORTCUTS`, `LHN_ERROR_LOGGER` | Phím và diagnostics local. |
+| `js/core/shortcuts.js`, `error-logger.js` | `LHN_SHORTCUTS`, `LHN_ERROR_LOGGER` | Phím; diagnostics local693 append/exportData, dùng chung sanitizer. |
 
 ## 3. Luồng chính
 
@@ -28,6 +28,8 @@ Core cung cấp polyfill, defaults/config, settings, messaging, ngôn ngữ, cac
 3. Feature gọi API chung; xuyên context dùng messaging contract hiện có. Local-data gửi explicit request, không monkeypatch storage/settings.
 4. Background dùng cache cho dịch/TTS/transcript/Web Study; language owner resolve labels/fallback.
 5. Source writers dùng outbox trong transaction nguồn. Batch dùng payload projection/hash; inbox riêng dùng exact validate và merge evaluator sau khi xác minh ancestry/base.
+
+693 diagnostics: background Drive ghi summary PREPARE/RUN vào ring200 `lhnDiagnosticErrorLogV1`, await trước trả lời. `sync.drive` giữ operation/stage/reason enum, các boolean validity/match, ordinal và counters/timing; appVersion gắn khi append. `exportData` flush queue, sanitize lại mọi entry và xuất formatVersion2/appVersion/exportedAt/entries. Dashboard Giới thiệu→Xuất log dùng API này, không đổi DOM/tên JSON. Không token/email/accountID/datasetID/fileID/hash/body/URL/stack. Storage log lỗi bị nuốt, không làm sync thất bại.
 
 ## 4. Hợp đồng và quy tắc cần giữ
 

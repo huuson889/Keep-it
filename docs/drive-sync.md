@@ -1,4 +1,4 @@
-# Google Drive thủ công — hướng dẫn kỹ thuật692
+# Google Drive thủ công — hướng dẫn kỹ thuật693
 
 ## 1. Phạm vi
 
@@ -30,7 +30,7 @@ Delta chỉ events chưa nằm trong cloud và binary chưa có (ON); bổ sung 
 
 Sau import đúng hash, ATTACH chỉ sender extension Dashboard/Documents + documentId hợp lệ, bound/current scope; recover đã-consent, không OAuth/network/upload. Warnings chỉ tính imported family; lỗi không undo file đã lưu. Khác bytes cùng tên không attach. Existing exact file được hydrate tại manual receive.689 bổ sung causal repair cho independent DOCX import khác layout và cached conflict cũ; manual sync thử lại không cần reimport/bật originals. Không xóa history hoặc ghi đè conflict thật; [library](sync-library.md). Merge không bỏ xung đột người dùng; xem [inbox](sync-inbox.md).
 
-Progress thực: checking → downloading gói n/N → merging n/N → preparing → uploading. Tổng chưa biết dùng indeterminate; không giả byte%, speed hoặc overall%. RequestId/sequence/sender guard bỏ stale progress; hoàn tất/lỗi/auth change ẩn track.
+Progress theo pha/count thực, không giả byte%/speed. RequestId/sequence/sender guard bỏ stale progress.
 
 ## 4. Giới hạn
 
@@ -38,4 +38,4 @@ Progress thực: checking → downloading gói n/N → merging n/N → preparing
 
 ## 5. Xác minh
 
-QA692 dùng production modules/IDB/WebLocks qua HTTP, OAuth/runtime/Drive giả lập. Benchmark30notes+~2MiB PDF,20ms/request: no-change download2,175,788→0/upload77,530→0bytes; edit upload78,200→1,001bytes; receive2,331,518→1,001bytes. Không phải latency Google thật. Kiểm upgrade691, cold dependency, reload, concurrent edits, upload uncertain, abort checkpoint, corruption và missing dependency; tổng tại PROJECT/release-validation. Chưa assistant unpacked/MV3 termination/Firefox/ảnh1512/390 sáng-tối/crop4×/hai thiết bị thật. Không dùng HTTP làm native acceptance.
+693: Giới thiệu→Xuất log xuất JSON format2/appVersion và tối đa200entries. Drive ghi PREPARE/RUN outcome, stage/reason enum, HTTP/counters/timing, validity/match booleans và row ordinal; không token/email/ID/hash/nội dung. Logger/export sanitizer chung, storage lỗi không đổi sync outcome. Đây là bản chẩn đoán lỗi Drive thực của user, chưa xác định root cause. QA kiểm lỗi listing/decode/dependency, privacy/storage và nút Dashboard thật qua HTTP1512/390; OAuth/runtime/REST giả lập. Chưa unpacked/Google thật/MV3/Firefox/ảnh/crop4×. Benchmark69230notes+~2MiBPDF: no-change0bodybytes; edit/receive1,001bytes; không phải latency Google thật.

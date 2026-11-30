@@ -30,22 +30,65 @@
     return severity === "error" ? "app.error" : "app.warning";
   }
 
+  function appVersion() {
+    try { return browser.runtime.getManifest().version; } catch { return null; }
+  }
+
+  function safeDiagnostic(value) {
+    if (!value || typeof value !== "object") return null;
+    const operations = ["prepare", "run"];
+    const stages = ["access", "listing", "checkpoint", "downloading", "decoding", "dependencies", "binding", "receiving", "exporting", "delta", "encoding", "uploading"];
+    const reasons = ["list.response", "list.row", "envelope.size", "envelope.hash", "header.length", "header.json", "header.fields", "dependency.fields", "packet.hash", "binary.fields", "binary.descriptor", "binary.hash", "envelope.trailing", "list.duplicate", "dependency.missing", "dependency.cycle", "delta.original", "input.files", "upload.response"];
+    const outcomes = ["ok", "driveFormat", "driveExpired", "driveQuota", "driveRate", "drivePermission", "driveNetwork", "driveDataset", "driveLimit", "driveConsent", "driveFailed", "scope-account-mismatch", "scope-signed-out"];
+    if (!operations.includes(value.operation) || !stages.includes(value.stage)) return null;
+    const clean = { operation:value.operation, stage:value.stage, outcome:outcomes.includes(value.outcome) ? value.outcome : "other" };
+    if (reasons.includes(value.reason)) clean.reason = value.reason;
+    for (const name of ["hasFiles", "incompleteSearch", "includeFiles", "validId", "hasProperties", "accountMatches", "validDataset", "validPacket", "validHash", "validSize", "datasetMatches", "epochMatches", "packetMatches"]) {
+      if (typeof value[name] === "boolean") clean[name] = value[name];
+    }
+    for (const name of ["page", "row", "remotePackets", "pendingPackets", "downloaded", "cached", "httpStatus", "envelopeSchema", "packetSchema", "events", "binaries", "requires", "requests", "downloadBytes", "downloadPackets", "uploadBytes", "listBytes", "elapsedMs"]) {
+      if (Number.isSafeInteger(value[name]) && value[name] >= 0 && value[name] <= Number.MAX_SAFE_INTEGER) clean[name] = value[name];
+    }
+    if (value.phaseMs && typeof value.phaseMs === "object") {
+      clean.phaseMs = {};
+      for (const name of ["checking", "downloading", "merging", "preparing", "uploading"]) {
+        if (Number.isFinite(value.phaseMs[name]) && value.phaseMs[name] >= 0) clean.phaseMs[name] = Math.min(86400000, Math.round(value.phaseMs[name]));
+      }
+    }
+    return clean;
+  }
+
   function safeEntry(entry) {
     const allowedComponents = new Set(["background", "content", "dashboard", "popup"]);
-    const allowedSeverities = new Set(["error", "warning"]);
-    const allowedCodes = new Set(["translation.mymemory", "translation.google", "translation", "speech", "storage", "notes", "app.error", "app.warning"]);
+    const allowedSeverities = new Set(["error", "warning", "info"]);
+    const allowedCodes = new Set(["translation.mymemory", "translation.google", "translation", "speech", "storage", "notes", "app.error", "app.warning", "sync.drive"]);
     if (!entry || !allowedComponents.has(entry.component) || !allowedSeverities.has(entry.severity) || !allowedCodes.has(entry.code)) return null;
+    if (entry.severity === "info" && entry.code !== "sync.drive") return null;
     const timestamp = typeof entry.timestamp === "string" && Number.isFinite(Date.parse(entry.timestamp)) ? new Date(entry.timestamp).toISOString() : new Date().toISOString();
-    return { timestamp, component: entry.component, severity: entry.severity, code: entry.code };
+    const clean = { timestamp, component: entry.component, severity: entry.severity, code: entry.code };
+    if (typeof entry.appVersion === "string" && /^\d{1,5}(?:\.\d{1,5}){1,3}$/.test(entry.appVersion)) clean.appVersion = entry.appVersion;
+    if (entry.code === "sync.drive") {
+      const diagnostic = safeDiagnostic(entry.diagnostic);
+      if (!diagnostic) return null;
+      clean.diagnostic = diagnostic;
+    }
+    return clean;
+  }
+
+  async function exportData() {
+    await writeQueue;
+    const stored = await browser.storage.local.get(STORAGE_KEY);
+    const entries = Array.isArray(stored[STORAGE_KEY]) ? stored[STORAGE_KEY].slice(-MAX_ENTRIES).map(safeEntry).filter(Boolean) : [];
+    return { formatVersion:2, appVersion:appVersion(), exportedAt:new Date().toISOString(), entries };
   }
 
   function append(entry) {
-    const clean = safeEntry(entry);
+    const clean = safeEntry({ ...entry, appVersion:appVersion() });
     if (!clean || !globalThis.browser?.storage?.local) return Promise.resolve();
     writeQueue = writeQueue.then(async () => {
       try {
         const stored = await browser.storage.local.get(STORAGE_KEY);
-        const entries = Array.isArray(stored[STORAGE_KEY]) ? stored[STORAGE_KEY].filter(item => safeEntry(item)) : [];
+        const entries = Array.isArray(stored[STORAGE_KEY]) ? stored[STORAGE_KEY].slice(-MAX_ENTRIES).map(safeEntry).filter(Boolean) : [];
         entries.push(clean);
         await browser.storage.local.set({ [STORAGE_KEY]: entries.slice(-MAX_ENTRIES) });
       } catch {}
@@ -62,7 +105,7 @@
     try { void LHN_MESSAGING.sendMessage({ type: "LHN_ERROR_LOG", entry }).catch(() => {}); } catch {}
   }
 
-  globalThis.LHN_ERROR_LOGGER = { append };
+  globalThis.LHN_ERROR_LOGGER = { append, exportData };
 
   for (const severity of ["error", "warning"]) {
     const method = severity === "error" ? "error" : "warn";
