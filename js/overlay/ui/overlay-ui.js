@@ -2555,7 +2555,7 @@ globalThis.LHN_UNIFIED_OVERLAY = (() => {
       STATS.write = { version: 3, words: {} }; STATS.speak = { version: 3, words: {} }; syncWrong();
       if (!key) return;
       let rec = {};
-      try { rec = (await store()?.get(key))?.[key] || {}; } catch (_) {}
+      try { rec = (await LHN_LOCAL_DATA.get(key))?.[key] || {}; } catch (_) {}
       if (studyKey !== key) return;
       studyHadRecord = Object.keys(rec).length > 0;
       const pm = rec.progressByMode || {};
@@ -2588,7 +2588,7 @@ globalThis.LHN_UNIFIED_OVERLAY = (() => {
       const key = studyKey;
       if (!key || !studyLoaded || !STUDY.length) return;
       let rec = {};
-      try { rec = (await store()?.get(key))?.[key] || {}; } catch (_) {}
+      try { rec = (await LHN_LOCAL_DATA.get(key))?.[key] || {}; } catch (_) {}
       if (key !== studyKey) return;
       const solved = (tab) => Object.entries(S.res[tab]).filter(([, v]) => v >= PASS[tab]).map(([i]) => +i).sort((a, b) => a - b);
       const typing = { current: S.si.write, solved: solved('write') }, speaking = { current: S.si.speak, solved: solved('speak') };
@@ -2604,16 +2604,16 @@ globalThis.LHN_UNIFIED_OVERLAY = (() => {
       next.totalCount = STUDY.length; // v3.5.310: progress "x / total" without the index
       const thumb = web ? globalThis.LHN_THUMBNAILS?.fromPageMetadata?.(document, next.url) || '' : '';
       if (thumb) next.thumbnailUrl = thumb; // v3.5.312: the Dashboard card shows the page image like a YouTube thumbnail
-      try { await store()?.set({ [key]: next }); } catch (_) { return; }
+      try { await LHN_LOCAL_DATA.set({ [key]:next }, { [key]:rec }); } catch (_) { return; }
       const idx = globalThis.LHN_STUDY_SESSION_INDEX;
       if (!idx) return;
       const total = STUDY.length, done = active.solved.length;
       const session = { version: 1, sessionId: `${web ? 'web' : 'youtube'}:${sid}`, sourceType: web ? 'web' : 'youtube', sourceId: sid, title, url: web ? String(st.webSourceUrl || location.href) : `https://www.youtube.com/watch?v=${encodeURIComponent(sid)}`, thumbnailUrl: thumb, currentIndex: Math.max(0, active.current), totalCount: total, solvedCount: done, updatedAt: Date.now(), status: total > 0 && done >= total ? 'complete' : 'in_progress' };
       try {
-        const stored = await store()?.get(idx.STORAGE_KEY), prev = idx.normalizeIndex(stored?.[idx.STORAGE_KEY]);
+        const stored = await LHN_LOCAL_DATA.get(idx.STORAGE_KEY), prev = idx.normalizeIndex(stored?.[idx.STORAGE_KEY]);
         const ps = prev.sessions.find((x) => x.sessionId === session.sessionId);
         const sessions = idx.mergeSessions(prev.sessions, [{ ...session, title: session.title || ps?.title || '' }]); // groups are arrays (v3.5.309: an object threw, so the index was never written)
-        await store()?.set({ [idx.STORAGE_KEY]: { version: idx.VERSION, updatedAt: Date.now(), legacyMigrationComplete: prev.legacyMigrationComplete, sessions } });
+        await LHN_LOCAL_DATA.set({ [idx.STORAGE_KEY]: { version: idx.VERSION, updatedAt: Date.now(), legacyMigrationComplete: prev.legacyMigrationComplete, sessions } }, { [idx.STORAGE_KEY]:prev });
       } catch (_) {}
     }
     // study sentences are translated lazily around the current one (i − 1 … i + 6) and updated in place

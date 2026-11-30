@@ -2,7 +2,7 @@
 
 ## 1. Mục đích và phạm vi
 
-677 bắt đầu A0c: đánh dấu entity bẩn trong IndexedDB, chưa là engine đồng bộ. Phạm vi: annotation (nội dung và review lưu trong note), document metadata/file dependency, notes cũ và OCR đã lưu. Dữ liệu học/yêu thích ở storage.local (gồm lhnFavorites/lhnFavoriteNotes/lhnFavoriteVideos) chưa có adapter; mọi settings/credentials/cache ngoài phạm vi. Không đổi giao diện, không transport hay cấp quyền Drive.
+677 bắt đầu A0c: đánh dấu entity bẩn trong IndexedDB, chưa là engine đồng bộ. Phạm vi: annotation (nội dung và review lưu trong note), document metadata/file dependency, notes cũ và OCR đã lưu. Từ678, dữ liệu học/yêu thích storage.local có [owner adapter](storage-data.md) riêng; mọi settings/credentials/cache ngoài phạm vi. Không đổi giao diện, không transport hay cấp quyền Drive.
 
 ## 2. File chính và điểm vào
 

@@ -1,5 +1,5 @@
 if (typeof importScripts === "function") {
-  importScripts("/js/core/browser-polyfill.js", "/js/core/messaging.js", "/js/core/error-logger.js", "/js/core/defaults.js", "/js/core/config.js", "/js/core/settings.js", "/js/core/cache.js", "/js/translate/translate.js", "/js/background/usage-limits.js", "/js/core/local-outbox.js", "/js/background/annotations.js", "/js/dashboard/documents-store.js", "/js/background/document-lifecycle.js", "/js/ask-ai/providers.js", "/js/ask-ai/prompt-format.js", "/js/ask-ai/service.js", "/js/shared/selection-toolbar.js", "/js/word-class/core.js", "/js/background/auth.js");
+  importScripts("/js/core/browser-polyfill.js", "/js/core/messaging.js", "/js/core/error-logger.js", "/js/core/defaults.js", "/js/core/config.js", "/js/core/settings.js", "/js/core/cache.js", "/js/translate/translate.js", "/js/background/usage-limits.js", "/js/core/local-outbox.js", "/js/background/storage-data.js", "/js/background/annotations.js", "/js/dashboard/documents-store.js", "/js/background/document-lifecycle.js", "/js/ask-ai/providers.js", "/js/ask-ai/prompt-format.js", "/js/ask-ai/service.js", "/js/shared/selection-toolbar.js", "/js/word-class/core.js", "/js/background/auth.js");
 }
 const CONFIG = globalThis.LHN_CONFIG;
 const USAGE_LIMITS = globalThis.LHN_USAGE_LIMITS.create({ browser });
@@ -89,14 +89,15 @@ async function resetLegacyDictationWrongWordStats() {
   try {
     // One-time upgrade migration: clear only the old error aggregates, preserving each session's notes/progress.
     const allData = await storage.get(null);
-    const updates = {};
+    const updates = {}, bases = {};
     for (const [key, record] of Object.entries(allData || {})) {
       if (!/^dictation:[A-Za-z0-9_-]{6,}$/.test(key)) continue;
       const stats = record?.wrongWordStats;
       if (!record || !stats || Number(stats.version) >= 3) continue;
+      bases[key] = record;
       updates[key] = { ...record, wrongWordStats: { version: 3, words: {} } };
     }
-    if (Object.keys(updates).length) await storage.set(updates);
+    if (Object.keys(updates).length) await LHN_STORAGE_DATA.set(updates, bases);
   } catch (error) {
     console.warn("Could not reset legacy Dictation error statistics", error);
   }
@@ -416,6 +417,7 @@ async function wordClassMessage(message) {
 LHN_MESSAGING.onMessage.addListener(async (message, sender) => {
   if (!message || !message.type) return;
   if (typeof message.type === "string" && message.type.startsWith("KEEPIT_AUTH_")) return LHN_AUTH.handle(message, sender);
+  if (message.type === "KEEPIT_LOCAL_DATA") return LHN_STORAGE_DATA.handle(message, sender);
   if (message.type === "KEEPIT_DOCUMENT_LIFECYCLE") return LHN_DOCUMENT_LIFECYCLE.handle(message, sender);
   if (message.type === "LHN_ERROR_LOG") return globalThis.LHN_ERROR_LOGGER?.append(message.entry);
   if (typeof message.type === "string" && message.type.startsWith("WORD_CLASS_")) return wordClassMessage(message);

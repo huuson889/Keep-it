@@ -1050,14 +1050,14 @@ function sortedDictationSessions() {
 }
 /* Chuyển một buổi Chép chính tả vào Thùng rác: đặt deletedAt, có Hoàn tác như thẻ Tài liệu. */
 async function writeDictationSessionTrash(sessionId, deletedAt) {
-  const data = await browser.storage.local.get(OVERVIEW_STUDY_SESSION_INDEX_KEY);
+  const data = await LHN_LOCAL_DATA.get(OVERVIEW_STUDY_SESSION_INDEX_KEY);
   const index = normalizeOverviewSessionIndex(data?.[OVERVIEW_STUDY_SESSION_INDEX_KEY]);
   const sessions = index.sessions.map(session => (session.sessionId === sessionId ? { ...session, deletedAt } : session));
-  await browser.storage.local.set({
+  await LHN_LOCAL_DATA.set({
     [OVERVIEW_STUDY_SESSION_INDEX_KEY]: {
       ...index, version:index.version || 1, legacyMigrationComplete:true, updatedAt:Date.now(), sessions
     }
-  });
+  }, { [OVERVIEW_STUDY_SESSION_INDEX_KEY]:index });
   overviewSessionEntries = mergeOverviewSessions(overviewSessionEntries, sessions);
   renderOverviewDictationSessions();
 }
@@ -1391,6 +1391,7 @@ function renderBilingualReaderControls() {
   $("bilingualTranslationCustomColor").parentElement.classList.toggle("is-custom-selected", bilingualReaderSettings.translationTextColor === "custom");
 }
 async function load() {
+  await LHN_LOCAL_DATA.ready().catch(error => console.warn("Could not recover local learning journal", error));
   const settingsData = await browser.storage.local.get([CONFIG.STORAGE_KEYS.SETTINGS, CONFIG.STORAGE_KEYS.FAVORITES, CONFIG.STORAGE_KEYS.FAVORITE_VIDEOS, CONFIG.STORAGE_KEYS.NOTE_FAVORITES, STUDY_SHORTCUT_KEY, STUDY_FOCUS_MODE_KEY, STUDY_SHOW_SHORTCUTS_KEY, STUDY_PREFERENCES_KEY, STUDY_TRANSLATION_SETTINGS_KEY, FLASHCARD_TRANSLATE_SETTINGS_KEY, DEMO_PROFILE_KEY, BILINGUAL_READER_SETTINGS_KEY, LAST_DASHBOARD_SETTINGS_TAB_KEY]);
   if (DASHBOARD_SETTINGS_TAB_NAMES.has(settingsData[LAST_DASHBOARD_SETTINGS_TAB_KEY])) lastDashboardSettingsTab = settingsData[LAST_DASHBOARD_SETTINGS_TAB_KEY];
   try { const storedBar = (await browser.storage.local.get(BAR_SETTINGS_KEY))[BAR_SETTINGS_KEY]; barSettings = storedBar && typeof storedBar === "object" ? storedBar : {}; } catch { barSettings = {}; }
@@ -1553,9 +1554,9 @@ async function handleHighlightsNotesAction(data) {
         replyToHighlightsNotes(requestId, true); return;
       case "toggle-note-favorite": {
         if (!item) throw new Error("Highlight not found");
-        const wasFavorite = favoriteNoteIds.has(item.id);
+        const beforeFavoriteNotes = [...favoriteNoteIds], wasFavorite = favoriteNoteIds.has(item.id);
         if (wasFavorite) favoriteNoteIds.delete(item.id); else favoriteNoteIds.add(item.id);
-        try { await browser.storage.local.set({ [CONFIG.STORAGE_KEYS.NOTE_FAVORITES]:[...favoriteNoteIds] }); }
+        try { await LHN_LOCAL_DATA.set({ [CONFIG.STORAGE_KEYS.NOTE_FAVORITES]:[...favoriteNoteIds] }, { [CONFIG.STORAGE_KEYS.NOTE_FAVORITES]:beforeFavoriteNotes }); }
         catch (error) { if (wasFavorite) favoriteNoteIds.add(item.id); else favoriteNoteIds.delete(item.id); throw error; }
         render(); syncHighlightsNotesView(); replyToHighlightsNotes(requestId, true); return;
       }
@@ -1572,7 +1573,7 @@ async function handleHighlightsNotesAction(data) {
             const source = annotations.find(annotation => pageKey(annotation) === key);
             favoriteVideos = [{ videoId, title: String(source?.title || ""), channel: "", addedAt: Date.now() }, ...favoriteVideos];
           }
-          try { await browser.storage.local.set({ [CONFIG.STORAGE_KEYS.FAVORITES]:favorites, [CONFIG.STORAGE_KEYS.FAVORITE_VIDEOS]:favoriteVideos }); }
+          try { await LHN_LOCAL_DATA.set({ [CONFIG.STORAGE_KEYS.FAVORITES]:favorites, [CONFIG.STORAGE_KEYS.FAVORITE_VIDEOS]:favoriteVideos }, { [CONFIG.STORAGE_KEYS.FAVORITES]:before.favorites, [CONFIG.STORAGE_KEYS.FAVORITE_VIDEOS]:before.favoriteVideos }); }
           catch (error) { ({ favorites, favoriteVideos } = before); throw error; }
           render(); syncHighlightsNotesView(); replyToHighlightsNotes(requestId, true); return;
         }
@@ -1582,14 +1583,14 @@ async function handleHighlightsNotesAction(data) {
           const before = { favorites, favoriteVideos };
           favoriteVideos = favoriteVideos.filter(video => video.url !== pageUrl);
           favorites = favorites.filter(value => value !== key);
-          try { await browser.storage.local.set({ [CONFIG.STORAGE_KEYS.FAVORITES]:favorites, [CONFIG.STORAGE_KEYS.FAVORITE_VIDEOS]:favoriteVideos }); }
+          try { await LHN_LOCAL_DATA.set({ [CONFIG.STORAGE_KEYS.FAVORITES]:favorites, [CONFIG.STORAGE_KEYS.FAVORITE_VIDEOS]:favoriteVideos }, { [CONFIG.STORAGE_KEYS.FAVORITES]:before.favorites, [CONFIG.STORAGE_KEYS.FAVORITE_VIDEOS]:before.favoriteVideos }); }
           catch (error) { ({ favorites, favoriteVideos } = before); throw error; }
           render(); syncHighlightsNotesView(); replyToHighlightsNotes(requestId, true); return;
         }
         if (!key || !annotations.some(annotation => pageKey(annotation) === key)) throw new Error("Source page not found");
-        const wasFavorite = favorites.includes(key);
+        const beforeFavorites = favorites, wasFavorite = favorites.includes(key);
         favorites = wasFavorite ? favorites.filter(value => value !== key) : [...favorites, key];
-        try { await browser.storage.local.set({ [CONFIG.STORAGE_KEYS.FAVORITES]:favorites }); }
+        try { await LHN_LOCAL_DATA.set({ [CONFIG.STORAGE_KEYS.FAVORITES]:favorites }, { [CONFIG.STORAGE_KEYS.FAVORITES]:beforeFavorites }); }
         catch (error) { favorites = wasFavorite ? [...favorites, key] : favorites.filter(value => value !== key); throw error; }
         render(); syncHighlightsNotesView(); replyToHighlightsNotes(requestId, true); return;
       }
@@ -2128,13 +2129,14 @@ async function recoverDictationTotals(allData, indexedSessions) {
     const youtubeItems = {};
     for (const [id] of missing) if (!STUDY_SESSION_INDEX.isWebSourceId(id) && transcripts.has(id)) youtubeItems[id] = transcripts.get(id);
     const youtubeTotals = await countTranscriptSentences(youtubeItems);
-    const updates = {};
+    const updates = {}, bases = {};
     for (const [id, key, record] of missing) {
       const total = STUDY_SESSION_INDEX.isWebSourceId(id) ? webTotals.get(norm(record.title)) : youtubeTotals[id];
       if (!(Number(total) > 0)) continue;
+      bases[key] = record;
       allData[key] = updates[key] = { ...record, totalCount:Number(total) };
     }
-    if (Object.keys(updates).length) await browser.storage.local.set(updates);
+    if (Object.keys(updates).length) await LHN_LOCAL_DATA.set(updates, bases);
   } catch (error) {
     console.warn("Could not recover Dictation sentence totals", error);
   }
@@ -2151,6 +2153,7 @@ async function loadOverviewDictationSessions() {
   if (overviewSessionsReady || overviewSessionsLoading) return;
   overviewSessionsLoading = true;
   try {
+    await LHN_LOCAL_DATA.ready();
     const allData = await browser.storage.local.get(null);
     const index = normalizeOverviewSessionIndex(allData?.[OVERVIEW_STUDY_SESSION_INDEX_KEY]);
     await recoverDictationTotals(allData, index.sessions);
@@ -2160,10 +2163,10 @@ async function loadOverviewDictationSessions() {
     if (!index.legacyMigrationComplete || overviewSessionsNeedReconciliation(index.sessions, reconciledSessions)) {
       const migrated = { version:1, updatedAt:Date.now(), legacyMigrationComplete:true, sessions:overviewSessionEntries };
       try {
-        const recheck = await browser.storage.local.get(OVERVIEW_STUDY_SESSION_INDEX_KEY);
+        const recheck = await LHN_LOCAL_DATA.get(OVERVIEW_STUDY_SESSION_INDEX_KEY);
         const concurrent = normalizeOverviewSessionIndex(recheck?.[OVERVIEW_STUDY_SESSION_INDEX_KEY]);
         migrated.sessions = mergeOverviewSessions(concurrent.sessions, overviewSessionEntries);
-        await browser.storage.local.set({ [OVERVIEW_STUDY_SESSION_INDEX_KEY]:migrated });
+        await LHN_LOCAL_DATA.set({ [OVERVIEW_STUDY_SESSION_INDEX_KEY]:migrated }, { [OVERVIEW_STUDY_SESSION_INDEX_KEY]:concurrent });
       } catch (error) {
         console.warn("Could not persist Dictation session index reconciliation", error);
       }
@@ -4393,16 +4396,19 @@ $("importFile").addEventListener("change", async e => {
     const items = payload.items;
     const result = await LHN_MESSAGING.sendMessage({ type:"IMPORT", items, origin:DASHBOARD_INSTANCE_ID });
     if (!payload.isLegacyArray && Array.isArray(payload.favorites)) {
+      const beforeImport = favorites;
       favorites = [...new Set([...favorites, ...payload.favorites.filter(value => typeof value === "string")])];
-      await browser.storage.local.set({ [CONFIG.STORAGE_KEYS.FAVORITES]:favorites });
+      await LHN_LOCAL_DATA.set({ [CONFIG.STORAGE_KEYS.FAVORITES]:favorites }, { [CONFIG.STORAGE_KEYS.FAVORITES]:beforeImport });
     }
     if (!payload.isLegacyArray && Array.isArray(payload.favoriteVideos)) {
+      const beforeImport = favoriteVideos;
       favoriteVideos = LHN_BACKUP.sanitizeFavoriteVideos([...favoriteVideos, ...payload.favoriteVideos]);
-      await browser.storage.local.set({ [CONFIG.STORAGE_KEYS.FAVORITE_VIDEOS]:favoriteVideos });
+      await LHN_LOCAL_DATA.set({ [CONFIG.STORAGE_KEYS.FAVORITE_VIDEOS]:favoriteVideos }, { [CONFIG.STORAGE_KEYS.FAVORITE_VIDEOS]:beforeImport });
     }
     if (!payload.isLegacyArray && Array.isArray(payload.favoriteNoteIds)) {
+      const beforeImport = [...favoriteNoteIds];
       favoriteNoteIds = new Set([...favoriteNoteIds, ...payload.favoriteNoteIds.filter(value => typeof value === "string")]);
-      await browser.storage.local.set({ [CONFIG.STORAGE_KEYS.NOTE_FAVORITES]:[...favoriteNoteIds] });
+      await LHN_LOCAL_DATA.set({ [CONFIG.STORAGE_KEYS.NOTE_FAVORITES]:[...favoriteNoteIds] }, { [CONFIG.STORAGE_KEYS.NOTE_FAVORITES]:beforeImport });
     }
     await load(); toast(t("importedCount", { count:result.imported })); closeMenus();
   } catch (error) { alert(t("importFailed", { error:error.message })); }

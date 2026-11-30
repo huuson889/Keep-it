@@ -12,6 +12,7 @@ Background điều phối runtime messages cho annotation, usage, TTS, cache, Yo
 | [`js/background/background.js`](../../js/background/background.js) | `LHN_MESSAGING.onMessage` | Router, `onInstalled`/`onStartup`, TTS, Dashboard, highlight. |
 | [`js/background/auth.js`](../../js/background/auth.js) | `LHN_AUTH.handle` | Google/Supabase PKCE, dedicated session DB, owned Dashboard only. |
 | [`js/background/annotations.js`](../../js/background/annotations.js) | `LHN_ANNOTATIONS` | IndexedDB annotations, review, import/export, change notify. |
+| [`js/background/storage-data.js`](../../js/background/storage-data.js) | `LHN_STORAGE_DATA` | Owner intent/replay storage học/yêu thích, [contract](storage-data.md), không Drive. |
 | [`js/background/document-lifecycle.js`](../../js/background/document-lifecycle.js), [`js/dashboard/documents-store.js`](../../js/dashboard/documents-store.js) | `LHN_DOCUMENT_LIFECYCLE` / document journal | Local cross-DB saga, shared lock, durable replay, JSON Undo token; không Drive. |
 | [`js/background/usage-limits.js`](../../js/background/usage-limits.js) | `LHN_USAGE_LIMITS.create` | Usage trial/key. |
 | [`js/ask-ai/service.js`](../../js/ask-ai/service.js) | `handleAskAIMessage` | Message AI panel (xem Ask AI). |
@@ -25,6 +26,8 @@ Background điều phối runtime messages cho annotation, usage, TTS, cache, Yo
 5. `FETCH_TTS_AUDIO` trả audio base64; Chromium thêm DNR 9001 đặt Referer cho Google TTS.
 
 ## 4. Hợp đồng và quy tắc cần giữ
+
+-678: helper outbox → storage-data owner trước router; KEEPIT_LOCAL_DATA là runtime route riêng, không đưa vào DOM viewer callback. Sender exactDashboard hoặc content topframeHTTP(S) đúng extensionID; keys allowlist. Intent/source/catalog+outbox completion, queued WebLock và startup/onChanged recovery; pending diverged giữ candidate, nooverwrite. Settings không journal; [contract](storage-data.md).
 
 -677: nạp `core/local-outbox.js` trước annotations ở cả importScripts/manifest. Annotations v2/Documents v5 thêm pending/state stores; source+marker atomic trong từng DB, saga675 vẫn liênDB nhiều transaction. Seed baseline không rewrite dữ liệu. Chỉ mục local unbound/coalesced, không payload/ACK/network; storage.local học/yêu thích chưa nối. Xem [local-outbox](local-outbox.md);106outbox/212lifecycle/108viewerHTTPchecks đạt, chưa native.
 

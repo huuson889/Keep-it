@@ -81,14 +81,13 @@
   const emptyIndex = () => ({ version:1, updatedAt:0, legacyMigrationComplete:true, sessions:[] });
   async function readDictationIndex() {
     try {
-      const data = await browser.storage.local.get(DICTATION_KEY);
+      const data = await LHN_LOCAL_DATA.get(DICTATION_KEY);
       const raw = data?.[DICTATION_KEY];
       return raw && Array.isArray(raw.sessions) ? { ...emptyIndex(), ...raw, sessions:raw.sessions } : emptyIndex();
     } catch { return emptyIndex(); }
   }
-  async function writeDictationSessions(sessions) {
-    const index = await readDictationIndex();
-    await browser.storage.local.set({ [DICTATION_KEY]: { ...index, version:index.version || 1, legacyMigrationComplete:true, updatedAt:Date.now(), sessions } });
+  async function writeDictationSessions(sessions, index) {
+    await LHN_LOCAL_DATA.set({ [DICTATION_KEY]: { ...index, version:index.version || 1, legacyMigrationComplete:true, updatedAt:Date.now(), sessions } }, { [DICTATION_KEY]:index }, { removeSessions:true });
   }
   async function loadDictation() {
     const index = await readDictationIndex();
@@ -113,7 +112,7 @@
       count += 1;
       return { ...session, deletedAt:0 };
     });
-    if (count) await writeDictationSessions(sessions);
+    if (count) await writeDictationSessions(sessions, index);
     return count;
   }
   async function purgeDictation(ids) {
@@ -121,13 +120,13 @@
     const want = new Set(ids.map(id => id.slice('dictation:'.length)));
     const index = await readDictationIndex();
     const keep = index.sessions.filter(session => !want.has(String(session.sessionId || `${session.sourceType}:${session.sourceId}`)));
-    if (keep.length !== index.sessions.length) await writeDictationSessions(keep);
+    if (keep.length !== index.sessions.length) await writeDictationSessions(keep, index);
   }
   async function sweepDictation() {
     const index = await readDictationIndex();
     const now = Date.now();
     const keep = index.sessions.filter(session => !(Number(session.deletedAt) > 0 && Number(session.deletedAt) + RETAIN_DAYS * DAY <= now));
-    if (keep.length !== index.sessions.length) await writeDictationSessions(keep);
+    if (keep.length !== index.sessions.length) await writeDictationSessions(keep, index);
     return index.sessions.length - keep.length;
   }
 
@@ -685,7 +684,7 @@
       if (dictations.length) {
         try {
           const index = await readDictationIndex();
-          await writeDictationSessions([...index.sessions, ...dictations]);
+          await writeDictationSessions([...index.sessions, ...dictations], index);
         } catch { /* keep going */ }
       }
       if (documentIds.length) refreshDocumentsFrame();

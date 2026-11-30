@@ -6,6 +6,8 @@ Dashboard quản lý Overview, Dictation, Highlights & Notes, Tài liệu và c�
 
 Auth notification676 dùng runtime `LHN_MESSAGING.onMessage`, giữ `googleAuthBusy`. Không đọc biến `message` trong DOM callback `event`: ReferenceError sẽ ngắt mọi thông báo viewer. Bridge Documents kiểm `event.origin`/`event.source` trước `event.data`; Viewer/Ready điều khiển overlay, Settings/Toast/route giữ nguyên. QA676111HTTPchecks +10handlerchecks, chưa native/ảnh.
 
+678: favorites/import/lesson-index/Trash đi qua `LHN_LOCAL_DATA` với base trước sửa; Trash truyền cùng snapshot đã map/filter, không đọc lại base sau đó. Startup ready lỗi chỉ warn để giữ readonly UI; write lỗi vẫn failclosed. Settings vẫn API gốc, DOM viewer676 không đổi. [Owner contract](storage-data.md).
+
 ## 2. File chính và điểm vào
 
 | File | Điểm vào/symbol | Vai trò |
