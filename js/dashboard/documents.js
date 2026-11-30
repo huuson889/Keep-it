@@ -92,22 +92,22 @@ async function saveThumbnail(meta,engine){
   else{const img=document.createElement('img');img.dataset.thumbnailId=meta.id;img.alt='';img.loading='lazy';img.src=thumbnail;node.replaceWith(img);}
  }
 }
+function enqueueLibraryThumbnail(id){
+ if(typeof id!=='string'||libraryThumbPending.has(id)||libraryThumbFailed.has(id))return;
+ libraryThumbPending.add(id);
+ libraryThumbQueue=libraryThumbQueue.then(async()=>{
+  let engine;try{
+   if($('#viewer').classList.contains('show'))return;
+   const latest=await Store.get('meta',id),file=await Store.get('files',id);
+   if(!latest||latest.deletedAt||(latest.thumbnail&&latest.thumbnailVersion===KeepitDocumentRenderers.thumbnailVersion)||!file?.blob)return;
+   engine=await KeepitDocumentRenderers.prepare(file.blob,latest.type,{password:()=>null});
+   await saveThumbnail(latest,engine);
+  }catch{libraryThumbFailed.add(id);}finally{engine?.dispose();libraryThumbPending.delete(id);}
+ });
+}
 function observeLibraryThumbnails(){
  libraryThumbObserver?.disconnect();
- const enqueue=node=>{
-  const id=node.dataset.thumbnailId,meta=docs.find(d=>d.id===id);
-  if(!meta||meta.thumbnailVersion===KeepitDocumentRenderers.thumbnailVersion||libraryThumbPending.has(id)||libraryThumbFailed.has(id))return;
-  libraryThumbPending.add(id);
-  libraryThumbQueue=libraryThumbQueue.then(async()=>{
-   let engine;try{
-    if($('#viewer').classList.contains('show'))return;
-    const latest=await Store.get('meta',id),file=await Store.get('files',id);
-    if(!latest||latest.deletedAt||latest.thumbnailVersion===KeepitDocumentRenderers.thumbnailVersion||!file?.blob)return;
-    engine=await KeepitDocumentRenderers.prepare(file.blob,latest.type,{password:()=>null});
-    await saveThumbnail(latest,engine);
-   }catch{libraryThumbFailed.add(id);}finally{engine?.dispose();libraryThumbPending.delete(id);}
-  });
- };
+ const enqueue=node=>enqueueLibraryThumbnail(node.dataset.thumbnailId);
  if(typeof IntersectionObserver==='function'){
   libraryThumbObserver=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){libraryThumbObserver.unobserve(e.target);enqueue(e.target);}},{rootMargin:'100px'});
   for(const node of $$('[data-thumbnail-id]'))libraryThumbObserver.observe(node);
@@ -1028,6 +1028,11 @@ globalThis.KeepitDocuments=Object.freeze({importFiles,open:openViewer,close:clos
 if(EMBEDDED)addEventListener('message',event=>{
  if(event.source!==parent||event.origin!==location.origin)return;
  const data=event.data||{};
+ if(data.type==='KEEPIT_DOCUMENTS_THUMBNAILS'&&Array.isArray(data.ids)){
+  // Parent Notes requests use the same serial renderer/cache as library cards.
+  void bootReady.then(()=>{for(const id of new Set(data.ids))if(validDocumentKey(id))enqueueLibraryThumbnail(id);});
+  return;
+ }
  if(data.type==='KEEPIT_DOCUMENTS_OPEN'&&typeof data.id==='string'&&data.id){
   void openViewer(data.id,data.mode==='read'?'read':'orig').catch(()=>toast(t('storageFailed')));
   return;

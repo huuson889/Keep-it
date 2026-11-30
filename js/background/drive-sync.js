@@ -4,7 +4,7 @@
   const API='https://www.googleapis.com/drive/v3/',UPLOAD='https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id';
   const MAX=138*1024*1024,HEADER=9*1024*1024,TOTAL=512*1024*1024;
   const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,HASH=/^[0-9a-f]{64}$/;
-  const P=KeepitSyncPayload;
+  const P=KeepitSyncPayload,FILES_CONSENT='keepitDriveFilesConsent';
   let busy=false,proposal=null;
   const fail=code=>{throw Object.assign(new Error(code),{code});};
   const alive=access=>{if(!LHN_AUTH.isDriveCurrent(access))fail('driveExpired');};
@@ -102,12 +102,15 @@
     const rows=await listing(access),id=await dataset(rows,state,access);
     alive(access);
     const binding=state.status==='unbound'?await KeepitSyncScope.proposeBinding(id):null;
-    proposal={nonce:crypto.randomUUID(),access,datasetId:id,binding,includeFiles,expires:Math.min(Date.now()+300000,access.expires)};
-    return {nonce:proposal.nonce,email:access.email,adopting:!!binding,remotePackets:rows.length,includeFiles};
+    const saved=(await browser.storage.local.get(FILES_CONSENT))[FILES_CONSENT];
+    const filesApproved=saved?.accountId===access.accountId&&saved?.datasetId===id&&saved?.datasetEpoch===state.datasetEpoch&&saved?.includeFiles===true;
+    const requiresConsent=!!binding||(includeFiles&&!filesApproved);
+    proposal={nonce:crypto.randomUUID(),access,datasetId:id,binding,includeFiles,requiresConsent,expires:Math.min(Date.now()+300000,access.expires)};
+    return {nonce:proposal.nonce,email:access.email,adopting:!!binding,remotePackets:rows.length,includeFiles,requiresConsent};
   }
-  async function run(nonce,progress){
+  async function run(nonce,progress,confirmed){
     const plan=proposal;proposal=null;
-    if(!plan||plan.nonce!==nonce||plan.expires<=Date.now())fail('driveConsent');
+    if(!plan||plan.nonce!==nonce||plan.expires<=Date.now()||(plan.requiresConsent&&confirmed!==true))fail('driveConsent');
     const access=plan.access;alive(access);progress('checking');
     const state=await KeepitSyncScope.inspect(),rows=await listing(access),id=await dataset(rows,state,access);
     if(id!==plan.datasetId)fail('driveConsent');
@@ -137,6 +140,10 @@
         if(typeof created?.id!=='string'||!created.id)fail('driveFormat');uploaded=true;
       }
       alive(access);await KeepitSyncScope.validate(context);
+      if(plan.includeFiles&&plan.requiresConsent){
+        // Device-local approval only. A failed preference write merely asks again.
+        await browser.storage.local.set({[FILES_CONSENT]:{accountId:context.accountId,datasetId:id,datasetEpoch:context.datasetEpoch,includeFiles:true}}).catch(()=>{});
+      }
       return {completedAt:Date.now(),received:packets.length,uploaded,conflicts:all.conflicts.length,blocked:all.blocked.length,waiting:all.waiting.length,includeFiles:plan.includeFiles};
     }finally{await library.close();}
   }
@@ -168,7 +175,7 @@
     const progress=(phase,completed=0,total=0)=>{
       if(requestId)browser.runtime.sendMessage({type:'KEEPIT_DRIVE_PROGRESS',requestId,sequence:++sequence,phase,completed,total}).catch(()=>{});
     };
-    try{return {ok:true,...await (message.type==='KEEPIT_DRIVE_PREPARE'?prepare(message.includeFiles,progress):run(message.nonce,progress))};}
+    try{return {ok:true,...await (message.type==='KEEPIT_DRIVE_PREPARE'?prepare(message.includeFiles,progress):run(message.nonce,progress,message.confirmed))};}
     catch(error){return {ok:false,error:error.authCode||error.code||'driveFailed'};}
     finally{clearInterval(timer);busy=false;}
   }

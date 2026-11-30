@@ -1,8 +1,8 @@
-# Google Drive thủ công — hướng dẫn kỹ thuật689
+# Google Drive thủ công — hướng dẫn kỹ thuật690
 
 ## 1. Phạm vi
 
-Settings dùng OAuth Google/Supabase và Drive REST hiện có; không connector chat/autosync. Tệp gốc OFF vẫn truyền metadata, OCR đã lưu, notes/highlights, vị trí đọc, lifecycle cùng web/favorites/learning; chỉ bỏ binary. Máy thiếu tệp giữ cả family chờ. Không tạo Blob giả/orphan native. Settings/auth/cache/drafts luôn local. Thumbnail chỉ URL HTTP(S) không credential, không binary cache; lỗi ảnh dùng fallback cũ.
+Settings dùng OAuth Google/Supabase và Drive REST hiện có; không connector chat/autosync. Tệp gốc OFF vẫn truyền metadata, OCR đã lưu, notes/highlights, vị trí đọc, lifecycle cùng web/favorites/learning; chỉ bỏ binary. Máy thiếu tệp giữ cả family chờ. Không tạo Blob giả/orphan native. Settings/auth/cache/drafts luôn local. Sync thumbnail chỉ URL HTTP(S) không credential, không binary cache. Notes lấy cache local; thiếu ảnh gửi `KEEPIT_DOCUMENTS_THUMBNAILS` tới iframe đã warm-up. Iframe kiểm parent/origin, đợi boot, dùng queue renderer cũ tuần tự/no-password; `Store.patch` thumbnail-only không đánh outbox. Broadcast cập nhật card tại chỗ, giữ selection/scroll. Thiếu original giữ fallback, có file sau notify sẽ thử lại; không mở viewer hay thêm engine.
 
 ## 2. Điểm vào
 
@@ -20,7 +20,7 @@ Không đổi permissions/key/DB version. Nhãn en/vi/ko chỉ `languages.js`; C
 
 Connect xin riêng `drive.appdata`, không bind/upload. Google token chỉ KeepitAuth, không UI/backup; hạn bảo thủ50phút, không refresh token. Logout/disconnect xóa token, không xóa library/remote/rebind owner. Login không tự gán học liệu.
 
-PREPARE kiểm owner trước network, list namespace, đề xuất dataset+nonce≤5phút. Consent riêng trước RUN; Cancel không ghi library. RUN list lại, tải/kiểm envelopes trước adoption, rồi capture/receive/export. Hai máy fresh cùng deterministic dataset; cloud nhiều dataset hoặc bound khác chủ failclosed.
+PREPARE kiểm owner trước network, list namespace, đề xuất dataset+nonce≤5phút. 690 trả `requiresConsent`: unbound adoption hoặc originals ON chưa duyệt cho account/dataset/epoch hiện tại. Bound metadata chạy thẳng; client cũ thiếu cờ vẫn hỏi. RUN đòi `confirmed:true` khi cần; Cancel không ghi library. Thành công ON mới lưu `keepitDriveFilesConsent` local, không sync; lỗi lưu chỉ hỏi lại. Nonce/account/scope luôn kiểm lại. RUN list lại, tải/kiểm envelopes trước adoption, rồi capture/receive/export. Hai máy fresh cùng deterministic dataset; cloud nhiều dataset hoặc bound khác chủ failclosed.
 
 appData file bất biến `keepit-<packetId>.bin`, appProperties protocol/account/dataset/packetId/contentHash; chỉ GET/POST. Bốn byte big-endian header-length + JSON `{schema:2,packet,files:[{sha256,bytes}]}` + Blob nối tiếp. Packet schema2 chứa TOÀN events/descriptors, envelope có thể thiếu binary. Schema1 cũ vẫn đòi đủ binary. Kiểm envelope hash/size, từng binary hash kể cả OFF; inbox kiểm canonical/schema/DAG/base/scope. OFF bỏ binary khi áp dụng/xuất, không lọc document events.
 
