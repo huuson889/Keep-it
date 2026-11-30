@@ -3,9 +3,9 @@
 Tách từ `PROJECT.md` mục 2 để mục 2 ngắn (quy định: tối đa ~20 dòng).
 Đây là **ghi chú chi tiết**: việc đã làm xong rồi thì ghi vào mục 5 «Nhật ký» của `PROJECT.md`, không ghi ở đây.
 
-## Restore trước mở file Trash684 — nghiệm thu native còn mở
+## Restore trước mở file Trash685 — nghiệm thu native còn mở
 
-- Đã sửa gate chung/Hủy/Restore+open theo user; cần thử extension thật picker và OS drop file trùng đang Trash, Hủy/accept/fault/cross-tab purge, giữ ghi chú/OCR/review/identity. Kiểm ảnh1512/390 sáng-tối/crop4× và focus touch/keyboard; HTTP production-module geometry không thay native acceptance. Không sửa CSS/layout viewer hoặc engine lifecycle.
+- User đã xác nhận đề xuất684, gửi ảnh native popup lệch tâm/scroll nền.685 thay bằng native hostdialog cùng Login/khóa cuộn, chưa ảnh native685. Cần thử extension thật picker và OS drop file trùng đang Trash, Hủy/accept/fault/cross-tab purge, giữ ghi chú/OCR/review/identity. Kiểm ảnh1512/390 sáng-tối/crop4× và focus touch/keyboard; HTTP production-module geometry không thay native acceptance. Giữ layout viewer/engine lifecycle; CSS chỉ content popup dùng lại style Login.
 
 ## Library adapter683 — chặng nguồn của toàn lộ trình user đã cho làm
 

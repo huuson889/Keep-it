@@ -1005,6 +1005,13 @@
   .profile-auth-dialog button:focus-visible { outline: 2px solid var(--au-brand); outline-offset: 2px; }
   .profile-auth-dialog input:focus-visible { outline: none; }
 
+  /* Document restore uses the same native dialog/card as Login, including its
+     top-level backdrop and centered header; only its content/actions differ. */
+  .document-restore-dialog #restoreMessage { margin: 0; font-size: 13.5px; color: var(--au-mu); }
+  .document-restore-dialog #restoreName { margin: 0; padding: 10px 12px; border: 1px solid var(--au-field-line); border-radius: 10px; background: var(--au-field); color: var(--au-tx); font-size: 13px; overflow-wrap: anywhere; }
+  .document-restore-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  .document-restore-dialog .document-restore-actions button { width: auto; min-width: 64px; }
+
   /* thân */
   .profile-auth-body, .profile-auth-side, .profile-auth-fields { display: grid; gap: 14px; min-width: 0; }
   /* cột ô nhập = flex (không phải grid): ô "Nhập lại mật khẩu" thu về 0 + lề âm bằng khoảng cách → không còn khe 14px nhảy ở cuối hiệu ứng */
