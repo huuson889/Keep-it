@@ -1,4 +1,4 @@
-# Google Drive thủ công — hướng dẫn kỹ thuật690
+# Google Drive thủ công — hướng dẫn kỹ thuật691
 
 ## 1. Phạm vi
 
@@ -8,7 +8,7 @@ Settings dùng OAuth Google/Supabase và Drive REST hiện có; không connector
 
 | File | Vai trò |
 |---|---|
-| `js/background/auth.js` | Credential owner, consent appData riêng, cùng SupabaseID/email. |
+| `js/background/auth.js` | OAuth identity+appData một lượt, atomic credentials, cùng SupabaseID/email. |
 | `js/background/drive-sync.js` | PREPARE/RUN/CANCEL Dashboard-only, immutable REST; ATTACH local-only. |
 | `js/dashboard/drive-sync.js` | Card/dialog cũ, consent, status và progress có requestId/sequence. |
 | `js/background/sync-library.js` | Capture/receive/export/recover, family waiting/conflict. |
@@ -18,7 +18,7 @@ Không đổi permissions/key/DB version. Nhãn en/vi/ko chỉ `languages.js`; C
 
 ## 3. Luồng và định dạng
 
-Connect xin riêng `drive.appdata`, không bind/upload. Google token chỉ KeepitAuth, không UI/backup; hạn bảo thủ50phút, không refresh token. Logout/disconnect xóa token, không xóa library/remote/rebind owner. Login không tự gán học liệu.
+691 login/signup luôn xin `openid email profile drive.appdata` cùng lượt, không checkbox. Verify `/user`, email Drive và GET appData giới hạn1ID trước atomic session+Drive records trong KeepitAuth. Thiếu/deny scope hoặc lỗi storage không để nửa login. Generation/driveStamp chặn callback sau logout/disconnect. AUTH_CHANGED chỉ phát sau commit để card tự chuyển Sync now. Không bind/upload; reconnect cho phiên cũ/hết hạn giữ kiểm cùng tài khoản. Token local50phút, không provider refresh; logout/disconnect không xóa library/remote.
 
 PREPARE kiểm owner trước network, list namespace, đề xuất dataset+nonce≤5phút. 690 trả `requiresConsent`: unbound adoption hoặc originals ON chưa duyệt cho account/dataset/epoch hiện tại. Bound metadata chạy thẳng; client cũ thiếu cờ vẫn hỏi. RUN đòi `confirmed:true` khi cần; Cancel không ghi library. Thành công ON mới lưu `keepitDriveFilesConsent` local, không sync; lỗi lưu chỉ hỏi lại. Nonce/account/scope luôn kiểm lại. RUN list lại, tải/kiểm envelopes trước adoption, rồi capture/receive/export. Hai máy fresh cùng deterministic dataset; cloud nhiều dataset hoặc bound khác chủ failclosed.
 
@@ -36,4 +36,4 @@ Progress thực: checking → downloading gói n/N → merging n/N → preparing
 
 ## 5. Xác minh
 
-User đã cấu hình Google và báo687 sync thủ công thành công hai profiles; không yêu cầu cấu hình lại. QA689 dùng tệp Weekly Operations DOCX+renderer thật và production modules/IDB/WebLocks, hai HTTP origins nhưng OAuth/REST tổng hợp; tái hiện688 và nâng cấp nhận note, giữ five-waiting và conflict thật. Kiểm pending/reload/relay, exact-import/OCR/no network, existing renamed file/two-way notes, thumbnail migration, progress và conflict/lifecycle regressions; số cuối tại PROJECT/release-validation. Chưa assistant unpacked/MV3 termination/Firefox/ảnh1512/390 sáng-tối/crop4×/hai thiết bị thật. Không dùng mock làm native acceptance.
+User xác nhận690 OK; không yêu cầu cấu hình lại. QA691 kiểm combined OAuth, partial grant, atomic rollback/restart, account switch và logout/disconnect race bằng production auth/IDB cùng Dashboard HTTP1512/390 sáng-tối, provider/runtime/REST tổng hợp. Hồi quy Word thật/thumbnail/consent/notes/OCR/lifecycle: số tại PROJECT/release-validation. Chưa assistant unpacked/MV3 termination/Firefox/ảnh1512/390 sáng-tối/crop4×/hai thiết bị thật. Không dùng mock làm native acceptance.

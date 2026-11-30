@@ -20,12 +20,16 @@
     });
   }
   const read = () => transaction('readonly', store => store.get('supabase'));
-  function write(session, epoch) {
+  function write(session, epoch, drive) {
     const stamp = identityEpoch = crypto.randomUUID();
     identityBlocked = true;
     const job = writeQueue.catch(() => {}).then(() => {
-      if (epoch !== generation) throw fail('authCancelled');
-      return transaction('readwrite', store => session ? store.put(session, 'supabase') : store.delete('supabase'));
+      if (epoch !== generation || (drive && drive.stamp !== driveGeneration)) throw fail('authCancelled');
+      return transaction('readwrite', store => {
+        const saved = session ? store.put(session, 'supabase') : store.delete('supabase');
+        if (drive) store.put(drive.value, 'drive');
+        return saved;
+      });
     }).then(value => { if (stamp === identityEpoch) identityBlocked = false; return value; });
     writeQueue = job; return job;
   }
@@ -51,7 +55,7 @@
   async function verifiedSession(data) {
     if (!data?.access_token || !data.refresh_token || (!Number.isFinite(Number(data.expires_in)) || Number(data.expires_in) <= 0)) throw fail('authFailed');
     const user = await request('user', undefined, data.access_token);
-    // Normal sign-in never persists provider tokens. Only the separately consented Drive flow below may retain an access token.
+    // Supabase and Google credentials remain separate records; only verified Drive access is retained.
     return { access:data.access_token, refresh:data.refresh_token, expires:Date.now() + Number(data.expires_in) * 1000, profile:profile(user) };
   }
   const base64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -106,7 +110,7 @@
   });
   async function login(parentWindowId, driveIdentity = null) {
     if (!browser.identity?.getRedirectURL || !browser.windows?.create || !browser.windows?.get || !browser.windows?.remove || !browser.tabs?.update || !browser.webNavigation) throw fail('authUnsupported');
-    const epoch = generation;
+    const epoch = generation, driveStamp = driveGeneration;
     const redirect = browser.identity.getRedirectURL();
     // Supabase still independently requires this exact URL in Redirect URLs.
     if (!/^[a-p]{32}$/.test(browser.runtime.id) || redirect !== `https://${browser.runtime.id}.chromiumapp.org/`) throw fail('authRedirect');
@@ -155,10 +159,10 @@
       const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
       if (epoch !== generation || flow.settled) throw fail('authCancelled');
       const url = new URL(BASE + '/auth/v1/authorize');
-      for (const [key,value] of Object.entries({ provider:'google', redirect_to:redirect, code_challenge:challenge, code_challenge_method:'s256', scopes:'openid email profile' + (driveIdentity ? ' https://www.googleapis.com/auth/drive.appdata' : ''), prompt:driveIdentity ? 'consent select_account' : 'select_account' })) url.searchParams.set(key,value);
+      for (const [key,value] of Object.entries({ provider:'google', redirect_to:redirect, code_challenge:challenge, code_challenge_method:'s256', scopes:'openid email profile https://www.googleapis.com/auth/drive.appdata', prompt:driveIdentity ? 'consent select_account' : 'select_account' })) url.searchParams.set(key,value);
       await browser.tabs.update(flow.tabId, { url:url.href });
       const callbackURL = await returned;
-      const result = await completeLogin(callbackURL, redirect, verifier, epoch, driveIdentity);
+      const result = await completeLogin(callbackURL, redirect, verifier, epoch, driveIdentity, driveStamp);
       if (epoch !== generation) throw fail('authCancelled');
       return result;
     } catch (error) { throw error.authCode ? error : fail('authPopup'); }
@@ -179,31 +183,43 @@
     if (!code || callback.searchParams.getAll('code').length !== 1) throw fail('authFailed');
     return code;
   }
-  async function completeLogin(returned, redirect, verifier, epoch, driveIdentity) {
+  async function verifiedDrive(data, session) {
+    if (!data.provider_token) throw fail('drivePermission');
+    const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 15000);
+    try {
+      const options = { headers:{ Authorization:'Bearer ' + data.provider_token }, credentials:'omit', cache:'no-store', redirect:'error', signal:abort.signal };
+      const checked = async url => {
+        const response = await fetch(url, options);
+        if (!response.ok) throw fail(response.status === 401 ? 'driveExpired' : 'drivePermission');
+        return response.json();
+      };
+      const about = await checked('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)');
+      if (typeof about?.user?.emailAddress !== 'string' || about.user.emailAddress.toLowerCase() !== session.profile.email.toLowerCase()) throw fail('driveAccount');
+      // A partial Google grant must not be reported as connected. Read permission only;
+      // this neither binds a library nor downloads/uploads its packets.
+      const files = await checked('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&pageSize=1&fields=files(id)');
+      if (!Array.isArray(files?.files)) throw fail('drivePermission');
+      return { token:data.provider_token, accountId:session.profile.id, email:session.profile.email, expires:Date.now()+3000000 };
+    } catch (error) { throw error.authCode ? error : fail('driveNetwork'); }
+    finally { clearTimeout(timer); }
+  }
+  async function completeLogin(returned, redirect, verifier, epoch, driveIdentity, driveStamp) {
     if (epoch !== generation) throw fail('authCancelled');
     const code = callbackCode(returned, redirect);
     const data = await request('token?grant_type=pkce', { auth_code:code, code_verifier:verifier });
     const session = await verifiedSession(data);
+    if (driveIdentity && (driveIdentity.driveStamp !== driveGeneration || !isIdentityCurrent(driveIdentity) || session.profile.id !== driveIdentity.accountId || !data.provider_token)) throw fail('driveAccount');
+    const value = await verifiedDrive(data, session);
+    if (epoch !== generation || driveStamp !== driveGeneration) throw fail('authCancelled');
     if (driveIdentity) {
-      if (driveIdentity.driveStamp !== driveGeneration || !isIdentityCurrent(driveIdentity) || session.profile.id !== driveIdentity.accountId || !data.provider_token) throw fail('driveAccount');
-      const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 15000);
-      let about;
-      try {
-        const response = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', {
-          headers:{ Authorization:'Bearer ' + data.provider_token }, credentials:'omit', cache:'no-store', redirect:'error', signal:abort.signal
-        });
-        if (!response.ok) throw fail(response.status === 401 ? 'driveExpired' : 'drivePermission');
-        about = await response.json();
-      } catch (error) { throw error.authCode ? error : fail('driveNetwork'); }
-      finally { clearTimeout(timer); }
-      if (typeof about?.user?.emailAddress !== 'string' || about.user.emailAddress.toLowerCase() !== session.profile.email.toLowerCase()) throw fail('driveAccount');
-      const value = { token:data.provider_token, accountId:session.profile.id, email:session.profile.email, expires:Date.now()+3000000 };
       await saveDrive(value, driveIdentity);
       return { connected:true, email:value.email, expires:value.expires };
     }
-    await write(session, epoch);
+    // One IDB transaction: a failed grant/storage write cannot leave half a login
+    // or retain a previous account's Drive credential under the new profile.
+    await write(session, epoch, { value, stamp:driveStamp });
     if (epoch !== generation) throw fail('authCancelled');
-    notify(); return { profile:session.profile };
+    notify(); return { profile:session.profile, connected:true, email:value.email, expires:value.expires };
   }
   async function status() {
     const epoch = generation;
