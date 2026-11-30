@@ -1,11 +1,11 @@
 # Keepit - Hồ sơ dự án
 
 ## 1. Trạng thái hiện tại
-- **3.5.665 — bản test Google login thật qua Supabase Auth:** provider phía server đã kiểm bằng settings API công khai: Google enabled, signup enabled. Nút Google giữ UI gốc, gọi Background PKCE + identity; chưa nghiệm thu đăng nhập trên extension thật của người dùng.
-- Dùng Project URL/publishable key công khai người dùng cung cấp, không có Google secret/service-role trong app. Supabase token lưu DB riêng KeepitAuth, UI chỉ nhận profile đã kiểm `/user`, refresh khi cần; đăng xuất xóa session riêng, không xóa/ghi đè học liệu hoặc profile cục bộ cũ. Không xin Drive scopes/provider tokens.
-- Ngắt email demo và Drive demo để không trộn đăng nhập thật với backup giả: form/eyes/terms/Account giữ HTML/CSS; email báo chưa kết nối, remote edit/delete disabled; Sync/Auto/files Drive disabled/off và trạng thái chỉ-local. Drive/đồng bộ dữ liệu chưa làm; không upload notes/docs/settings.
-- QA:68 kiểm auth service với fake IndexedDB/identity/fetch PASS;94 kiểm Dashboard HTTP 1512/390 sáng/tối/mock Background PASS, errors[], guest/cancel/busy/signin/signout/reload/profile cũ bảo toàn. 5JS syntax và catalogue3ngôn ngữ kiểm riêng. Mock không chứng minh OAuth/CSP/OS/Firefox/ảnh4× hoặc đăng nhập Google thật.
-- Chỉ cho redirect Chromium ID đã cấu hình `chdechjlibblkhjdpdmheffdmmmioemk`; phải cập nhật đúng thư mục unpacked cũ rồi Reload để giữ ID. ID mới/Firefox cần thêm redirect và chỉnh allowlist + rà disclosure trước khi test. Git metadata/tools/khóa ghi đã xóa theo yêu cầu dọn chỉ giữ source; chưa có quyền push/kiểm remote. Không coi ZIP local là phát hành GitHub.
+- **3.5.666 — sửa Google login khi cài mới đổi ID:** bỏ khóa ID665; identity redirect phải đúng HTTPS root của chính runtime.id Chromium hiện tại. Supabase vẫn cần cho phép đúng URL của ID mới; không cần sửa mã mỗi lần đổi ID.
+- Giữ nguyên PKCE/callback/sender checks, DB session riêng và profile đã kiểm `/user`; không secret mới, không Drive/upload/backup, không sửa learning stores hoặc dữ liệu local. Firefox auth vẫn chưa bật.
+- UI HTML/CSS và kính/scroll giữ nguyên665. Email/Drive/remote edit/delete vẫn chưa kết nối như665.
+- QA666:111 assertions production auth qua VM/fake IndexedDB/mock identity+HTTP PASS; syntax/i18n/package kiểm riêng.94 Dashboard HTTP assertions là kết quả665, không chạy lại và không phải Google login thật. Chưa unpacked/OAuth/CSP/OS/Firefox/ảnh4×; cần người dùng thử.
+- Git metadata/khóa ghi đã xóa theo cleanup; không khôi phục hay push. ZIP local không phải xác nhận phát hành GitHub. Nâng cấp tại chỗ để giữ dữ liệu; gỡ extension có thể mất dữ liệu local.
 
 ## 2. Việc đang mở / Tiếp theo (sửa đè)
 ### OCR — chặn nghiệm thu
@@ -23,7 +23,7 @@
 - DOCX658 đã được người dùng xác nhận; tiếp tục kiểm font/layout phức tạp, chọn chữ + notes cũ/mới, dịch/TTS/AI trên extension thật; HTTP đã qua nhưng chưa có ảnh/crop4×/CSP/OS drop.
 - Home/dashboard: giữ hay tắt popup giới thiệu thanh; Documents 3.5.503: thử lại mở/nhập/bôi đen để đóng lỗi 3.5.483–502; kéo-thả: xác nhận lại 3.5.491+.
 ### Tiếp theo
-- Auth665: người dùng test Google thật trên extension giữ ID đã cấu hình; cần hủy/từ chối, đăng nhập, reload/restart worker, hết phiên/offline/đăng xuất/đổi user và dữ liệu local không đổi. Email/Drive chưa làm; Drive cần merge/tombstone/conflict/remote-first bảo vệ bản cũ; xem docs/pending-notes.md.
+- Auth666: người dùng test Google thật trên extension hiện tại có redirect đã đăng ký Supabase; cần hủy/từ chối, đăng nhập, reload/restart worker, hết phiên/offline/đăng xuất/đổi user và dữ liệu local không đổi. Email/Drive chưa làm; Drive cần merge/tombstone/conflict/remote-first bảo vệ bản cũ; xem docs/pending-notes.md.
 - Speaking vào danh sách Thùng rác sau Dictation; Documents Batch 3 bỏ VIEWPORT/đo cao, thêm OPEN_RESULT và chuyển entry sang dashboard.
 ### Các việc mở cũ khác
 - Kiểm Documents 3.5.597–611, UI 3.5.593, popup 3.5.586 và Dictation thực; giữ toàn bộ điều kiện cũ tại `docs/pending-notes.md`.
@@ -43,7 +43,7 @@
 
 ## 4. Cấu trúc và kiến trúc dự án
 
-Auth665: Dashboard form/Account656–660 → core/messaging → Background `auth.js:LHN_AUTH` → Supabase authorize(PKCE)/identity callback/token/user. Credential chỉ DB riêng KeepitAuth, UI nhận profile tối thiểu. Không nối kho học liệu/cloud/Drive hoặc chạy SQL sync. `settings-ui.js:drive({authOnly:true})` bỏ qua mô phỏng. Chi tiết docs/modules/background.md và dashboard.md.
+Auth665–666: redirect hiện tại khớp runtime.id, không khóa ID cũ; Supabase allowlist độc lập. Dashboard form/Account656–660 → core/messaging → Background `auth.js:LHN_AUTH` → Supabase authorize(PKCE)/identity callback/token/user. Credential chỉ DB riêng KeepitAuth, UI nhận profile tối thiểu. Không nối kho học liệu/cloud/Drive hoặc chạy SQL sync. `settings-ui.js:drive({authOnly:true})` bỏ qua mô phỏng. Chi tiết docs/modules/background.md và dashboard.md.
 
 DOCX: `documents-renderers.office()` → parser local `vendor/office/docx-preview-keepit.mjs` + `documents-docx.mjs:createDocxLayout`; secure detached DOM/CSS → measurement/layout → app `.para/.en`. Xem `docs/documents.md` cho lifecycle/guard/limits.
 
@@ -195,6 +195,12 @@ Các mũi tên qua `core/messaging` là runtime messages. Settings giao diện �
 ## 5. Nhật ký
 
 Nhật ký cũ: `docs/changelog/ocr-clean-base-history.md`.
+
+**2026-11-26 | v3.5.666 | Arena sửa:**
+
+- Tóm tắt: sửa lỗi665 khóa cứng ID cũ khiến cài mới không mở Google dù URL mới đã thêm Supabase. Lấy redirect từ identity và chỉ nhận HTTPS root khớp runtime.id Chromium hợp lệ; server vẫn yêu cầu allowlist URL chính xác. Không thay PKCE/callback/session/sender, không mở redirect tùy ý hoặc bật Firefox auth. Giữ nguyên UI/kính/scroll và dữ liệu local; sửa thông báo unsupported redirect đủ en/vi/ko.
+- File: js/background/auth.js, js/core/languages.js, manifest666, README, PROJECT, docs/modules/background.md, docs/supabase/SUPABASE_SYNC.md, docs/google-auth-test.md. ZIP666 riêng, giữ665; không Git metadata/secret/tests trong gói.
+- Kiểm tra:111 auth assertions PASS bằng VM/fake IndexedDB/mock identity+HTTP gồm ID mới, sai host/scheme/path/query/fragment/userinfo/port, PKCE/restart/refresh/logout races. Syntax2JS và i18n parity PASS; đối chiếu byte gói với665 để đảm bảo UI/runtime khác nguyên vẹn.94 UI assertions là lần665, không chạy lại. Chưa real Google/unpacked/OS/Firefox/ảnh4×; chưa commit/push vì metadata/quyền ghi đã bị xóa theo cleanup.
 
 **2026-11-26 | v3.5.665 | Arena sửa:**
 
@@ -380,9 +386,3 @@ Nhật ký cũ: `docs/changelog/ocr-clean-base-history.md`.
 - Tóm tắt: theo yêu cầu apply demo DOCX v4 đã duyệt vào Keepit; dùng chung quy tắc cho mọi tệp, không kiểm tên/hash, không PDF thay DOCX. Thêm parser ESM local và layout factory riêng; alpha/theme/roundRect/run scaling/tracking/textbox, group/anchor/cột/bảng/clip/phân trang giữ từ v4. Lọc library HTML/CSS detached/in-place để giữ ánh xạ XML; first-party DrawingML tạo bằng DOM API. CSS tách số đo source khỏi dashboard; block textbox nối `.para/.en` và giữ geometry sau wrap. Không thay importer/store/OCR/PDF/PPTX/controllers/Trash.
 - File: documents-renderers.js, documents-docx.mjs, vendor/office/docx-preview-keepit.mjs+README, Carlito/OFL, documents.css, manifest635, PROJECT/docs/documents/docs/INDEX/THIRD_PARTY_NOTICES và asset lock. Không copy shell hoặc dữ liệu mẫu vào app. Nền634, không hồi sinh633.
 - Kiểm tra: syntax3JS/diff-check;107/107renderer HTTP thật (Weekly3/Annual5/Book3/Quarterly6/HR4, native text/block/navigation/thumbnail, fixtures, DTD/traversal/external/oversize và PDF/PPTX/ảnh);19/19controller/store thật qua HTTP+API shim/protocol-gate bypass chỉ ở QA (import/Original/Read/close-reopen,1512/390 sáng/tối nút app); console/pageerror lượt cuối rỗng. Chuột thật chọn Weekly trả insideAppBlock=true. Lượt đầu shim thiếu getManifest, đã sửa shim/chạy lại, không sửa app né lỗi. chrome://extensions bị công cụ chặn; chưa unpacked/CSP/permission/ảnh/crop4×/OS drop/picker/notes migration/persistence/live dịch-TTS-AI, không coi HTTP là nghiệm thu extension/pixel. QA ngoài source `/home/user/qa-keepit-635`.
-
-**2026-11-26 | v3.5.634 | Arena sửa:**
-
-- Tóm tắt: áp dụng phương án B người dùng đã chọn từ demo Trash icon v1; file silhouette màu/glyph trắng cho web/note/dictation/speak. PDF/Word/PPT/Ảnh tái dùng nguyên SVG đã duyệt; icon22px trong ô34px, tint/màu demo sáng/tối. Sửa ánh xạ note theo `kind` để annotation `type:highlight` không hiện nhầm PDF. Chỉ icon UI, không thêm Speaking trash, không sửa import/open/drag/drop/layout/restore/delete.
-- File: `js/shared/icons.js`, `js/dashboard/dashboard-trash.js`, `css/dashboard/trash.css`, manifest634, PROJECT và `docs/modules/dashboard.md`. Nền632 được người dùng xác nhận kéo thả bình thường (thử nhầm trước đó);633 đã gỡ khỏi cây/main theo yêu cầu. QA cũ đã xoá theo yêu cầu, không tái tạo các thư mục cũ.
-- Kiểm tra: node syntax2file, git diff-check; đối chiếu4glyph file giữ nguyên byte và4glyph B đúng demo.22check Dashboard source thật trên HTTP+API shim/fixture đạt:7loại hiện hữu,22/34px, màu note/không tràn ngang1512/390 sáng/tối (bật bằng nút app), chọn/khôi phục fixture và Speaking vẫn pending. Quan sát browser HTTP sáng; không coi là ảnh nghiệm thu extension. HTTP có2pageerror `LHN_DOCUMENT_CONTEXT is not defined` ở documents.js:915 và `reading source` ở ocr-controller.mjs:12, các file này không đổi; chưa kết luận nguyên nhân. Chưa unpacked634/CSP/profile/ảnh1512/390/crop4×/console-empty/OS drag, không chứng nhận nghiệm thu extension thật.

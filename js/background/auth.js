@@ -57,7 +57,9 @@
     const verifier = base64url(crypto.getRandomValues(new Uint8Array(48)));
     const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
     const redirect = browser.identity.getRedirectURL();
-    if (redirect !== 'https://chdechjlibblkhjdpdmheffdmmmioemk.chromiumapp.org/') throw fail('authRedirect');
+    // Accept only this installation's Chromium identity callback, never an arbitrary redirect.
+    // Supabase independently requires this exact URL in its server-side Redirect URLs.
+    if (!/^[a-p]{32}$/.test(browser.runtime.id) || redirect !== `https://${browser.runtime.id}.chromiumapp.org/`) throw fail('authRedirect');
     const url = new URL(BASE + '/auth/v1/authorize');
     for (const [key,value] of Object.entries({ provider:'google', redirect_to:redirect, code_challenge:challenge, code_challenge_method:'s256', scopes:'openid email profile', prompt:'select_account' })) url.searchParams.set(key,value);
     let returned;

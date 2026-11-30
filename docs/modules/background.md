@@ -25,7 +25,7 @@ Background điều phối runtime messages cho annotation, usage, TTS, cache, Yo
 
 ## 4. Hợp đồng và quy tắc cần giữ
 
-- Auth665: thêm quyền `identity`. `KEEPIT_AUTH_STATUS/GOOGLE/SIGN_OUT` chỉ từ đúng URL Dashboard của extension; không nhận từ content/URL giả. Không trả token qua message. PKCE verifier chỉ RAM; callback phải đúng scheme/host/path, không userinfo/fragment, đổi code rồi kiểm `/user` trước khi lưu. Supabase session ở DB riêng `KeepitAuth`, không browser.storage hay kho export. Refresh coalesced; generation + write queue ngăn đăng xuất rồi callback cũ hồi sinh phiên. Lỗi mạng giữ credentials để retry, không báo session hết hạn là đang đăng nhập. Không ghi raw exception/token vào log, không Drive/provider tokens.
+- Auth665–666: redirect lấy từ identity, phải đúng HTTPS root `<runtime.id>.chromiumapp.org/` và ID Chromium hợp lệ; không khóa ID cài đặt cũ. Supabase vẫn cần cho phép URL chính xác. Firefox auth chưa bật. Thêm quyền `identity`. `KEEPIT_AUTH_STATUS/GOOGLE/SIGN_OUT` chỉ từ đúng URL Dashboard của extension; không nhận từ content/URL giả. Không trả token qua message. PKCE verifier chỉ RAM; callback phải đúng scheme/host/path, không userinfo/fragment, đổi code rồi kiểm `/user` trước khi lưu. Supabase session ở DB riêng `KeepitAuth`, không browser.storage hay kho export. Refresh coalesced; generation + write queue ngăn đăng xuất rồi callback cũ hồi sinh phiên. Lỗi mạng giữ credentials để retry, không báo session hết hạn là đang đăng nhập. Không ghi raw exception/token vào log, không Drive/provider tokens.
 
 - `onInstalled` thêm `arena.ai` một lần vào `lhnSettings.disabledWebsites` và đặt `lhnArenaDisabledSeeded`; giữ mục đã có, người dùng xóa sau đó không bị thêm lại.
 
@@ -35,6 +35,8 @@ Background điều phối runtime messages cho annotation, usage, TTS, cache, Yo
 - ArrayBuffer không qua được message Chrome; giữ chuyển base64.
 
 ## 5. Kiểm tra và xác minh
+
+- 666:111 assertions production auth qua VM/fake IndexedDB/mock identity+HTTP PASS, gồm ID cài mới và redirect độc hại. Chưa OAuth thật/unpacked; UI không đổi.
 
 - Đã chạy (ngoài repo): VM nạp background theo manifest trước/sau khi tách Ask AI — cùng 11 listener, cùng kết quả router, `sidePanel.open` gọi đồng bộ.
 - Đề xuất: QA Chromium/Firefox cho highlight/annotation, TTS, mở Dashboard và AI panel sau khi worker restart.
