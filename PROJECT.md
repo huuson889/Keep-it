@@ -1,11 +1,11 @@
 # Keepit - Hồ sơ dự án
 
 ## 1. Trạng thái hiện tại
-- **3.5.668 — popup Google nhỏ không web riêng:** windows.create520×680/about:blank gọi trước crypto/network, tabs.update qua Supabase→Google; callback chỉ đúng tab/top-frame/hostname rồi kiểm PKCE/URL như cũ. Thêm quyền webNavigation, bỏ launchWebAuthFlow; OS/browser có thể điều chỉnh kích thước.
-- Giữ key/ID667 `llccaghalhdccagffjggkjjfghjcphbm` và redirect; không cấu hình Supabase mới nếu URL667 đã có. Dashboard/form/Account/kính/scroll/learning stores nguyên667; không Drive/email/cloud sync hoặc hosted bridge.
-- Close/tab-remove/timeout5phút/logout hủy popup, duplicate dùng chung flow, final dọn timers/đóng cửa sổ; windows.get20s giữ worker sống trong lúc flow. Crash/restart không khôi phục verifier; cần thử lại, không lưu auth code/verifier.
-- QA668:230 service assertions với VM/fake IndexedDB/mock windows/tabs/navigation/HTTP PASS; syntax2JS/i18n14keys×3/byte-package checks. Chưa extension668 thật/Google callback/screenshot/OS geometry/latency; không tuyên bố mở hoặc login nhanh bằng website.666 user đã xác nhận real login+reload còn phiên, không đại diện668.
-- Khi chuyển từ ID trước667: giữ bản cũ/backup/file gốc, kho dữ liệu không tự migrate. Git metadata/quyền ghi bị xóa theo cleanup; chưa commit/push. Firefox auth chưa bật; Store sau này căn chỉnh public key của mục store.
+- **3.5.669 — căn giữa popup Google:** đọc bounds cửa sổ sender.tab.windowId (thiếu thì last-focused normal), đặt left/top căn giữa; giữ tọa độ âm đa màn hình và thu nhỏ khi parent nhỏ hơn520×680. Bounds không đọc được dùng browser placement; local lookup trước create, vẫn trước crypto/network.
+- Giữ key/ID667 `llccaghalhdccagffjggkjjfghjcphbm`, redirect/quyền668, toàn bộ PKCE/callback/session và Dashboard UI/kính/scroll/learning stores. Không website/Drive/email/cloud sync mới.
+- Người dùng gửi ảnh668 popup nhỏ và nói ok, yêu cầu căn giữa vì nằm góc trái; chưa có xác nhận hoàn tất login668.666 trước đó đã xác nhận real login+reload còn phiên. Không dùng hai xác nhận này thay nghiệm thu669.
+- QA669:319 assertions production auth VM/fake IndexedDB/mock API PASS; bounds/centering/negative monitor/small parent/fallback/logout trước create và hồi quy auth. Syntax/ZIP byte checks riêng; chưa Chrome/Windows popup geometry/ảnh/latency hoặc real callback669.
+- Chuyển từ ID trước667 vẫn phải giữ bản cũ/backup/file gốc; kho dữ liệu không tự migrate. Git metadata/quyền ghi đã xóa, không commit/push. Firefox auth chưa bật; store sau này căn chỉnh public key mục store.
 
 ## 2. Việc đang mở / Tiếp theo (sửa đè)
 ### OCR — chặn nghiệm thu
@@ -23,7 +23,7 @@
 - DOCX658 đã được người dùng xác nhận; tiếp tục kiểm font/layout phức tạp, chọn chữ + notes cũ/mới, dịch/TTS/AI trên extension thật; HTTP đã qua nhưng chưa có ảnh/crop4×/CSP/OS drop.
 - Home/dashboard: giữ hay tắt popup giới thiệu thanh; Documents 3.5.503: thử lại mở/nhập/bôi đen để đóng lỗi 3.5.483–502; kéo-thả: xác nhận lại 3.5.491+.
 ### Tiếp theo
-- Auth668: người dùng kiểm popup thật/click-to-window và Google-ready riêng, callback/close/retry/hủy/login/reload/logout/offline/worker trên Chrome. Nếu chưa chuyển ID667 cần backup+redirect trước;666 đã xác nhận login/reload. Email/Drive chưa làm; xem docs/pending-notes.md.
+- Auth669: người dùng kiểm căn giữa popup trên Chrome maximized/restored/nhiều màn hình, click-to-window và Google-ready riêng, callback/close/retry/hủy/login/reload/logout/offline/worker. Nếu chưa chuyển ID667 cần backup+redirect trước;666 đã xác nhận login/reload. Email/Drive chưa làm; xem docs/pending-notes.md.
 - Speaking vào danh sách Thùng rác sau Dictation; Documents Batch 3 bỏ VIEWPORT/đo cao, thêm OPEN_RESULT và chuyển entry sang dashboard.
 ### Các việc mở cũ khác
 - Kiểm Documents 3.5.597–611, UI 3.5.593, popup 3.5.586 và Dictation thực; giữ toàn bộ điều kiện cũ tại `docs/pending-notes.md`.
@@ -43,7 +43,7 @@
 
 ## 4. Cấu trúc và kiến trúc dự án
 
-Auth665–668: windows popup520×680 + owned-tab webNavigation/tab callback từ668 (không hosted bridge); manifest.key cố định ID unpacked Chromium từ667; redirect hiện tại khớp runtime.id, không khóa ID cũ; Supabase allowlist độc lập. Dashboard form/Account656–660 → core/messaging → Background `auth.js:LHN_AUTH` → Supabase authorize(PKCE)/owned popup navigation callback/token/user. Credential chỉ DB riêng KeepitAuth, UI nhận profile tối thiểu. Không nối kho học liệu/cloud/Drive hoặc chạy SQL sync. `settings-ui.js:drive({authOnly:true})` bỏ qua mô phỏng. Chi tiết docs/modules/background.md và dashboard.md.
+Auth665–669: popup căn giữa parent từ669; windows popup520×680 + owned-tab webNavigation/tab callback từ668 (không hosted bridge); manifest.key cố định ID unpacked Chromium từ667; redirect hiện tại khớp runtime.id, không khóa ID cũ; Supabase allowlist độc lập. Dashboard form/Account656–660 → core/messaging → Background `auth.js:LHN_AUTH` → Supabase authorize(PKCE)/owned popup navigation callback/token/user. Credential chỉ DB riêng KeepitAuth, UI nhận profile tối thiểu. Không nối kho học liệu/cloud/Drive hoặc chạy SQL sync. `settings-ui.js:drive({authOnly:true})` bỏ qua mô phỏng. Chi tiết docs/modules/background.md và dashboard.md.
 
 DOCX: `documents-renderers.office()` → parser local `vendor/office/docx-preview-keepit.mjs` + `documents-docx.mjs:createDocxLayout`; secure detached DOM/CSS → measurement/layout → app `.para/.en`. Xem `docs/documents.md` cho lifecycle/guard/limits.
 
@@ -195,6 +195,12 @@ Các mũi tên qua `core/messaging` là runtime messages. Settings giao diện �
 ## 5. Nhật ký
 
 Nhật ký cũ: `docs/changelog/ocr-clean-base-history.md`.
+
+**2026-11-26 | v3.5.669 | Arena sửa:**
+
+- Tóm tắt: chỉ căn giữa popup Google theo bounds cửa sổ sender đã kiểm; thiếu sender windowId dùng last-focused normal. Giữ tọa độ âm khi đa màn hình, thu nhỏ nếu parent nhỏ hơn520×680; lỗi bounds fallback vị trí browser, không chặn login. Local lookup trước create, không chờ crypto/network; kiểm generation/settled sau lookup tránh orphan khi logout. Không đổi key/ID/quyền/PKCE/callback/session/UI/data.
+- File: js/background/auth.js (login parentWindowId + tính bounds), manifest669, README/PROJECT, docs/modules/background.md và docs/google-auth-test.md; rotate history30. Không HTML/CSS/OCR/renderer khác.
+- Kiểm tra:319 assertions production auth VM/fake IndexedDB/mock APIs PASS, gồm center desktop/restored/offset/negative monitor/small parent/invalid bounds/sender window/logout-during-bounds và hồi quy668. Harness late-create cập nhật để chờ local bounds trước khi mô phỏng logout, không sửa production né test. Syntax/ZIP byte checks riêng. Chưa Chrome/Windows geometry thật/ảnh/click latency/Google callback669; chưa commit/push do metadata/quyền ghi bị xóa theo cleanup.
 
 **2026-11-26 | v3.5.668 | Arena sửa:**
 
@@ -380,9 +386,3 @@ Nhật ký cũ: `docs/changelog/ocr-clean-base-history.md`.
 - Theo ảnh image9, tab Tài liệu còn nền tím cũ không đồng bộ nền trên mới. Baseline637HTTP đo shellscroller rgb233,237,244 (#e9edf4), route+html/bodyiframe rgb245,245,255 (#f5f5ff). Thêm token `--lhn-dashboard-page-bg` sáng#e9edf4/tối#000 trong shared/ui-tokens.css; --dash-page-bg và scroller dùng token đó, embedded Documents html/body cũng dùng token. Host route đã dùng --dash-page-bg nên tự đồng bộ; bỏ comment cũ sai màu. Chỉ đổi paint, không đổi geometry/JS hoặc standalone/viewer.
 -123/123check Chromium HTTP nguồn thật+API/protocol shim:1512/390 sáng-tối,Documents/Overview/Dictation/H&N/Trash/quay lại Documents, cùng màu scroller/route/root/bodyframe, header/card/scroll và propagation token. Parenterrors[]; child ghi2ResizeObserver deliverywarnings khi resize, không xoá/giấu rawwarnings hoặc sửaJS ngoài phạm vi. QA lần đầu thiếu GET_BATCH shim khiến dashboard annotations error; đã trả emptyitems đúng contract trong QA, không sửa app, lỗi đó không còn ở kết quả cuối.
 - Đã nhìn browser thật trang HTTP sáng1280×813 sau đóng intro, không còn đường cắt nền như ảnh; chưa so pixel/crop4×/unpacked/CSP/thiết bị thật. `/home/user/qa-keepit-638/results.json` và baseline637.json. Nút637 trên SlidesCarnival đã được người dùng xác nhận bình thường; không tái mở lỗi đó.
-
-**2026-11-26 | v3.5.637 | Arena sửa:**
-
-- Tóm tắt: theo ảnh SlidesCarnival nút cạnh bị kéo dài, thêm min-width/max-width20px và min-height/max-height40px `!important` vào rule gốc #lhn-sidebar-edge-toggle. Bảo vệ kích thước khỏi min/max của website thay vì chỉ width/height; không sửa theo hostname, không đổi button website, SVG/màu/hover/vị trí/controller hoặc DOCX/chú thích636.
-- File: css/content/content.css (chỉ4declaration), manifest637, PROJECT và docs/modules/content.md. Không đổi JS runtime.
-- Kiểm tra:76/76HTTP Chromium: baseline636+CSS min-width220/min-height64 tái hiện220×64,637giữ20×40; hostile normal/important/logical min-size/max-size/native ở1512/390,3class trạng thái, nút site giữ kích thước. Controller nguồn thật qua API/protocol shim: nút mở/đóng Notes/sidebar, aria/right offset và theme app sáng-tối, settingẩn; errors[]. Lượt test đầu khi Documents đóng đo nút0×0 do chính sách inactive, đã mở DOCX thật trước kiểm, không sửa app để né. Chưa bắt rule CSS thực trên SlidesCarnival hoặc kiểm extension unpacked/ảnh/crop4×/touch-device/CSP; không gọi fixture là nghiệm thu website thật. QA `/home/user/qa-keepit-637`.

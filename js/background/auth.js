@@ -82,7 +82,7 @@
   browser.windows?.onRemoved?.addListener(windowId => {
     if (popupFlow?.windowId === windowId) popupFlow.finish(fail('authCancelled'));
   });
-  async function login() {
+  async function login(parentWindowId) {
     if (!browser.identity?.getRedirectURL || !browser.windows?.create || !browser.windows?.get || !browser.windows?.remove || !browser.tabs?.update || !browser.webNavigation) throw fail('authUnsupported');
     const epoch = generation;
     const redirect = browser.identity.getRedirectURL();
@@ -102,8 +102,23 @@
     const timeout = setTimeout(() => flow.finish(fail('authTimeout')), 300000);
     let keepAlive;
     try {
-      // Start opening immediately, before crypto or any network request.
-      const window = await browser.windows.create({ url:'about:blank', type:'popup', width:520, height:680, focused:true });
+      // Resolve the caller's browser window locally; never wait for crypto/network to open.
+      let parent;
+      try {
+        parent = Number.isInteger(parentWindowId) && parentWindowId >= 0
+          ? await browser.windows.get(parentWindowId)
+          : await browser.windows.getLastFocused({ windowTypes:['normal'] });
+      } catch { /* Missing window bounds must not prevent sign-in. */ }
+      if (epoch !== generation || flow.settled) throw fail('authCancelled');
+      const options = { url:'about:blank', type:'popup', width:520, height:680, focused:true };
+      if (parent && ['left','top','width','height'].every(key => Number.isFinite(parent[key])) && parent.width > 0 && parent.height > 0) {
+        options.width = Math.min(options.width, Math.round(parent.width));
+        options.height = Math.min(options.height, Math.round(parent.height));
+        // Preserve negative screen coordinates for monitors left/above the primary display.
+        options.left = Math.round(parent.left + (parent.width - options.width) / 2);
+        options.top = Math.round(parent.top + (parent.height - options.height) / 2);
+      }
+      const window = await browser.windows.create(options);
       flow.windowId = window?.id; flow.tabId = window?.tabs?.[0]?.id;
       if (!Number.isInteger(flow.windowId) || !Number.isInteger(flow.tabId)) throw fail('authPopup');
       if (epoch !== generation || flow.settled) throw fail('authCancelled');
@@ -183,7 +198,7 @@
       else if (message.type === 'KEEPIT_AUTH_SIGN_OUT') value = await logout();
       else {
         if (!loginFlight) {
-          const flight = login(); loginFlight = flight;
+          const flight = login(sender.tab?.windowId); loginFlight = flight;
           flight.finally(() => { if (loginFlight === flight) loginFlight = null; }).catch(() => {});
         }
         value = await loginFlight;
