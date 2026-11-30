@@ -1,4 +1,4 @@
-// Local account/dataset fence only. No transport, token access, source rewrite or public message route.
+// Account/dataset fence. Manual Drive caller supplies consent; this module never handles tokens or network.
 (() => {
   'use strict';
   const DB = 'keepit-sync-scope', STORE = 'scope', LOCK = 'keepit-sync-scope:v1';
@@ -74,11 +74,12 @@
       return Object.freeze({ ...row, status:!signedIn ? 'signed-out' : row.accountId === null ? 'unbound' : row.accountId === who.accountId ? 'bound' : 'account-mismatch', transportEnabled:false });
     });
   }
-  async function proposeBinding() {
+  async function proposeBinding(datasetId) {
     return locked(async () => {
       const who = await identity(), row = await state(); requireIdentity(who);
+      if (datasetId !== undefined && !uuid(datasetId)) throw fail('scope-dataset');
       if (row.accountId !== null) throw fail('scope-already-bound');
-      return remember(proposals, { ...fields(row, who), nonce:crypto.randomUUID(), expiresAt:Math.min(who.expiresAt, Date.now() + 300000) });
+      return remember(proposals, { ...fields(row, who), targetDatasetId:datasetId || row.datasetId, nonce:crypto.randomUUID(), expiresAt:Math.min(who.expiresAt, Date.now() + 300000) });
     });
   }
   async function confirmBinding(proposal) {
@@ -89,8 +90,8 @@
       proposals.delete(proposal.nonce);
       const row = await state(row => {
         requireIdentity(who);
-        if (row.accountId !== null || !matches(saved, { ...fields(row, who), nonce:saved.nonce, expiresAt:saved.expiresAt })) throw fail('scope-stale-confirmation');
-        return { ...row, accountId:who.accountId, bindingRevision:1 };
+        if (row.accountId !== null || !matches(saved, { ...fields(row, who), targetDatasetId:saved.targetDatasetId, nonce:saved.nonce, expiresAt:saved.expiresAt })) throw fail('scope-stale-confirmation');
+        return { ...row, datasetId:saved.targetDatasetId, accountId:who.accountId, bindingRevision:1 };
       });
       requireIdentity(who); tickets.clear(); proposals.clear();
       return Object.freeze({ ...row, transportEnabled:false });
@@ -111,8 +112,8 @@
       requireIdentity(who); return true;
     });
   }
-  // Internal preparation API only: no production caller binds yet. A future UI must
-  // explain adoption and obtain explicit consent before confirmBinding. A context is
+  // Manual Drive UI explains adoption before the background confirms a saved proposal.
+  // targetDatasetId can change only the still-unbound dataset, never its owner. A context is
   // not network permission or a transaction spanning auth/scope/source databases.
   globalThis.KeepitSyncScope = Object.freeze({ inspect, proposeBinding, confirmBinding, capture, validate });
   void inspect().catch(() => {});

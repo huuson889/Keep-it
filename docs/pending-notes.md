@@ -1,5 +1,12 @@
 # Ghi chú đang mở (chi tiết)
 
+## Drive687 — nghiệm thu ưu tiên
+
+- Mã OAuth/REST/manual caller đã nối; cần bật Drive API/scope/audience ở Google project rồi nghiệm thu unpacked và hai thiết bị thật. Không đi vòng chờ conflict UI/tối ưu trước khi kiểm Connect/Sync now.
+- Phải kiểm grant/cancel/deny/saiaccount/reconnect/reload/worker-crash/offline/partial receive/conflict, gửiA→nhậnB→nhậnA; tệp/OCR/Trash/Restore/purge/Undo giữ cùng identity/noecho, settings riêng từng máy. Chưa ảnh/native acceptance1512/390 sáng-tối/crop4× hoặc Firefox/mobile OAuth.
+- Giới hạn full DAG/bundle/snapshots, chưa lazy-download/compaction/remote cleanup/full conflict UI/E2EE/auto-sync. Files off bỏ toàn document family; UI và consent nêu rõ. Sau manual thực mới ưu tiên tiếp các phần hoãn, không tuyên bố toàn lộ trình xong. Xem `drive-sync.md`.
+- Các đoạn lịch sử bên dưới nói «chưa Drive» là trạng thái trước687, không phải lý do khóa caller hiện tại. Các rủi ro lifecycle/legacy/dependency/scale chưa có bằng chứng mới vẫn còn mở.
+
 Tách từ `PROJECT.md` mục 2 để mục 2 ngắn (quy định: tối đa ~20 dòng).
 Đây là **ghi chú chi tiết**: việc đã làm xong rồi thì ghi vào mục 5 «Nhật ký» của `PROJECT.md`, không ghi ở đây.
 

@@ -3879,7 +3879,7 @@ $("profileMenu").addEventListener("click", async event => {
   else if (action === "login") { closeMenus(); openProfileAuth("login"); }
   else if (action === "logout") await signOutDemoProfile();
 });
-$("profileMenuSyncItem").addEventListener("click", event => { event.preventDefault(); closeMenus(); openDashboardSettings("backup"); toast(t("authNoDrive")); });
+$("profileMenuSyncItem").addEventListener("click", event => { event.preventDefault(); closeMenus(); openDashboardSettings("backup"); toast(t("driveManualHelp")); });
 $("profileMenuAccountHost").addEventListener("click", e => { if (e.target.closest("#profileMenuSignIn")) { closeMenus(); openProfileAuth("login"); } });
 $("profileOpenSettings").addEventListener("click", openDashboardSettings);
 $("settingsAccountState").addEventListener("click", async event => {

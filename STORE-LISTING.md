@@ -2,6 +2,10 @@
 
 > Internal. Prepared for later submission; not submitted. Re-check every store form at submission time. Data details: `DATA-INVENTORY.md`. Policy text: `PRIVACY-POLICY.md`.
 
+## Development override — test687 (not submitted)
+
+Optional real manual Drive sync now requests `drive.appdata` separately from sign-in, through the existing Google/Supabase OAuth provider. Google processes account identity/auth traffic and stores user-selected library data in Keepit's private `appDataFolder`; no developer library server. Originals default off; enabling includes original documents, OCR and attached notes. Settings/auth/cache/drafts excluded. Explicit merge/adoption consent, no automatic sync, no remote cleanup/E2EE. Disconnect/sign-out deletes only the local Drive token. Historical packets retain previous/deleted/conflicting data; Google connected-app management can remove app data. Update/review all collection answers below against this flow before any submission; the original136 table is **not a current declaration**. Native Google/two-device testing and policy/legal contact completion remain open. See `PRIVACY-POLICY.md` and `docs/drive-sync.md`.
+
 ## 1. Listing
 
 | Field | Value | Limit |

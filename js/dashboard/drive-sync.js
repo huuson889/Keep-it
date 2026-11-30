@@ -1,0 +1,102 @@
+// Real Drive controls on the existing Settings card; no timer or automatic synchronization.
+(() => {
+  'use strict';
+  function create(hooks){
+    const $=id=>document.getElementById(id),modal=$('settingsDriveDemoDialog');
+    const t=(key,vars={})=>LHN_LANGUAGES.t(key,vars,document.documentElement.lang);
+    let connected=false,email='',busy=false,includeFiles=false,filesTouched=false,status='driveReady',vars={},finishConsent=null,revision=0;
+    const text=(id,value)=>{const el=$(id);el.removeAttribute('data-i18n');el.textContent=value;};
+    function render(){
+      text('settingsDriveAccountName',connected?email:t('settingsDriveDisconnected'));
+      text('settingsDriveAccountHelp',t(connected?'driveConnectedHelp':'driveConnectHelp'));
+      const label=$('settingsDriveSync').querySelector('span');label.removeAttribute('data-i18n');label.textContent=t(busy?'driveWorking':connected?'driveSyncNow':'driveConnect');
+      $('settingsDriveSync').disabled=busy;$('settingsDriveDisconnect').hidden=!connected;$('settingsDriveDisconnect').disabled=busy;
+      $('settingsDriveAuto').disabled=true;$('settingsDriveAuto').checked=false;
+      $('settingsDriveFiles').disabled=busy;$('settingsDriveFiles').checked=includeFiles;
+      $('settingsDriveProgress').hidden=true;$('settingsFlowConflict').hidden=true;$('settingsFlowReview').hidden=true;
+      $('settingsDriveDot').className='settings-drive-dot'+(connected?' is-connected':'');
+      text('settingsDriveStatus',t(status,vars));
+    }
+    async function send(type,extra={}){
+      const result=await LHN_MESSAGING.sendMessage({type,...extra});
+      if(!result?.ok)throw Object.assign(new Error('driveFailed'),{code:result?.error||'driveFailed'});return result;
+    }
+    function error(error){
+      const code=error.code||'driveFailed',key=LHN_LANGUAGES.MESSAGES.en[code]?code:'driveFailed';
+      status=key;vars={code};
+      if(['driveExpired','driveAccount','drivePermission','scope-signed-out','authExpired'].includes(code)){connected=false;email='';}
+      render();
+    }
+    async function refresh(){
+      if(busy)return;
+      const stamp=++revision;
+      try{
+        const result=await send('KEEPIT_AUTH_DRIVE_STATUS');if(stamp!==revision)return;
+        connected=!!result.connected;email=result.email||'';
+        if(connected&&['driveReady','scope-signed-out'].includes(status)){status='driveConnectedHelp';vars={};}
+        if(!connected&&!busy){status=result.reason==='scope-signed-out'?'scope-signed-out':'driveReady';vars={};}
+        render();
+      }catch(e){if(stamp===revision&&!busy)error(e);}
+    }
+    function consent(title,paragraphs,accept){
+      if(finishConsent)finishConsent(false);
+      return new Promise(resolve=>{
+        const body=$('settingsDriveDemoBody');body.replaceChildren();text('settingsDriveDemoTitle',t(title));
+        for(const content of paragraphs){const p=document.createElement('p');p.className='settings-flow-explainer';p.textContent=content;body.append(p);}
+        const actions=document.createElement('div');actions.className='settings-drive-demo-actions';
+        const no=document.createElement('button'),yes=document.createElement('button');
+        for(const button of [no,yes])button.type='button';
+        no.textContent=t('settingsDriveDemoCancel');yes.textContent=t(accept);yes.className='preferred';actions.append(no,yes);body.append(actions);
+        const root=document.documentElement,old=root.style.overflow;root.style.overflow='hidden';const focus=document.activeElement;
+        const cancel=event=>{event?.preventDefault();finish(false);};
+        const finish=value=>{
+          if(finishConsent!==finish)return;finishConsent=null;
+          modal.removeEventListener('cancel',cancel);modal.removeEventListener('close',cancel);modal.close();root.style.overflow=old;focus?.focus({preventScroll:true});resolve(value);
+        };
+        finishConsent=finish;no.onclick=cancel;yes.onclick=()=>finish(true);$('settingsDriveDemoClose').onclick=cancel;
+        modal.addEventListener('cancel',cancel);modal.addEventListener('close',cancel);modal.showModal();no.focus();
+      });
+    }
+    async function execute(){
+      if(busy)return;
+      if(!hooks.profile?.()){hooks.openAuth?.();return;}
+      revision++;busy=true;render();
+      try{
+        if(!connected){
+          if(!await consent('driveConnect',[t('drivePermissionHelp')],'driveConnect'))return;
+          status='driveWorking';render();const result=await send('KEEPIT_AUTH_DRIVE_CONNECT');connected=result.connected;email=result.email||'';status='driveConnectedHelp';vars={};
+          // Connecting grants permission only. A separate click/consent starts the first merge.
+          return;
+        }
+        status='drivePreparing';vars={};render();
+        const plan=await send('KEEPIT_DRIVE_PREPARE',{includeFiles});
+        const accepted=await consent('driveSyncNow',[
+          t('driveMergeHelp',{email:plan.email}),t(plan.adopting?'driveAdoptHelp':'driveBoundHelp'),t(plan.includeFiles?'driveWithFiles':'driveWithoutFiles'),t('driveConflictHelp')
+        ],'driveSyncNow');
+        if(!accepted){await send('KEEPIT_DRIVE_CANCEL');status='driveCancelled';return;}
+        status='driveWorking';render();const result=await send('KEEPIT_DRIVE_RUN',{nonce:plan.nonce});
+        status=result.conflicts||result.blocked?'driveNeedsReview':'driveDone';
+        vars={count:result.conflicts,blocked:result.blocked,date:new Date(result.completedAt).toLocaleString(document.documentElement.lang)};
+      }catch(e){error(e);}
+      finally{busy=false;render();}
+    }
+    $('settingsDriveSync').onclick=()=>void execute();
+    $('settingsDriveDisconnect').onclick=async()=>{
+      if(busy)return;revision++;busy=true;render();
+      try{if(await consent('settingsDriveDemoDisconnect',[t('driveDisconnectHelp')],'settingsDriveDemoDisconnect')){await send('KEEPIT_AUTH_DRIVE_DISCONNECT');connected=false;email='';status='driveReady';vars={};}}
+      catch(e){error(e);}finally{busy=false;render();}
+    };
+    $('settingsDriveFiles').onchange=async()=>{
+      filesTouched=true;includeFiles=$('settingsDriveFiles').checked;
+      try{await browser.storage.local.set({keepitDriveIncludeFiles:includeFiles});}catch(e){includeFiles=false;error(e);}render();
+    };
+    LHN_MESSAGING.onMessage.addListener(message=>{
+      if(message?.type==='KEEPIT_AUTH_CHANGED'){revision++;finishConsent?.(false);connected=false;email='';status='driveReady';vars={};void refresh();}
+    });
+    addEventListener('pagehide',()=>finishConsent?.(false));
+    void browser.storage.local.get('keepitDriveIncludeFiles').then(value=>{if(!filesTouched)includeFiles=value.keepitDriveIncludeFiles===true;render();}).catch(()=>{});
+    render();void refresh();
+    return {sync(){render();void refresh();},runFromMenu:execute};
+  }
+  globalThis.KeepitDriveControls=Object.freeze({create});
+})();

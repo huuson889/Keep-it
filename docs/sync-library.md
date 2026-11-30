@@ -2,7 +2,7 @@
 
 ## 1. Mục đích và phạm vi
 
-682 nối replica với nguồn qua API nội bộ;683 thêm nhận Trash/Restore/purge/Undo theo nhóm tài liệu. Không production caller/runtime route/UI/auto-bind/scheduler/Drive. Toàn lộ trình đã được cho làm nhưng chưa hoàn tất; nghiệm thu native và hai thiết bị còn mở.
+682 nối replica với nguồn qua API nội bộ;683 thêm nhận Trash/Restore/purge/Undo theo nhóm tài liệu. Caller Drive687 ở [drive-sync](drive-sync.md); library không giữ token/network hoặc scheduler. Toàn lộ trình đã được cho làm nhưng chưa hoàn tất; nghiệm thu native và hai thiết bị còn mở.
 
 ## 2. File chính và điểm vào
 
