@@ -1,8 +1,8 @@
-# Google Drive sync — hướng dẫn kỹ thuật702
+# Google Drive sync — hướng dẫn kỹ thuật703
 
 ## 1. Phạm vi
 
-Settings→Đồng bộ dưới Tài khoản dùng Google/Supabase+Drive REST, không connector chat. Manual giữ nguyên; auto698 là trial mặc định OFF/từng máy, không thay consent/owner/merge guards. Tệp gốc OFF vẫn truyền metadata, OCR đã lưu, notes/highlights, progress/lifecycle/web/favorites/learning; chỉ bỏ binary. Thiếu original giữ cả family chờ, không tạo Blob giả/orphan. Settings/auth/cache/drafts/auto-config luôn local; thumbnail URL portable, cache ảnh local.
+Settings→Đồng bộ dưới Tài khoản dùng Google/Supabase+Drive REST, không connector chat. Manual giữ nguyên; auto698 là trial mặc định OFF/từng máy, giữ backend owner/merge guards. Tệp gốc OFF vẫn truyền metadata, OCR đã lưu, notes/highlights, progress/lifecycle/web/favorites/learning; chỉ bỏ binary. Thiếu original giữ cả family chờ, không tạo Blob giả/orphan. Settings/auth/cache/drafts/auto-config luôn local; thumbnail URL portable, cache ảnh local.
 
 ## 2. Điểm vào
 
@@ -11,7 +11,7 @@ Settings→Đồng bộ dưới Tài khoản dùng Google/Supabase+Drive REST, k
 | `background/auth.js` | Identity+appData một OAuth, atomic credentials, token không qua UI. |
 | `background/drive-sync.js` | Manual PREPARE/RUN/CANCEL/ATTACH; internal automatic dùng cùng transport/busy gate. |
 | `background/drive-auto-sync.js` | Alarms, grant local, batching/retry/pause; không OAuth/implicit consent. |
-| `dashboard/drive-sync.js` | Card/consent/manual progress và toggle/status auto qua messages/storage events. |
+| `dashboard/drive-sync.js` | Card/direct-sync/manual progress và toggle/status auto qua messages/storage events. |
 | `core/local-outbox.js` | DIRTY không payload sau transaction complete, không phát khi abort; scheduling lỗi không ảnh hưởng commit. |
 | `background/sync-library.js` | Capture/receive/export/recover/family waiting/conflict. |
 
@@ -19,11 +19,11 @@ Settings→Đồng bộ dưới Tài khoản dùng Google/Supabase+Drive REST, k
 
 ## 3. Luồng và định dạng
 
-691: identity+drive.appdata một lượt, verified email/appData probe trước atomic credentials. Sign-in không bind/upload; logout/disconnect guards giữ. 700 xin access_type=offline, giữ provider refresh nếu có trong KeepitAuth/drive. Gần hết hạn gọi authenticated same-project Edge Function, verify email/appData lại, save với epoch/generation fence/singleflight; không client secret trong extension. Repeat same-account login giữ refresh cũ nếu Google không cấp mới. Cần [triển khai riêng](supabase/DRIVE_REFRESH.md); chưa deploy/grant vẫn reconnect, không gia hạn giả. Đăng xuất không xóa library/remote.
+691: identity+drive.appdata một lượt, verified email/appData trước atomic credentials. Sign-in không bind/upload; logout/disconnect guards giữ. 700 xin access_type=offline, giữ provider refresh nếu có trong KeepitAuth/drive. Gần hết hạn gọi authenticated same-project Edge Function, verify email/appData lại, save với epoch/generation fence/singleflight; không client secret trong extension. Same-account login giữ refresh cũ nếu Google không cấp mới. Cần [triển khai riêng](supabase/DRIVE_REFRESH.md); chưa deploy/grant vẫn reconnect, không gia hạn giả. Đăng xuất không xóa library/remote.
 
-Manual PREPARE kiểm local owner trước network, list namespace, dataset+nonce≤5phút. Adoption unbound hoặc originals ON chưa duyệt cho account/dataset/epoch đòi consent; RUN cần confirmed:true. Bound metadata không hỏi lại. ON thành công mới lưu `keepitDriveFilesConsent` local. RUN kiểm lại nonce/account/scope/list, verify envelopes trước adoption/apply. Fresh cùng deterministic dataset; nhiều dataset/sai chủ failclosed.694 lọc accountId ở cả hai list (escape quote/backslash); response/body owner fences vẫn giữ. Không sửa/nhận/gán lại gói thiếu/khác owner.
+Manual PREPARE kiểm local owner trước network, list namespace, dataset+nonce≤5phút. Adoption unbound hoặc originals ON chưa duyệt cho account/dataset/epoch vẫn đòi RUN confirmed:true ở backend. UI703 coi click Sync now/bật Auto là chấp thuận, chuyển thẳng PREPARE→RUN không mở hộp Đồng bộ ngay; không tự chạy lúc login/mở card. ON thành công mới lưu `keepitDriveFilesConsent` local. RUN kiểm lại nonce/account/scope/list, verify envelopes trước adoption/apply. Fresh cùng deterministic dataset; nhiều dataset/sai chủ failclosed.694 lọc accountId ở cả hai list (escape quote/backslash); response/body owner fences vẫn giữ. Không sửa/nhận/gán lại gói thiếu/khác owner.
 
-Auto: `keepitDriveAutoV1` lưu schema/enabled/accountId/datasetId/datasetEpoch; `keepitDriveAutoStateV1` lưu mode/error/sequence/dirtyAt/nextAt/failures/completedAt. AUTO_STATUS/SET chỉ Dashboard extension đúng sender; DIRTY Dashboard/Documents đúng sender hoặc internal background, không content-site arbitrary. Chỉ bật với bound scope/current identity/Drive access và matching originals consent. Background SET chỉ lên lịch khi đủ điều kiện. UI702 bắt driveConsent lúc bật: tái dùng execute/PREPARE→consent→RUN, kết quả sạch mới SET lại. Hủy/lỗi/conflict/blocked giữ OFF; đã duyệt bật trực tiếp. Khóa controls khi chờ, không autoOAuth/đổi account.
+Auto: `keepitDriveAutoV1` lưu schema/enabled/accountId/datasetId/datasetEpoch; `keepitDriveAutoStateV1` lưu mode/error/sequence/dirtyAt/nextAt/failures/completedAt. AUTO_STATUS/SET chỉ Dashboard extension đúng sender; DIRTY Dashboard/Documents đúng sender hoặc internal background, không content-site arbitrary. Chỉ bật với bound scope/current identity/Drive access và matching originals consent. Background SET chỉ lên lịch khi đủ điều kiện. UI703 bắt driveConsent lúc bật: tái dùng execute/PREPARE→RUN với approval từ thao tác bật, kết quả sạch mới SET lại, không hộp hỏi lại. Lỗi/conflict/blocked giữ OFF; đã duyệt bật trực tiếp. Khóa controls khi chờ, không autoOAuth/đổi account.
 
 DIRTY gom30giây, tối đa120giây từ edit đầu; sau upload tự động có minimum gap120giây để giảm số gói mới; sequence giữ edit trong lượt để lên lượt tiếp. FOREGROUND từ Dashboard/Documents visible+focused kiểm trên mở/quay lại và heartbeat30s. Scheduler rate-limit bền theo lastAttemptAt/completedAt30s, chỉ accelerate clean scheduled; không dirty/retry/pause/initial enable hoặc thêm consent. Alarm periodic2phút nền/dự phòng missed wake. One-shot theo deadline bền vững; mọi worker load/startup dựng lại missing alarms, không mở network ngay.701 rút deadline poll sạch cũ còn tối đa2phút; giữ nguyên dirty/retry deadlines. Thời gian thực do browser/sleep quyết định, đóng browser không chạy. Chỉ một flight scheduler và busy gate transport, giữ gate xuyên prepare+run; proposal manual chưa hết hạn được ưu tiên. Auto chỉ bound, requiresConsent=false, RUN confirmed:false, không auto adopt/duyệt originals.
 
@@ -33,7 +33,7 @@ Mạng/rate retry1/2/4/8/16/32/60phút, tối đa60; edit không rút ngắn bac
 
 Delta chỉ events/binary chưa trên cloud; hydrate bổ sung document event/descriptor. Không-change không upload. 700 exchange(packets) capture/receive/apply/export cùng source snapshot/locks; checkpoint sau commit; retry/restart idempotent. ATTACH chỉ Dashboard/Documents/documentId hợp lệ, bound/current, local-only replay; không OAuth/network/upload, lỗi không undo import. Original exact-hash mới attach; repair689 giữ genuine conflicts, không xóa history. [Library](sync-library.md).
 
-699 UI chọn latest manual/auto completedAt, bảo vệ stale fetch bằng autoRevision; running/retry/paused/dirty/waiting không bị success cũ che. Dot semantic ok xanh, attention/busy vàng, lỗi đỏ, neutral xám; palette chung sáng-tối.702 chỉ thêm orchestration lúc bật, không đổi transport/guards.
+699 UI chọn latest manual/auto completedAt, bảo vệ stale fetch bằng autoRevision; running/retry/paused/dirty/waiting không bị success cũ che. Dot semantic ok xanh, attention/busy vàng, lỗi đỏ, neutral xám; palette chung sáng-tối.703 bỏ riêng hộp xác nhận sync, giữ Connect/Disconnect và Google OAuth, không đổi transport/guards.
 
 ## 4. Giới hạn
 
@@ -43,4 +43,4 @@ Delta chỉ events/binary chưa trên cloud; hydrate bổ sung document event/de
 
 Giới thiệu→Xuất log format2/appVersion/ring200, export không clear. Drive PREPARE/RUN stage/reason/outcome/HTTP/counters/timing, thêm boolean automatic698; scheduler preflight lỗi cũng log an toàn. Không token/email/ID/hash/content/URL/stack. Sanitizer kép; logger lỗi không đổi outcome.693 owner-mismatch và694 query filter giữ tại history.
 
-QA698: VM clock/alarms scheduler; production transport/auth/IDB/WebLocks trên hai HTTP origins+mock REST; UI1512/390 sáng-tối en/vi/ko; fault/retry/reload/concurrent conflicts/consent/account fences và manual regressions tại PROJECT. Không native unpacked/Google/MV3 termination/Firefox/ảnh/crop4×; simulated alarm deadlines không chứng minh chạy đúng giờ trên browser thật. User xác nhận manual694 hai profiles, auto698 và UI699 cơ bản.700 cần nghiệm thu Google refresh sau deploy, active/sleep timing và native regression; mocks không thay deploy.
+QA698: VM clock/alarms scheduler; production transport/auth/IDB/WebLocks trên hai HTTP origins+mock REST; UI1512/390 sáng-tối en/vi/ko; fault/retry/reload/concurrent conflicts/consent/account fences và manual regressions tại PROJECT. Chưa native unpacked/Google/MV3/Firefox/ảnh/crop4×; simulated alarm deadlines không chứng minh chạy đúng giờ trên browser thật. User xác nhận manual694 hai profiles, auto698 và UI699 cơ bản.700 cần nghiệm thu Google refresh sau deploy, active/sleep timing và native regression; mocks không thay deploy.
