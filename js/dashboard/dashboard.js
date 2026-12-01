@@ -731,6 +731,7 @@ async function signInGoogle() {
 }
 async function signOutDemoProfile(reason = "") {
   if (reason === "delete") { toast(t("authProfileReadOnly")); return; }
+  closeMenus();
   globalThis.LHN_SETTINGS_PREVIEWS?.cancelLoginDefaults?.();
   ++authUiGeneration;
   let result;

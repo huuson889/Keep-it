@@ -26,6 +26,8 @@ Auth notification676 dùng runtime `LHN_MESSAGING.onMessage`, giữ `googleAuthB
 
 ## 3. Luồng chính
 
+- Logout723: `signOutDemoProfile()` gọi `closeMenus()` ngay sau guard delete, trước cancel defaults và trước await SIGN_OUT. Auth có thể notify guest trước khi remote logout trả lời; menu phải đã hidden/2avatar aria-expanded=false trong lúc chờ. Giữ close sau success/error notes và luồng Settings/Home hiện có; không tự mở lại menu/Login, chỉ avatar click mới mở. Không đổi auth/session/token/backend/CSS/markup.
+
 1. `load()` lấy settings, favorites, annotations; cập nhật Overview và event snapshot H&N. Dữ liệu thật rỗng phải có empty state, không chèn mẫu.
 2. `setDashboardView()` đổi `overview`, `dictation`, `highlights-notes`, `documents`; route không active dùng `hidden`. Flashcards vẫn là action. `listening` cũ migrate sang `dictation`; lưu last-route/scroll theo tab.
 3. Overview/Dictation dùng viewport cuộn riêng; H&N dùng `#dashboardScroller`. Các route cùng giữ một shared topbar ở shell, topbar riêng trong iframe Tài liệu bị ẩn khi nhúng; khi viewer mở, bridge tin cậy phủ viewport và ẩn bottom nav. Rời route gửi suspend để dừng audio.
