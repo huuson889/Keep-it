@@ -1,8 +1,8 @@
-# Google Drive sync — hướng dẫn kỹ thuật704
+# Google Drive sync — hướng dẫn kỹ thuật705
 
 ## 1. Phạm vi
 
-Settings→Đồng bộ dưới Tài khoản dùng Google/Supabase+Drive REST. Manual giữ nguyên; auto698 là trial mặc định OFF/từng máy, giữ backend owner/merge guards. Tệp gốc OFF vẫn truyền metadata, OCR đã lưu, notes/highlights, progress/lifecycle/web/favorites/learning; chỉ bỏ binary. Thiếu original giữ cả family chờ, không tạo Blob giả/orphan. Settings/auth/cache/drafts/auto-config luôn local; thumbnail URL portable, cache ảnh local.
+Settings→Đồng bộ dưới Tài khoản dùng Google/Supabase+Drive REST. Manual giữ nguyên; auto698 là trial mặc định OFF/từng máy, giữ backend owner/merge guards. Tệp gốc OFF vẫn truyền metadata, OCR đã lưu, notes/highlights, progress/lifecycle/web/favorites/learning; chỉ bỏ binary. Thiếu original giữ cả family chờ, không tạo Blob giả/orphan. Settings/auth/cache/drafts/auto-config/cache ảnh local; thumbnail URL portable.
 
 ## 2. Điểm vào
 
@@ -23,7 +23,9 @@ Settings→Đồng bộ dưới Tài khoản dùng Google/Supabase+Drive REST. M
 
 Manual PREPARE kiểm local owner trước network, list namespace, dataset+nonce≤5phút. Adoption unbound hoặc originals ON chưa duyệt cho account/dataset/epoch vẫn đòi RUN confirmed:true ở backend. UI703 coi click Sync now/bật Auto là chấp thuận, chuyển thẳng PREPARE→RUN không mở hộp Đồng bộ ngay; không tự chạy lúc login/mở card. ON thành công mới lưu `keepitDriveFilesConsent` local. RUN kiểm lại nonce/account/scope/list, verify envelopes trước adoption/apply. Fresh cùng deterministic dataset; nhiều dataset/sai chủ failclosed.694 lọc accountId ở cả hai list (escape quote/backslash); response/body owner fences vẫn giữ. Không sửa/nhận/gán lại gói thiếu/khác owner.
 
-Auto: `keepitDriveAutoV1` lưu schema/enabled/accountId/datasetId/datasetEpoch; `keepitDriveAutoStateV1` lưu mode/error/sequence/dirtyAt/nextAt/failures/completedAt. AUTO_STATUS/SET chỉ Dashboard extension đúng sender; DIRTY Dashboard/Documents đúng sender hoặc internal background, không content-site arbitrary. Chỉ bật với bound scope/current identity/Drive access và matching originals consent. Background SET chỉ lên lịch khi đủ điều kiện. UI703 bắt driveConsent lúc bật: tái dùng execute/PREPARE→RUN với approval từ thao tác bật, kết quả sạch mới SET lại, không hộp hỏi lại. Lỗi/conflict/blocked giữ OFF; đã duyệt bật trực tiếp. UI704 autoRequested hiển thị ON/OFF ngay khi bấm, giữ qua progress/storage renders; finally bỏ pending để theo kết quả thật, auth-change xóa pending. Khóa controls khi chờ; không autoOAuth/đổi account.
+Auto: `keepitDriveAutoV1` lưu schema/enabled/accountId/datasetId/datasetEpoch; `keepitDriveAutoStateV1` lưu mode/error/sequence/dirtyAt/nextAt/failures/completedAt. AUTO_STATUS/SET chỉ Dashboard đúng sender; DIRTY Dashboard/Documents hoặc internal. SET cần bound/current identity/Drive access/matching originals approval. UI tái dùng setAutomatic: driveConsent→execute/PREPARE→RUN→SET lại nếu sạch; lỗi/review giữOFF. autoRequested704 hiển thịON/OFF ngay, giữ qua progress/storage, finally/auth-change xóa pending.
+
+705 đổi originals khi AutoON: UI giữ intentON/khóa controls→SET(false,waitForIdle:true)→lưu preference→setAutomatic(true). Handler đợi flight cũ sau setEnabled(false), ngoài serial queue để flight cleanup không deadlock. Hủy old grant trước đổi preference; backend không tự duyệt originals trong alarm. Approval thiếu chạy execute không dialog, thành công mới resume; lỗi giữOFF/lựa chọn đã lưu, storage lỗi trả lựa chọn trước. AutoOFF chỉ lưu preference, khôngtransfer. Không OAuth/đổi owner/guard bypass.
 
 DIRTY gom30giây, tối đa120giây từ edit đầu; sau upload tự động có minimum gap120giây để giảm số gói mới; sequence giữ edit trong lượt để lên lượt tiếp. FOREGROUND từ Dashboard/Documents visible+focused kiểm trên mở/quay lại và heartbeat30s. Scheduler rate-limit bền theo lastAttemptAt/completedAt30s, chỉ accelerate clean scheduled; không dirty/retry/pause/initial enable hoặc thêm consent. Alarm periodic2phút nền/dự phòng missed wake. One-shot theo deadline bền vững; mọi worker load/startup dựng lại missing alarms, không mở network ngay.701 rút deadline poll sạch cũ còn tối đa2phút; giữ nguyên dirty/retry deadlines. Thời gian thực do browser/sleep quyết định, đóng browser không chạy. Chỉ một flight scheduler và busy gate transport, giữ gate xuyên prepare+run; proposal manual chưa hết hạn được ưu tiên. Auto chỉ bound, requiresConsent=false, RUN confirmed:false, không auto adopt/duyệt originals.
 
@@ -37,7 +39,7 @@ Delta chỉ events/binary mới; hydrate document event/descriptor. Không-chang
 
 ## 4. Giới hạn
 
-1000events/8MiB JSON/128MiB originals,64MiB/file; envelope≤138MiB/header≤9MiB,≤256remote packets/512MiB/lượt, request90s. Source snapshot chỉ một lần/lượt Drive, Blob hash WeakMap theo đúng Blob bất biến; thay Blob vẫn hash lại, không cache theo ID/size. Tránh một export lặp khi không hydrate. Vẫn full-history RAM, có thể chạm cap: pause chứ không compaction/cleanup. Gap upload chỉ giảm phát sinh, không giảm số gói đã có. Chưa chunk/full conflict UI/E2EE/account partition/subscription. OFF vẫn tải mixed envelope mới để đọc metadata. PREPARE/RUN list riêng để race-check. Keepalive chỉ trong transfer, không giữ worker chạy liên tục. Nên có backup local riêng.
+1000events/8MiB JSON/128MiB originals,64MiB/file; envelope≤138MiB/header≤9MiB,≤256remote packets/512MiB/lượt, request90s. Source snapshot chỉ một lần/lượt Drive, Blob hash WeakMap theo đúng Blob bất biến; thay Blob vẫn hash lại, không cache theo ID/size. Tránh một export lặp khi không hydrate. Vẫn full-history RAM, có thể chạm cap: pause chứ không compaction/cleanup. Gap upload chỉ giảm phát sinh, không giảm số gói đã có. Chưa chunk/full conflict UI/E2EE/account partition/subscription. OFF vẫn tải mixed envelope mới để đọc metadata. PREPARE/RUN list riêng để race-check. Keepalive chỉ trong transfer, không giữ worker chạy liên tục. Giữ backup riêng.
 
 ## 5. Xác minh
 

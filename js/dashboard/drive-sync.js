@@ -125,20 +125,20 @@
       try{if(await consent('settingsDriveDemoDisconnect',[t('driveDisconnectHelp')],'settingsDriveDemoDisconnect')){await send('KEEPIT_AUTH_DRIVE_DISCONNECT');connected=false;email='';status='driveReady';vars={};}}
       catch(e){error(e);}finally{busy=false;render();}
     };
+    async function setAutomatic(enabled,waitForIdle=false){
+      try{auto=await send('KEEPIT_DRIVE_AUTO_SET',{enabled,...(waitForIdle?{waitForIdle:true}:{})});}
+      catch(e){
+        if(!enabled||e.code!=='driveConsent')throw e;
+        // A fresh install or new originals preference needs the user-requested setup.
+        const initial=await execute();
+        if(!initial||initial.conflicts||initial.blocked)return;
+        auto=await send('KEEPIT_DRIVE_AUTO_SET',{enabled:true});
+      }
+      autoRevision++;
+    }
     $('settingsDriveAuto').onchange=async()=>{
       if(autoBusy||busy)return;revision++;const enabled=$('settingsDriveAuto').checked;autoRequested=enabled;autoBusy=true;render();
-      try{
-        try{auto=await send('KEEPIT_DRIVE_AUTO_SET',{enabled});}
-        catch(e){
-          if(!enabled||e.code!=='driveConsent')throw e;
-          // A fresh install or new originals preference needs setup, not a dead end.
-          // Reuse the user-requested transfer; enable only after a clean result.
-          const initial=await execute();
-          if(!initial||initial.conflicts||initial.blocked)return;
-          auto=await send('KEEPIT_DRIVE_AUTO_SET',{enabled:true});
-        }
-        autoRevision++;
-      }
+      try{await setAutomatic(enabled);}
       catch(e){error(e);hooks.toast?.(t(e.code||'driveFailed',{code:e.code||''}));}
       finally{autoRequested=null;autoBusy=false;render();}
     };
@@ -153,8 +153,16 @@
       }
     });
     $('settingsDriveFiles').onchange=async()=>{
-      filesTouched=true;includeFiles=$('settingsDriveFiles').checked;
-      try{await browser.storage.local.set({keepitDriveIncludeFiles:includeFiles});}catch(e){includeFiles=false;error(e);}render();
+      if(autoBusy||busy)return;
+      const previous=includeFiles,resume=auto.enabled===true;let saved=false;
+      filesTouched=true;includeFiles=$('settingsDriveFiles').checked;revision++;autoBusy=true;autoRequested=resume?true:null;render();
+      try{
+        // Fence old scheduled/in-flight work before changing its originals preference.
+        if(resume)await setAutomatic(false,true);
+        await browser.storage.local.set({keepitDriveIncludeFiles:includeFiles});saved=true;
+        if(resume)await setAutomatic(true);
+      }catch(e){if(!saved)includeFiles=previous;error(e);}
+      finally{autoRequested=null;autoBusy=false;render();}
     };
     LHN_MESSAGING.onMessage.addListener((message,sender)=>{
       if(message?.type==='KEEPIT_DRIVE_PROGRESS'){

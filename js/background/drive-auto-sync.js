@@ -113,7 +113,11 @@
       if(message.type==='KEEPIT_DRIVE_AUTO_STATUS')return {ok:true,...publicState(await serial(read))};
       if(message.type==='KEEPIT_DRIVE_FOREGROUND'){await foreground();return {ok:true};}
       if(message.type==='KEEPIT_DRIVE_DIRTY'){await dirty();return {ok:true};}
-      return await setEnabled(message.enabled);
+      const result=await setEnabled(message.enabled);
+      // Dashboard originals reconfiguration must wait for the fenced old transfer.
+      // Wait outside the serial queue so the flight can finish its state cleanup.
+      if(message.enabled===false&&message.waitForIdle===true&&flight)await flight;
+      return result;
     }catch(error){return {ok:false,error:error.authCode||error.code||'driveFailed'};}
   }
   browser.alarms?.onAlarm.addListener(alarm=>{if([DUE,POLL].includes(alarm.name))void run().catch(()=>{});});
