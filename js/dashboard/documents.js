@@ -22,11 +22,11 @@ function notifyParent(open){if(parent!==window)parent.postMessage({type:'KEEPIT_
 // Khi nhúng trong Dashboard, toast dùng chung toast của Dashboard (cùng kiểu/vị trí/Hoàn tác + Ctrl+Z).
 let toastRunSeq=0;const toastRuns=new Map();
 function toast(message,action){if(EMBEDDED&&parent!==window){const id=action?++toastRunSeq:0;if(action)toastRuns.set(id,action.run);try{parent.postMessage({type:'KEEPIT_DOCUMENTS_TOAST',message:String(message??''),action:action?{label:action.label,id}:null},location.origin);}catch{}return;}const el=$('#toast');el.textContent=message;el.classList.toggle('hasAction',!!action);if(action){const b=document.createElement('button');b.type='button';b.className='toastAction';b.textContent=action.label;b.onclick=()=>{el.classList.remove('show','hasAction');clearTimeout(toast.timer);void action.run();};el.append(b);try{if(parent!==window)parent.KeepitUndo?.register(action.run,action.label);}catch{}}el.style.top=$('#viewer').classList.contains('show')?($('#stage').getBoundingClientRect().top+12)+'px':'';el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show','hasAction'),action?6000:2200);}
-// Opening progress uses Login's native host dialog, never the library iframe's vh.
-const opening=$('#openWrap'),openingHome=document.createComment('document-opening-home');
-opening.before(openingHome);
-let openingContext=null,openingWanted=false;
-const openingField=id=>opening.querySelector(id);
+// Progress and errors share Login's native host dialog, never the library iframe's vh.
+const opening=$('#openWrap'),errorDialog=$('#errWrap'),dialogHomes=new Map(),dialogContexts=new Map();
+for(const dialog of [opening,errorDialog]){const home=document.createComment('document-dialog-home');dialog.before(home);dialogHomes.set(dialog,home);}
+let openingWanted=false;
+const openingField=id=>opening.querySelector(id),errorField=id=>errorDialog.querySelector(id);
 function documentDialogHost(){
  try{if(EMBEDDED&&parent.document.getElementById('dashboardDocumentsFrame')?.contentWindow===window)return parent;}catch{}
  return window;
@@ -36,40 +36,57 @@ function localizeOpening(){
  opening.style.setProperty('--document-open-green',getComputedStyle(document.documentElement).getPropertyValue('--green'));
  for(const el of opening.querySelectorAll('[data-doc-label]'))el.textContent=t(el.dataset.docLabel);
 }
-function closeOpening(){
- const context=openingContext;if(!context)return;openingContext=null;
- if(opening.open)opening.close();context.host.LHN_SHEET?.detach(opening);
+function localizeError(){
+ errorDialog.classList.toggle('is-dark',document.documentElement.classList.contains('dark'));
+ errorDialog.style.setProperty('--document-dialog-green',getComputedStyle(document.documentElement).getPropertyValue('--green'));
+ for(const el of errorDialog.querySelectorAll('[data-doc-label]'))el.textContent=t(el.dataset.docLabel);
+ errorField('#errOk span').textContent=t(errorField('#errModal').classList.contains('pdfAccessModal')?'pdfAccessAction':'understood');
+}
+function closeDocumentDialog(dialog){
+ const context=dialogContexts.get(dialog);if(!context)return;dialogContexts.delete(dialog);
+ if(dialog.open)dialog.close();context.host.LHN_SHEET?.detach(dialog);
  for(const [el,property,value,priority]of context.overflow){if(value)el.style.setProperty(property,value,priority);else el.style.removeProperty(property);}
- openingHome.after(opening);
+ dialogHomes.get(dialog).after(dialog);
  if(context.focus?.isConnected)context.focus.focus({preventScroll:true});
 }
-function openOpening(){
- if(opening.open)return;
+function openDocumentDialog(dialog,close,focus){
+ if(dialog.open)return;
  const host=documentDialogHost(),doc=host.document;
  const targets=[doc.documentElement,doc.body,doc.getElementById('dashboardScroller')].filter(Boolean);
  const overflow=targets.flatMap(el=>['overflow-x','overflow-y'].map(property=>[el,property,el.style.getPropertyValue(property),el.style.getPropertyPriority(property)]));
- openingContext={host,overflow,focus:document.activeElement};
+ dialogContexts.set(dialog,{host,overflow,focus:document.activeElement});
  for(const [el,property]of overflow)el.style.setProperty(property,'hidden','important');
- localizeOpening();openingField('#oIco').style.color=getComputedStyle(openingField('#oIco')).getPropertyValue('--file-solid');doc.body.append(opening);
- host.LHN_SHEET?.attach(opening,{isOpen:()=>opening.open,close:cancelOpening,drag:false});
- try{opening.showModal();host.LHN_SHEET?.sync();openingField('#oCancel').focus({preventScroll:true});}
- catch(error){closeOpening();throw error;}
+ doc.body.append(dialog);
+ host.LHN_SHEET?.attach(dialog,{isOpen:()=>dialog.open,close,drag:false});
+ try{dialog.showModal();host.LHN_SHEET?.sync();focus.focus({preventScroll:true});}
+ catch(error){closeDocumentDialog(dialog);throw error;}
 }
+const closeOpening=()=>closeDocumentDialog(opening);
+function openOpening(){localizeOpening();openingField('#oIco').style.color=getComputedStyle(openingField('#oIco')).getPropertyValue('--file-solid');openDocumentDialog(opening,cancelOpening,openingField('#oCancel'));}
+function openErrorDialog(){localizeError();openDocumentDialog(errorDialog,()=>showModal('#errWrap',false),errorField('#errOk'));}
+const documentModalOpen=()=>errorDialog.classList.contains('show')||!!$('.modalWrap.show');
 function showModal(id,on){
  if(id==='#openWrap'){
   openingWanted=on;opening.classList.toggle('show',on);
-  if(on&&!$('.modalWrap.show'))openOpening();else closeOpening();return;
+  if(on&&!documentModalOpen())openOpening();else closeOpening();return;
  }
- // Password/error controls in the document must remain usable while progress waits.
- if(on)closeOpening();$(id).classList.toggle('show',on);
- if(!on&&openingWanted&&!$('.modalWrap.show'))openOpening();
+ if(id==='#errWrap'){
+  errorDialog.classList.toggle('show',on);
+  if(on){closeOpening();if(!$('.modalWrap.show'))openErrorDialog();}
+  else{clearTimeout(pdfAccessWatchTimer);pdfAccessWatchId++;pdfAccessOpening=false;closeDocumentDialog(errorDialog);if(openingWanted&&!$('.modalWrap.show'))openOpening();}
+  return;
+ }
+ // Local password controls suspend native dialogs so their input remains usable.
+ if(on){closeOpening();closeDocumentDialog(errorDialog);}$(id).classList.toggle('show',on);
+ if(!on&&!$('.modalWrap.show')){if(errorDialog.classList.contains('show'))openErrorDialog();else if(openingWanted)openOpening();}
 }
 function cancelOpening(){++importCycle;showModal('#openWrap',false);finishPassword(null);}
 opening.addEventListener('cancel',event=>{event.preventDefault();cancelOpening();});
-addEventListener('pagehide',()=>{if(openingWanted)cancelOpening();else closeOpening();});
+errorDialog.addEventListener('cancel',event=>{event.preventDefault();showModal('#errWrap',false);});
+addEventListener('pagehide',()=>{clearTimeout(pdfAccessWatchTimer);pdfAccessWatchId++;errorDialog.classList.remove('show');closeDocumentDialog(errorDialog);if(openingWanted)cancelOpening();else closeOpening();});
 function errorMessage(error){const value=String(error?.message||error||'');if(/cancel/i.test(value))return '';if(/ArchiveLimit/.test(value))return t('archiveLimit');if(/PageLimit/.test(value))return t('pageLimit');if(/DatabaseBlocked/.test(value))return t('dbBlocked');if(/quota|storage|database|indexeddb/i.test(value))return t('storageFailed');return t('badFile');}
-function showError(error,name=''){const message=errorMessage(error);if(!message)return;$('#errModal').classList.remove('pdfAccessModal');$('#errAccessSteps').hidden=true;$('#errChoose').hidden=true;$('#errOk').classList.remove('btnP');$('#errOk').classList.add('btnG');$('#errOk span').textContent=t('understood');$('#errHint').hidden=false;$('#errTitle').textContent=t('error');$('#errMsg').textContent=name?name+' — '+message:message;$('#errHint').textContent=t('fileLimit');showModal('#errWrap',true);}
-function showPdfFallback(fileAccess=false){const modal=$('#errModal');modal.classList.toggle('pdfAccessModal',fileAccess);$('#errTitle').textContent=t(fileAccess?'pdfFileAccessTitle':'pdfOpenFailedTitle');$('#errMsg').textContent=t(fileAccess?'pdfFileAccessMessage':'pdfOpenFailedMessage');$('#errAccessSteps').hidden=!fileAccess;$('#errHint').hidden=true;$('#errHint').textContent='';$('#errChoose').hidden=false;$('#errChoose').classList.toggle('btnG',fileAccess);$('#errChoose').classList.toggle('btnP',!fileAccess);$('#errOk').classList.toggle('btnP',fileAccess);$('#errOk').classList.toggle('btnG',!fileAccess);$('#errOk span').textContent=t(fileAccess?'pdfAccessAction':'understood');showModal('#errWrap',true);}
+function showError(error,name=''){const message=errorMessage(error);if(!message)return;errorField('#errModal').classList.remove('pdfAccessModal');errorField('#errAccessSteps').hidden=true;errorField('#errChoose').hidden=true;errorField('#errOk').classList.remove('profile-auth-submit');errorField('#errOk').classList.add('profile-google-button');errorField('#errOk span').textContent=t('understood');errorField('#errHint').hidden=false;errorField('#errTitle').textContent=t('error');errorField('#errMsg').textContent=name?name+' — '+message:message;errorField('#errHint').textContent=t('fileLimit');showModal('#errWrap',true);}
+function showPdfFallback(fileAccess=false){const modal=errorField('#errModal');modal.classList.toggle('pdfAccessModal',fileAccess);errorField('#errTitle').textContent=t(fileAccess?'pdfFileAccessTitle':'pdfOpenFailedTitle');errorField('#errMsg').textContent=t(fileAccess?'pdfFileAccessMessage':'pdfOpenFailedMessage');errorField('#errAccessSteps').hidden=!fileAccess;errorField('#errHint').hidden=true;errorField('#errHint').textContent='';errorField('#errChoose').hidden=false;errorField('#errChoose').classList.toggle('profile-google-button',fileAccess);errorField('#errChoose').classList.toggle('profile-auth-submit',!fileAccess);errorField('#errOk').classList.toggle('profile-auth-submit',fileAccess);errorField('#errOk').classList.toggle('profile-google-button',!fileAccess);errorField('#errOk span').textContent=t(fileAccess?'pdfAccessAction':'understood');showModal('#errWrap',true);}
 // A library iframe is taller than the visible Dashboard. Consent belongs to
 // the host's native top layer, not to that iframe's content-sized viewport.
 const restoreTemplate=$('#restoreTemplate');
@@ -108,12 +125,12 @@ function askRestore(meta){
 }
 addEventListener('pagehide',()=>finishRestorePrompt(false));
 let pdfAccessWatchId=0,pdfAccessWatchTimer=0,pdfAccessOpening=false,pdfAccessCheckPending=false;
-async function checkPdfAccessPermission(watchId){if(watchId!==pdfAccessWatchId||pdfAccessCheckPending||!$('#errModal').classList.contains('pdfAccessModal'))return;pdfAccessCheckPending=true;let allowed=false;try{if(typeof api.extension?.isAllowedFileSchemeAccess==='function')allowed=await api.extension.isAllowedFileSchemeAccess();}catch{}pdfAccessCheckPending=false;if(allowed){clearTimeout(pdfAccessWatchTimer);pdfAccessWatchId++;pdfAccessOpening=false;showModal('#errWrap',false);return;}if(watchId===pdfAccessWatchId){clearTimeout(pdfAccessWatchTimer);pdfAccessWatchTimer=setTimeout(()=>void checkPdfAccessPermission(watchId),1000);}}
+async function checkPdfAccessPermission(watchId){if(watchId!==pdfAccessWatchId||pdfAccessCheckPending||!errorField('#errModal').classList.contains('pdfAccessModal'))return;pdfAccessCheckPending=true;let allowed=false;try{if(typeof api.extension?.isAllowedFileSchemeAccess==='function')allowed=await api.extension.isAllowedFileSchemeAccess();}catch{}pdfAccessCheckPending=false;if(watchId!==pdfAccessWatchId)return;if(allowed){clearTimeout(pdfAccessWatchTimer);pdfAccessWatchId++;pdfAccessOpening=false;showModal('#errWrap',false);return;}if(watchId===pdfAccessWatchId){clearTimeout(pdfAccessWatchTimer);pdfAccessWatchTimer=setTimeout(()=>void checkPdfAccessPermission(watchId),1000);}}
 function watchPdfAccessPermission(){clearTimeout(pdfAccessWatchTimer);const watchId=++pdfAccessWatchId;void checkPdfAccessPermission(watchId);}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&pdfAccessWatchId)void checkPdfAccessPermission(pdfAccessWatchId);});
-$('#errOk').onclick=async()=>{if(!$('#errModal').classList.contains('pdfAccessModal')){showModal('#errWrap',false);return;}if(pdfAccessOpening)return;pdfAccessOpening=true;try{await api.tabs.create({url:`chrome://extensions/?id=${encodeURIComponent(api.runtime.id)}`});watchPdfAccessPermission();}catch{pdfAccessOpening=false;toast(t('pdfAccessOpenFailed'));}};$('#errChoose').onclick=()=>{showModal('#errWrap',false);$('#file').click();};
+errorField('#errOk').onclick=async()=>{if(!errorField('#errModal').classList.contains('pdfAccessModal')){showModal('#errWrap',false);return;}if(pdfAccessOpening)return;pdfAccessOpening=true;try{await api.tabs.create({url:`chrome://extensions/?id=${encodeURIComponent(api.runtime.id)}`});watchPdfAccessPermission();}catch{pdfAccessOpening=false;toast(t('pdfAccessOpenFailed'));}};errorField('#errChoose').onclick=()=>{showModal('#errWrap',false);$('#file').click();};
 async function savePanelPrefs(){try{await api.storage.local.set({[PREF_KEY]:{...panelPrefs,flow:lastFlow}});}catch{toast(t('storageFailed'));}}
-function localize(){localizeRestorePrompt();localizeOpening();document.documentElement.lang=lang;document.title='Keepit — '+t('title');for(const el of $$('[data-doc-label]'))el.textContent=t(el.dataset.docLabel);for(const [attr,key]of[['title','docTitle'],['aria-label','docAria'],['placeholder','docPlaceholder']]){const selector='[data-'+key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+']';for(const el of $$(selector))el.setAttribute(attr,t(el.dataset[key]));}if(V.doc)$('#vType').innerHTML=fileLabel(V.doc.type,true);$('#q').placeholder=t('search');$('#sort option[value="recent"]').textContent=t('recent');$('#sort option[value="name"]').textContent=t('sortName');$('#sort option[value="progress"]').textContent=t('progress');$('#vBack').setAttribute('aria-label',t('back')+' Keepit');updateDocLabels();updateTranslationControls();updateFullscreenButton();}
+function localize(){localizeRestorePrompt();localizeOpening();document.documentElement.lang=lang;document.title='Keepit — '+t('title');for(const el of $$('[data-doc-label]'))el.textContent=t(el.dataset.docLabel);for(const [attr,key]of[['title','docTitle'],['aria-label','docAria'],['placeholder','docPlaceholder']]){const selector='[data-'+key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+']';for(const el of $$(selector))el.setAttribute(attr,t(el.dataset[key]));}if(V.doc)$('#vType').innerHTML=fileLabel(V.doc.type,true);$('#q').placeholder=t('search');$('#sort option[value="recent"]').textContent=t('recent');$('#sort option[value="name"]').textContent=t('sortName');$('#sort option[value="progress"]').textContent=t('progress');$('#vBack').setAttribute('aria-label',t('back')+' Keepit');updateDocLabels();updateTranslationControls();updateFullscreenButton();localizeError();}
 async function syncSettings(){const data=await api.storage.local.get('lhnSettings');settings={...LHN_CONFIG.DEFAULT_SETTINGS,...(data.lhnSettings||{})};lang=LHN_LANGUAGES.languageFor(settings);const dark=settings.sidebarTheme==='dark'||(!['light','dark'].includes(settings.sidebarTheme)&&matchMedia('(prefers-color-scheme:dark)').matches);document.documentElement.classList.toggle('dark',dark);for(const sel of['#vThemeIco','#libraryTheme svg'])$(sel).innerHTML=ICON[dark?'sun':'moon'];localize();if(V.doc){applyTools();paintPanels();if(settings.translateEnabled===false){V.tools.delete('translate');if(V.panel==='translation')V.panel=null;paintPanels();$('#viewer').classList.remove('translate');}}renderLibrary();syncWordClassLegend();}
 async function toggleTheme(){const data=await api.storage.local.get('lhnSettings');await api.storage.local.set({lhnSettings:{...(data.lhnSettings||{}),sidebarTheme:document.documentElement.classList.contains('dark')?'light':'dark'}});await syncSettings();}
 $('#vTheme').onclick=$('#libraryTheme').onclick=()=>void toggleTheme();
@@ -211,8 +228,8 @@ async function importFiles(files){
  try{
   for(const file of [...files]){
    if(cycle!==importCycle)break;
-   const type=kindOf(file.name)||kindByMime(file.type);if(!type){outcome.error=outcome.error||'unsupported';showError(new Error('unsupported'),file.name);$('#errMsg').textContent=t('unsupported');continue;}
-   if(!file.size||file.size>(type==='image'?30:50)*MB){outcome.error=outcome.error||'fileLimit';showError(new Error('fileLimit'),file.name);$('#errMsg').textContent=t('fileLimit');continue;}
+   const type=kindOf(file.name)||kindByMime(file.type);if(!type){outcome.error=outcome.error||'unsupported';showError(new Error('unsupported'),file.name);errorField('#errMsg').textContent=t('unsupported');continue;}
+   if(!file.size||file.size>(type==='image'?30:50)*MB){outcome.error=outcome.error||'fileLimit';showError(new Error('fileLimit'),file.name);errorField('#errMsg').textContent=t('fileLimit');continue;}
    let engine=null;try{
     const id=await Store.fingerprint(file);check();const old=await Store.get('meta',id);check();if(old){first||=id;outcome.skipped++;continue;}
     importNote({phase:'start',name:file.name,bytes:file.size,kind:type});
@@ -414,7 +431,7 @@ function flushZoomPulse(){
   applyZoom(next,{clientX:pulse.x,clientY:pulse.y});
 }
 $('#stage').addEventListener('wheel', event => {
-  if(!(event.ctrlKey||event.metaKey)||event.altKey||!V.doc||V.mode!=='orig'||$('.modalWrap.show, .document-open-dialog[open]'))return;
+  if(!(event.ctrlKey||event.metaKey)||event.altKey||!V.doc||V.mode!=='orig'||documentModalOpen()||opening.open)return;
   event.preventDefault();
   if(!event.deltaY)return;
   /* Pinch trackpad/cảm ứng: |deltaY| nhỏ và dày → 1 px ≈ 1% (đúng tỉ lệ ngón tay, không kẹp).
@@ -434,7 +451,7 @@ $('#stage').addEventListener('wheel', event => {
   const dist=touches=>Math.hypot(touches[0].clientX-touches[1].clientX,touches[0].clientY-touches[1].clientY);
   const mid=touches=>({clientX:(touches[0].clientX+touches[1].clientX)/2,clientY:(touches[0].clientY+touches[1].clientY)/2});
   $('#stage').addEventListener('touchstart', event => {
-    if(event.touches.length!==2||!V.doc||V.mode!=='orig'||$('.modalWrap.show, .document-open-dialog[open]')){pinch=null;return;}
+    if(event.touches.length!==2||!V.doc||V.mode!=='orig'||documentModalOpen()||opening.open){pinch=null;return;}
     pinch={base:zoomPercent(),distance:Math.max(1,dist(event.touches))};
   },{passive:true});
   $('#stage').addEventListener('touchmove', event => {
@@ -448,7 +465,7 @@ $('#stage').addEventListener('wheel', event => {
 })();
 document.addEventListener('keydown', event => {
   if(!(event.ctrlKey||event.metaKey)||event.altKey||event.shiftKey||event.isComposing)return;
-  if(!$('#viewer').classList.contains('show')||!V.doc||V.mode!=='orig'||$('.modalWrap.show, .document-open-dialog[open]'))return;
+  if(!$('#viewer').classList.contains('show')||!V.doc||V.mode!=='orig'||documentModalOpen()||opening.open)return;
   if(event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[id^="lhn-"],[data-lhn-bilingual-ui]'))return;
   const key=event.key;
   if(key!=='='&&key!=='+'&&key!=='-'&&key!=='_'&&key!=='0')return;
@@ -1037,7 +1054,7 @@ globalThis.LHN_BAR_HOOKS=Object.freeze({...keepitBarHooks,openMainSheet:(fromRec
 
 $('#stage').addEventListener('pointerdown',e=>{if(!isFacing())return;const frame=e.target.closest('.pageFrame[data-page]');if(frame&&+frame.dataset.page!==V.page)setActivePage(+frame.dataset.page);},{passive:true});
 $('#viewer').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b||b.disabled)return;setMore(false,false);if(b.dataset.t==='notes'){void openNativeNotes();return;}if(b.dataset.t==='ai'){void LHN_CONTENT_TOOLS.askAI();return;}if(b.dataset.t==='tts'){void runViewerAction('read');return;}if(b.dataset.t==='wc'){void toggleWordClass().catch(()=>toast(t('wcError')));return;}if(b.dataset.t==='translate')runViewerAction('translate');});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.fullscreenElement){e.preventDefault();void document.exitFullscreen();return;}if(['ArrowLeft','ArrowRight'].includes(e.key)&&$('#viewer').classList.contains('show')&&V.doc&&!e.defaultPrevented&&!e.isComposing&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&$('#vMorePanel').hidden&&!$('.modalWrap.show, .document-open-dialog[open]')&&!e.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="separator"],[role="slider"],[role="spinbutton"],[id^="lhn-"],[data-lhn-bilingual-ui]')){e.preventDefault();navigateStep(e.key==='ArrowRight'?1:-1);wakePager();return;}if(e.key==='Escape'&&!$('#vMorePanel').hidden){e.preventDefault();setMore(false);return;}if(e.key!=='Escape'||e.target.closest('input,textarea,[id^="lhn-"],[data-lhn-bilingual-ui]')||$('.modalWrap.show, .document-open-dialog[open]'))return;if($('#viewer').classList.contains('show')){if(V.panel)setPanel(V.panel);else void closeViewer();}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.fullscreenElement){e.preventDefault();void document.exitFullscreen();return;}if(['ArrowLeft','ArrowRight'].includes(e.key)&&$('#viewer').classList.contains('show')&&V.doc&&!e.defaultPrevented&&!e.isComposing&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&$('#vMorePanel').hidden&&!documentModalOpen()&&!opening.open&&!e.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="separator"],[role="slider"],[role="spinbutton"],[id^="lhn-"],[data-lhn-bilingual-ui]')){e.preventDefault();navigateStep(e.key==='ArrowRight'?1:-1);wakePager();return;}if(e.key==='Escape'&&!$('#vMorePanel').hidden){e.preventDefault();setMore(false);return;}if(e.key!=='Escape'||e.target.closest('input,textarea,[id^="lhn-"],[data-lhn-bilingual-ui]')||documentModalOpen()||opening.open)return;if($('#viewer').classList.contains('show')){if(V.panel)setPanel(V.panel);else void closeViewer();}});
 
 /* v3.5.520: gọi hiệu ứng hiện dần của Dashboard (định nghĩa duy nhất ở css/shared/dashboard-reveal.css)
    cho 3 khối lớn của thư viện. Gỡ class → ép tính lại → gắn lại, nên mỗi lần mở tab là chạy lại một lần. */

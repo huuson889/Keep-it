@@ -1018,6 +1018,19 @@
   .document-restore-actions { display: flex; justify-content: flex-end; gap: 8px; }
   .document-restore-dialog .document-restore-actions button { width: auto; min-width: 64px; }
 
+  /* File errors/permission guidance use Login's host card and existing tokens. */
+  .document-error-dialog [hidden] { display: none !important; }
+  .document-error-dialog .profile-auth-body { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; grid-template-rows: auto; }
+  .document-error-dialog #errMsg { margin: 0; color: var(--au-mu); font-size: 13.5px; overflow-wrap: anywhere; }
+  .document-error-dialog .hint, .document-error-dialog .pdfAccessStep { padding: 9px 11px; border: 1px solid var(--au-field-line); border-radius: 11px; background: var(--au-field); color: var(--au-mu); font-size: 12.5px; }
+  .document-error-dialog .document-error-icon { width: 40px; height: 40px; margin: 0 auto 10px; display: grid; place-items: center; border-radius: 12px; background: color-mix(in srgb, var(--au-err) 9%, transparent); color: var(--au-err); }
+  .document-error-dialog .document-error-icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .document-error-dialog .pdfAccessModal .document-error-icon { color: var(--document-dialog-green); background: color-mix(in srgb, var(--document-dialog-green) 9%, transparent); }
+  .document-error-dialog .pdfAccessSteps { display: grid; gap: 8px; }
+  .document-error-dialog .pdfAccessStep { display: flex; align-items: center; gap: 10px; }
+  .document-error-dialog .accessNum { flex: none; color: var(--document-dialog-green); font-weight: 700; }
+  .document-error-dialog .document-restore-actions button { width: auto; min-width: 64px; }
+
   /* Import progress shares Login's viewport/card placement; no iframe vh/scroll offset. */
   .document-open-dialog .document-opening-content { padding: 18px; }
   .document-open-dialog .mHead { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; min-width: 0; }
