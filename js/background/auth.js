@@ -159,7 +159,7 @@
       const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
       if (epoch !== generation || flow.settled) throw fail('authCancelled');
       const url = new URL(BASE + '/auth/v1/authorize');
-      for (const [key,value] of Object.entries({ provider:'google', redirect_to:redirect, code_challenge:challenge, code_challenge_method:'s256', scopes:'openid email profile https://www.googleapis.com/auth/drive.appdata', access_type:'offline', prompt:driveIdentity ? 'consent select_account' : 'select_account' })) url.searchParams.set(key,value);
+      for (const [key,value] of Object.entries({ provider:'google', redirect_to:redirect, code_challenge:challenge, code_challenge_method:'s256', scopes:'openid email profile https://www.googleapis.com/auth/drive.appdata', access_type:'offline', prompt:'consent select_account' })) url.searchParams.set(key,value);
       await browser.tabs.update(flow.tabId, { url:url.href });
       const callbackURL = await returned;
       const result = await completeLogin(callbackURL, redirect, verifier, epoch, driveIdentity, driveStamp);
@@ -284,13 +284,16 @@
     });
     writeQueue = job; return job;
   }
+  async function logDriveRefresh(outcome,reason,httpStatus){
+    try{await globalThis.LHN_ERROR_LOGGER?.append({component:'background',severity:outcome==='ok'?'info':'error',code:'sync.drive',diagnostic:{operation:'refresh',stage:'access',outcome,reason,...(httpStatus?{httpStatus}:{})}});}catch{}
+  }
   async function driveAccess() {
     await status();
     const who = await localIdentity(), stamp = driveGeneration;
     if (!who) throw fail('scope-signed-out');
     const value = await transaction('readonly', store => store.get('drive'));
     if (!isIdentityCurrent(who) || stamp !== driveGeneration) throw fail('authCancelled');
-    if (!value) throw fail('driveExpired');
+    if (!value) {await logDriveRefresh('driveExpired','auth.drive-missing');throw fail('driveExpired');}
     if (value.accountId !== who.accountId) throw fail('driveAccount');
     if (value.expires <= Date.now()+120000 && value.refresh) {
       if (!driveRefreshFlight || driveRefreshFlight.stamp!==stamp || driveRefreshFlight.epoch!==who.sessionEpoch) {
@@ -300,7 +303,7 @@
       }
       return driveRefreshFlight.task;
     }
-    if (value.expires <= Date.now()) throw fail('driveExpired');
+    if (value.expires <= Date.now()) {await logDriveRefresh('driveExpired','auth.refresh-missing');throw fail('driveExpired');}
     const {refresh,...access}=value;
     return { ...access, identity:who, stamp };
   }
@@ -308,6 +311,7 @@
     const expected={...who,driveStamp:stamp};
     const current=()=>{if(stamp!==driveGeneration||!isIdentityCurrent(who))throw fail('authCancelled');};
     const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),20000);
+    let reason='auth.refresh-network',httpStatus=0;
     try {
       const session=await read();current();
       if(session?.profile?.id!==who.accountId)throw fail('driveAccount');
@@ -317,16 +321,17 @@
         headers:{apikey:KEY,'Content-Type':'application/json',Authorization:'Bearer '+session.access},
         body:JSON.stringify({refresh_token:value.refresh})
       });
-      current();
+      current();httpStatus=response.status;reason='auth.refresh-http';
       if(!response.ok)throw fail([400,401,403,404].includes(response.status)?'driveExpired':'driveNetwork');
-      const data=await response.json();
+      reason='auth.refresh-response';const data=await response.json();
       if(typeof data?.access_token!=='string'||!data.access_token||!Number.isFinite(data.expires_in)||data.expires_in<300||data.expires_in>86400)throw fail('drivePermission');
-      const fresh=await verifiedDrive({provider_token:data.access_token,provider_refresh_token:typeof data.refresh_token==='string'&&data.refresh_token?data.refresh_token:value.refresh},session);
+      reason='auth.refresh-verify';const fresh=await verifiedDrive({provider_token:data.access_token,provider_refresh_token:typeof data.refresh_token==='string'&&data.refresh_token?data.refresh_token:value.refresh},session);
       // Conservative real lifetime, never an artificial extension of the old token.
       fresh.expires=Date.now()+Math.min(3000000,(data.expires_in-120)*1000);
       current();await saveDrive(fresh,expected);current();
+      await logDriveRefresh('ok','auth.refresh-ok',httpStatus);current();
       const {refresh,...access}=fresh;return {...access,identity:who,stamp};
-    } catch(error) {current();throw error.authCode?error:fail('driveNetwork');}
+    } catch(error) {current();const failure=error.authCode?error:fail('driveNetwork');await logDriveRefresh(failure.authCode,reason,httpStatus);throw failure;}
     finally {clearTimeout(timer);}
   }
   async function forgetDrive(access) {
@@ -366,6 +371,11 @@
           flight.finally(() => { if (loginFlight === flight) loginFlight = null; }).catch(() => {});
         } else { void focusPopup(popupFlow); }
         value = await loginFlight;
+      }
+      // Verified access (including silent refresh/status) can resume an access-only pause.
+      // Never enables a new/disabled library or clears data/owner/conflict pauses.
+      if(value?.connected&&['KEEPIT_AUTH_GOOGLE','KEEPIT_AUTH_DRIVE_CONNECT','KEEPIT_AUTH_DRIVE_STATUS'].includes(message.type)){
+        try{await globalThis.KeepitDriveAuto?.recoverAccess(message.type!=='KEEPIT_AUTH_DRIVE_STATUS');}catch{}
       }
       return { ok:true, ...value };
     } catch (error) { return { ok:false, error:error.authCode || 'authFailed', ...(error.authCode === 'authRedirect' ? { redirect:browser.identity.getRedirectURL() } : {}) }; }

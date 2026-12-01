@@ -36,10 +36,10 @@
 
   function safeDiagnostic(value) {
     if (!value || typeof value !== "object") return null;
-    const operations = ["prepare", "run"];
+    const operations = ["prepare", "run", "refresh"];
     const stages = ["access", "listing", "checkpoint", "downloading", "decoding", "dependencies", "binding", "receiving", "exporting", "delta", "encoding", "uploading"];
-    const reasons = ["list.response", "list.row", "envelope.size", "envelope.hash", "header.length", "header.json", "header.fields", "dependency.fields", "packet.hash", "binary.fields", "binary.descriptor", "binary.hash", "envelope.trailing", "list.duplicate", "dependency.missing", "dependency.cycle", "delta.original", "input.files", "upload.response"];
-    const outcomes = ["ok", "driveFormat", "driveExpired", "driveQuota", "driveRate", "drivePermission", "driveNetwork", "driveDataset", "driveLimit", "driveConsent", "driveFailed", "scope-account-mismatch", "scope-signed-out"];
+    const reasons = ["list.response", "list.row", "envelope.size", "envelope.hash", "header.length", "header.json", "header.fields", "dependency.fields", "packet.hash", "binary.fields", "binary.descriptor", "binary.hash", "envelope.trailing", "list.duplicate", "dependency.missing", "dependency.cycle", "delta.original", "input.files", "upload.response", "auth.drive-missing", "auth.refresh-missing", "auth.refresh-http", "auth.refresh-network", "auth.refresh-response", "auth.refresh-verify", "auth.refresh-ok"];
+    const outcomes = ["ok", "driveFormat", "driveExpired", "driveQuota", "driveRate", "drivePermission", "driveNetwork", "driveDataset", "driveLimit", "driveConsent", "driveFailed", "scope-account-mismatch", "scope-signed-out", "authExpired", "authCancelled", "driveAccount"];
     if (!operations.includes(value.operation) || !stages.includes(value.stage)) return null;
     const clean = { operation:value.operation, stage:value.stage, outcome:outcomes.includes(value.outcome) ? value.outcome : "other" };
     if (reasons.includes(value.reason)) clean.reason = value.reason;

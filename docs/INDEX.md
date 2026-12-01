@@ -9,7 +9,7 @@
 | [Ask AI](modules/ask-ai.md) | AI panel ChatGPT/Gemini/Claude: providers, panel, script trong trang AI, background service | Sửa AI panel, chọn provider, route/mapping, prompt/Send hoặc Alt+X/Hỏi AI. |
 | [Background](modules/background.md) | Service worker, runtime router, IndexedDB annotations, usage, TTS | Sửa router message, annotation storage, usage hoặc TTS. |
 | [Content](modules/content.md) | Tương tác trang: highlight, note, Sidebar trang, selection, restore | Sửa luồng website, DOM observer, sidebar trang hoặc annotation UI. |
-| [Drive sync](drive-sync.md) | Auto opt-in705: originals change→drain/setup/resume; toggle hiển thị ngay, không hỏi lại; foreground30s/background2min; authenticated provider refresh server prerequisite; owner/delta/consent | Sửa Connect/Sync now/account check/transport. |
+| [Drive sync](drive-sync.md) | Drive707: offline-consent/refresh diagnostics/access recovery; originals drain/setup/resume, toggle tức thì, không hỏi lại; foreground30s/background2min, owner/delta/consent | Sửa Connect/Sync now/account check/transport. |
 | [Nhận vào thư viện](sync-library.md) | receiveMany692 batch/checkpoint forwarding; causal repair Word/import conflict cũ, waiting/exact-import/thumbnail, family saga/DB6; caller Drive riêng | Sửa mapping/receive/retry/anti-echo giữa replica và kho nguồn. |
 | [Nhận gói/merge thử nghiệm](sync-inbox.md) | Replica IDB/ledger692 durable, causal conflict/recovery; deferred binary opt-in, không live apply | Sửa incoming schema/merge/history/retry trong hai kho giả lập. |
 | [Portable batch/ACK](sync-batch.md) | Allowlisted source snapshots, binary dependencies, durable offer/hash và ACKrevision680; không transport | Sửa serializer/source snapshot/receipt hoặc nối transport tương lai. |

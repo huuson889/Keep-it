@@ -104,6 +104,17 @@
     })();
     flight=task;try{return await task;}finally{if(flight===task)flight=null;}
   }
+  async function recoverAccess(reconnected=false){
+    // Let an old auth-fenced transfer finish before inspecting its final pause.
+    if(flight)await flight;
+    return serial(async()=>{
+      const {config,state,includeFiles}=await read();
+      if(!valid(config)||state.mode!=='paused'||!['driveExpired','authExpired','authCancelled',...(reconnected===true?['drivePermission']:[])].includes(state.error))return;
+      const stamp=generation;await eligibility(config,includeFiles);if(stamp!==generation)return;
+      const next={...state,mode:'scheduled',error:null,failures:0,nextAt:Math.max(Date.now()+QUIET,state.lastUploadAt?state.lastUploadAt+UPLOAD_GAP:0)};
+      await save(next);await arm(next);
+    });
+  }
   async function handle(message,sender){
     if(!['KEEPIT_DRIVE_AUTO_STATUS','KEEPIT_DRIVE_AUTO_SET','KEEPIT_DRIVE_DIRTY','KEEPIT_DRIVE_FOREGROUND'].includes(message?.type))return;
     const page=sender?.url?.split(/[?#]/,1)[0];
@@ -128,7 +139,7 @@
     else if(changes.keepitDriveIncludeFiles)void dirty().catch(()=>{});
   });
   browser.runtime.onStartup?.addListener(()=>void restore().catch(()=>{}));
-  globalThis.KeepitDriveAuto=Object.freeze({handle,dirty,foreground,restore,run,stop:()=>setEnabled(false)});
+  globalThis.KeepitDriveAuto=Object.freeze({handle,dirty,foreground,restore,run,recoverAccess,stop:()=>setEnabled(false)});
   // Reconstruct missing alarms after every worker load; never start network work here.
   void restore().catch(()=>{});
 })();

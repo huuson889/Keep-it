@@ -1,4 +1,4 @@
-# Triển khai làm mới quyền Drive (700)
+# Triển khai làm mới quyền Drive (707)
 
 Chỉ cập nhật ZIP **chưa đủ**: extension dùng endpoint `https://drpfvxmcxgwlfpotnebh.supabase.co/functions/v1/drive-token-refresh`. Agent chưa triển khai hay cấu hình tài khoản thật. Không chạy `supabase-schema.sql`: luồng Drive không dùng SQL sync.
 
@@ -27,10 +27,10 @@ CLI thay thế: chép entry vào `supabase/functions/drive-token-refresh/index.t
 
 ## 3. Cấp offline grant một lần trên từng profile
 
-1. Nạp bản700, vẫn giữ dữ liệu hiện có. Không reset/reinstall/xóa Drive.
-2. Trong Đồng bộ, ngắt kết nối Drive rồi kết nối lại bằng **đúng tài khoản hiện tại** để đi qua consent. Việc ngắt chỉ xóa credential cục bộ; không xóa thư viện/gói. Đăng nhập thường cũng xin `access_type=offline`, nhưng Google không luôn cấp lại refresh token nếu grant cũ đã có.
+1. Nạp bản707, vẫn giữ dữ liệu hiện có. Không reset/reinstall/xóa Drive.
+2. Trong Đồng bộ, nếu hết quyền/thiếu offlinegrant hãy bấm **Kết nối lại** bằng **đúng tài khoản hiện tại** và cấp quyền Google một lần. Không cần ngắt trước: ngắt kết nối chủ động sẽ tắt Auto (sau đó cần tự bật lại nếu muốn). Việc ngắt chỉ xóa credential cục bộ; không xóa thư viện/gói. 707 cả đăng nhập thường và reconnect đều xin `access_type=offline` + `prompt=consent select_account`; trước707 đăng nhập thường chỉselect_account nên grant lặp có thể không trả refresh token. Chỉ mở Google khi người dùng bấm, không background OAuth.
 3. Google phải trả `provider_refresh_token` từ OAuth PKCE. Token chỉ lưu trong `KeepitAuth/credentials`, không storage.local/UI/export. Nếu Google không trả token, manual fallback vẫn còn, không giả vờ đã bật refresh.
-4. Chạy Đồng bộ ngay. Nếu auto đang paused, sau khi manual thành công hãy tắt/bật auto như trước.
+4. Auto đã bật nhưng paused do access sẽ tự resume sau reconnect/status hợp lệ, không cần Đồng bộ ngay/tắt-bật; kiểm đúng scope/approval. Không tự bật AutoOFF hay bỏ pause dữ liệu/xung đột. Có thể dùng Đồng bộ ngay để kiểm tra thủ công nếu muốn.
 
 Không cần đổi redirect/manifest key hoặc Supabase site URL. Không thu hồi Google grant hàng loạt; điều đó có thể ảnh hưởng các máy khác.
 
@@ -40,7 +40,7 @@ Không cần đổi redirect/manifest key hoặc Supabase site URL. Không thu h
 - Sau lần consent trên, dùng bình thường hơn50phút rồi Đồng bộ ngay: không xuất hiện popup, đồng bộ vẫn thành công; kiểm tra Edge Function chỉ có status/latency, không log request/response body.
 - Thử logout/disconnect trong lúc refresh: callback muộn không được khôi phục token. Thử Google grant revoked: yêu cầu reconnect, giữ dữ liệu.
 - Kiểm tra hai profile cùng tài khoản và profile sai tài khoản; endpoint cũng kiểm email Google/Drive khớp user Supabase.
-- `Giới thiệu → Xuất log` giữ nguyên; không có credential. Không chụp/gửi Network request body hoặc IDB credentials.
+- `Giới thiệu → Xuất log` thêm operation `refresh`, stage `access`: reason `auth.refresh-missing` (hết hạn, không offline token), `auth.drive-missing` (không credential), `auth.refresh-http` + status của relay, `auth.refresh-network`, `auth.refresh-response`, `auth.refresh-verify`, `auth.refresh-ok`. Chỉ enum/status, không body/token/email/URL. Không thể suy chính xác lỗi secret/grant từ một HTTP400; không gửi secret để chẩn đoán. Không chụp/gửi Network request body hoặc IDB credentials.
 
 Function dùng timeout15s, client20s; mạng/5xx retry theo scheduler, grant sai/hết hạn yêu cầu reconnect. Endpoint chưa deploy404 vẫn giữ credential cũ nhưng báo cần kết nối lại. Google Testing mode có thể làm offline grant hết hạn khoảng7ngày; user/admin revocation hoặc chính sách cũng làm mất hiệu lực. Không đảm bảo quyền vĩnh viễn, không thay hạn giả.
 
