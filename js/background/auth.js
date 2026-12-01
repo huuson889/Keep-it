@@ -3,6 +3,8 @@
   const BASE = 'https://drpfvxmcxgwlfpotnebh.supabase.co';
   const KEY = 'sb_publishable_76Ao67snoLxIvvarO5PNqA_2nK3QRbV';
   const DB = 'KeepitAuth', STORE = 'credentials';
+  // Admin confirmed SQL, Edge deployment and Secrets; see docs/supabase/DRIVE_CONNECTION.md.
+  const CLOUD_DRIVE_CONNECTION = true;
   let identityEpoch = crypto.randomUUID(), identityBlocked = false, driveGeneration = 0;
   let generation = 0, loginFlight = null, refreshFlight = null, driveRefreshFlight = null, writeQueue = Promise.resolve(), popupFlow = null;
   const fail = code => Object.assign(new Error(code), { authCode:code });
@@ -143,7 +145,7 @@
   if(!useLoginTab())browser.windows?.onRemoved?.addListener(windowId => {
     if (popupFlow?.windowId === windowId) popupFlow.finish(fail('authCancelled'));
   });
-  async function login(parentWindowId, driveIdentity = null) {
+  async function login(parentWindowId, driveIdentity = null, consentAccount = null) {
     logLogin('start','pending',{reconnect:!!driveIdentity});
     const mobileTab=useLoginTab();
     if (!browser.identity?.getRedirectURL || !browser.tabs?.update || !browser.webNavigation || (mobileTab ? !browser.tabs?.create||!browser.tabs?.get||!browser.tabs?.remove : !browser.windows?.create||!browser.windows?.get||!browser.windows?.remove)) {logLogin('start','authUnsupported');throw fail('authUnsupported');}
@@ -208,12 +210,12 @@
       const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
       if (epoch !== generation || flow.settled) throw fail('authCancelled');
       const url = new URL(BASE + '/auth/v1/authorize');
-      for (const [key,value] of Object.entries({ provider:'google', redirect_to:redirect, code_challenge:challenge, code_challenge_method:'s256', scopes:'openid email profile https://www.googleapis.com/auth/drive.appdata', access_type:'offline', prompt:'consent select_account' })) url.searchParams.set(key,value);
+      for (const [key,value] of Object.entries({ provider:'google', redirect_to:redirect, code_challenge:challenge, code_challenge_method:'s256', scopes:'openid email profile https://www.googleapis.com/auth/drive.appdata', access_type:'offline', prompt:!CLOUD_DRIVE_CONNECTION||consentAccount?'consent select_account':'select_account' })) url.searchParams.set(key,value);
       loginStage(flow,'authorize');
       await browser.tabs.update(flow.tabId, { url:url.href });
       flow.stage='callback';
       const callbackURL = await returned;
-      const result = await completeLogin(callbackURL, redirect, verifier, epoch, driveIdentity, driveStamp, flow);
+      const result = await completeLogin(callbackURL, redirect, verifier, epoch, driveIdentity, driveStamp, flow, consentAccount);
       if (epoch !== generation) throw fail('authCancelled');
       logLogin('complete','ok',{reconnect:flow.reconnect});
       return result;
@@ -255,22 +257,33 @@
     } catch (error) { throw error.authCode ? error : fail('driveNetwork'); }
     finally { clearTimeout(timer); }
   }
-  async function completeLogin(returned, redirect, verifier, epoch, driveIdentity, driveStamp, flow) {
+  async function completeLogin(returned, redirect, verifier, epoch, driveIdentity, driveStamp, flow, consentAccount) {
     if (epoch !== generation) throw fail('authCancelled');
     const code = callbackCode(returned, redirect);
     loginStage(flow,'exchange');
     const data = await request('token?grant_type=pkce', { auth_code:code, code_verifier:verifier });
     const session = await verifiedSession(data, flow);
+    if (consentAccount && session.profile.id !== consentAccount) throw fail('driveAccount');
     if (driveIdentity && (driveIdentity.driveStamp !== driveGeneration || !isIdentityCurrent(driveIdentity) || session.profile.id !== driveIdentity.accountId || !data.provider_token)) throw fail('driveAccount');
     loginStage(flow,'drive');
-    const value = await verifiedDrive(data, session);
+    let value = await verifiedDrive(data, session);
     if (!value.refresh) {
       // Google often omits refresh_token on a repeat login. Preserve only the
       // already-verified same-account grant; never inherit across users/disconnect.
       const prior=await transaction('readonly',store=>store.get('drive'));
       if(prior?.accountId===value.accountId&&prior.email===value.email&&typeof prior.refresh==='string'&&prior.refresh)value.refresh=prior.refresh;
     }
-    logLogin('drive','ok',{reconnect:flow.reconnect,hasRefreshToken:!!value.refresh});
+    if (CLOUD_DRIVE_CONNECTION) {
+      try {
+        value = await cloudDriveWithGrant(session, value.refresh);
+      } catch (error) {
+        // Retry consent at most once, only after a verified missing/invalid grant.
+        // Never convert network/config/auth failures into a Google permission prompt.
+        if (error.authCode === 'driveExpired' && !consentAccount) throw Object.assign(fail('driveGrantRequired'), { accountId:session.profile.id });
+        throw error;
+      }
+    }
+    logLogin('drive','ok',{reconnect:flow.reconnect,hasRefreshToken:CLOUD_DRIVE_CONNECTION||!!value.refresh});
     loginStage(flow,'persist');
     if (epoch !== generation || driveStamp !== driveGeneration) throw fail('authCancelled');
     if (driveIdentity) {
@@ -305,6 +318,52 @@
       refreshFlight = refresh; refresh.finally(() => { if (refreshFlight === refresh) refreshFlight = null; }).catch(() => {});
     }
     return refreshFlight;
+  }
+  async function loginWithConnection(parentWindowId, driveIdentity = null) {
+    const epoch = generation, stamp = driveGeneration;
+    try { return await login(parentWindowId, driveIdentity); }
+    catch (error) {
+      if (!CLOUD_DRIVE_CONNECTION || error.authCode !== 'driveGrantRequired') throw error;
+      if (epoch !== generation || stamp !== driveGeneration) throw fail('authCancelled');
+      return login(parentWindowId, driveIdentity, error.accountId);
+    }
+  }
+  async function cloudDriveWithGrant(session, refresh) {
+    // Another device may already hold a newer valid server grant. Never overwrite
+    // it with an older local token or force consent because that local token died.
+    try { return await cloudDrive(session,'access'); }
+    catch (error) {
+      if (error.authCode !== 'driveExpired' || !refresh) throw error;
+      return cloudDrive(session,'store',refresh);
+    }
+  }
+  async function cloudDrive(session, action, refresh) {
+    const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 22000);
+    try {
+      const response = await fetch(BASE+'/functions/v1/drive-connection', {
+        method:'POST', credentials:'omit', cache:'no-store', redirect:'error', signal:abort.signal,
+        headers:{apikey:KEY, 'Content-Type':'application/json', Authorization:'Bearer '+session.access},
+        body:JSON.stringify({action, ...(action === 'store' ? {refresh_token:refresh} : {})})
+      });
+      // Only the authenticated endpoint's explicit missing-grant response may request consent.
+      if (!response.ok) {
+        if (response.status === 428) {
+          const body = await response.json();
+          if (body?.error === 'grant_required') throw fail('driveExpired');
+        }
+        throw fail([401,403].includes(response.status) ? 'drivePermission' : 'driveNetwork');
+      }
+      const data = await response.json();
+      if (action === 'disconnect') {
+        if (data?.connected !== false || typeof data.revoked !== 'boolean') throw fail('driveNetwork');
+        return data;
+      }
+      if (typeof data?.access_token !== 'string' || !data.access_token || !Number.isFinite(data.expires_in) || data.expires_in < 300 || data.expires_in > 86400) throw fail('drivePermission');
+      const value = await verifiedDrive({provider_token:data.access_token}, session);
+      value.expires = Date.now()+Math.min(3000000,(data.expires_in-120)*1000);
+      return value; // Never persist/return a provider refresh token in cloud mode.
+    } catch (error) { throw error.authCode ? error : fail('driveNetwork'); }
+    finally { clearTimeout(timer); }
   }
   async function logout() {
     identityBlocked = true;
@@ -351,7 +410,7 @@
     if (!isIdentityCurrent(who) || stamp !== driveGeneration) throw fail('authCancelled');
     if (!value) {await logDriveRefresh('driveExpired','auth.drive-missing');throw fail('driveExpired');}
     if (value.accountId !== who.accountId) throw fail('driveAccount');
-    if (value.expires <= Date.now()+120000 && value.refresh) {
+    if ((CLOUD_DRIVE_CONNECTION && value.refresh) || (value.expires <= Date.now()+120000 && (CLOUD_DRIVE_CONNECTION || value.refresh))) {
       if (!driveRefreshFlight || driveRefreshFlight.stamp!==stamp || driveRefreshFlight.epoch!==who.sessionEpoch) {
         const task=refreshDrive(value,who,stamp);
         const flight={stamp,epoch:who.sessionEpoch,task};driveRefreshFlight=flight;
@@ -371,6 +430,13 @@
     try {
       const session=await read();current();
       if(session?.profile?.id!==who.accountId)throw fail('driveAccount');
+      if (CLOUD_DRIVE_CONNECTION) {
+        reason='auth.refresh-http';
+        const fresh=await cloudDriveWithGrant(session,value.refresh);
+        current(); await saveDrive(fresh,expected); current();
+        await logDriveRefresh('ok','auth.refresh-ok'); current();
+        return {...fresh,identity:who,stamp};
+      }
       // Same-project authenticated relay; no Google client secret in this bundle.
       const response=await fetch(BASE+'/functions/v1/drive-token-refresh',{
         method:'POST',credentials:'omit',cache:'no-store',redirect:'error',signal:abort.signal,
@@ -417,13 +483,25 @@
         try { const access = await driveAccess(); value = { connected:true, email:access.email, expires:access.expires }; }
         catch (error) { value = { connected:false, reason:error.authCode || 'driveExpired' }; }
       }
-      else if (message.type === 'KEEPIT_AUTH_DRIVE_DISCONNECT') { driveGeneration++; await saveDrive(null); value = { connected:false }; }
+      else if (message.type === 'KEEPIT_AUTH_DRIVE_DISCONNECT') {
+        await status();
+        const who = await localIdentity(), session = who ? await read() : null;
+        if (!who || session?.profile?.id !== who.accountId || !isIdentityCurrent(who)) throw fail('scope-signed-out');
+        const stamp = ++driveGeneration;
+        // Clear locally before network, with an identity fence; never delete a later login.
+        await saveDrive(null, {...who,driveStamp:stamp});
+        if (CLOUD_DRIVE_CONNECTION) {
+          try { await globalThis.KeepitDriveAuto?.stop(); } catch {}
+        }
+        value = CLOUD_DRIVE_CONNECTION ? await cloudDrive(session,'disconnect') : {connected:false};
+        if (!isIdentityCurrent(who) || stamp !== driveGeneration) throw fail('authCancelled');
+      }
       else if (message.type === 'KEEPIT_AUTH_DRIVE_CONNECT') {
         if (loginFlight) throw fail('driveBusy');
         const flight = (async () => {
           await status();
           const who = await localIdentity(); if (!who) throw fail('scope-signed-out');
-          return login(sender.tab?.windowId, { ...who, driveStamp:driveGeneration });
+          return loginWithConnection(sender.tab?.windowId, { ...who, driveStamp:driveGeneration });
         })();
         loginFlight = flight;
         try { value = await flight; } finally { if (loginFlight === flight) loginFlight = null; }
@@ -433,7 +511,7 @@
       else if (message.type === 'KEEPIT_AUTH_SIGN_OUT') value = await logout();
       else {
         if (!loginFlight) {
-          const flight = login(sender.tab?.windowId); loginFlight = flight;
+          const flight = loginWithConnection(sender.tab?.windowId); loginFlight = flight;
           flight.finally(() => { if (loginFlight === flight) loginFlight = null; }).catch(() => {});
         } else { void focusPopup(popupFlow); }
         value = await loginFlight;

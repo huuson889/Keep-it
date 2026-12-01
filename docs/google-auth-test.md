@@ -1,6 +1,12 @@
-# Google Auth — Account entry718, login defaults714, Android tab710 và test handoff
+# Google Auth — vault720 enabled, Account entry718 và login defaults714
 
 The user confirmed real Google login and persistence after Dashboard reload on666 after correcting the Google provider secret in Supabase. Build668 keeps667’s fixed identity and replaces launchWebAuthFlow with a requested520×680 browser popup and owned-tab callback interception; it needs on-device acceptance. Existing Account/auth HTML and CSS are reused. The popup starts as about:blank before crypto/network, then opens Supabase→Google; it is not an embedded Google page or a separate hosted login website. On671 email/password/register UI and handlers remain in source but are hidden/inert; a directly dispatched old submit still reports not connected; Drive simulation is disabled. Account remote edit/delete controls are disabled rather than falsely saving a local-only change.
+
+## Kết nối lâu dài (720 enabled)
+- [Deploy SQL/Edge/secrets và bật cờ](supabase/DRIVE_CONNECTION.md). Source ZIP720 flag ON sau user xác nhận deploy SQL/secrets/Edge + ảnh43 JWT OFF. QA720 nạp auth.js đúng source, không thay cờ; OAuth/transport vẫn synthetic. Không có runtime toggle production. Agent không thao tác Supabase; chưa independently nghiệm thu hosted.
+- Thử first grant/migrate707; logout/relogin và profile mới cùng account không ép consent; account khác không kế thừa grant. Khi missing/Google invalid_grant428 mới retry consent một lần, không loop, không đổi account giữa hai lượt. Mạng/config/DB/404/429/5xx không kích hoạt consent. Refresh/status không mở Google.
+- Ngắt kết nối chặn local/Auto ngay, tombstone server trước revoke; callback refresh/store muộn phải bị CAS/generation fence. Lỗi mạng không báo server đã ngắt thành công; revoke false không báo đã thu hồi Google. Kiểm role anon/authenticated không đọc vault/RPC, key/service role không nằm trong extension/messages/log/export.
+- QA719 WebCrypto và PostgreSQL WASM + exact RPC đã chạy; Auth/Google/HTTP transport vẫn mock. Chưa hosted Supabase/Deno/Google/native. Nghiệm thu thật >50phút và hai thiết bị, Production OAuth, cấp quyền/mất quyền; không reset/reinstall.
 
 ## Lối vào Tài khoản / Đăng nhập (718)
 - Thanh Thêm avatar/login và Home Login dùng `OPEN_DASHBOARD_ACCOUNT`. Chờ đọc phiên; signed → Account, guest → chỉ Auth, không Settings ở sau. Generic Settings và menu Hồ sơ cá nhân giữ hành vi Settings rõ ràng.

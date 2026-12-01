@@ -1,6 +1,8 @@
-# Google Drive sync — hướng dẫn kỹ thuật714
+# Google Drive sync — hướng dẫn kỹ thuật720
 
 ## 1. Phạm vi
+
+720 bật [vault grant Supabase](supabase/DRIVE_CONNECTION.md) sau user xác nhận SQL/secrets/Edge/JWT OFF; chưa independently nghiệm thu backend/Google thật. Edge giữ refresh mã hóa theo verified Google sub/owner; client chỉ access ngắn hạn, logout giữ grant, disconnect xóa/revoke. Không đổi PREPARE/RUN, scope/owner/library/Auto714 hay payload.
 
 Settings→Đồng bộ dưới Tài khoản dùng Google/Supabase+Drive REST. Manual giữ nguyên; 714 mỗi Google login thành công bật Auto+originals, kể cả trước OFF; vẫn giữ backend owner/merge guards. Tệp gốc OFF vẫn truyền metadata, OCR đã lưu, notes/highlights, progress/lifecycle/web/favorites/learning; chỉ bỏ binary. Thiếu original giữ cả family chờ, không tạo Blob giả/orphan. Settings/auth/cache/drafts/auto-config/cache ảnh local; thumbnail URL portable.
 

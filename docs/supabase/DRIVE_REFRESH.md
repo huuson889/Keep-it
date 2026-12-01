@@ -1,5 +1,7 @@
 # Triển khai làm mới quyền Drive (707)
 
+> 719 bổ sung [kho grant lâu dài](DRIVE_CONNECTION.md) riêng;720 đã bật sau user xác nhận deploy. Hướng dẫn này mô tả endpoint stateless707 vẫn phục vụ bản chưa bật vault; không chạy SQL cloud cũ hoặc xóa function này khi chuyển đổi.
+
 Chỉ cập nhật ZIP **chưa đủ**: extension dùng endpoint `https://drpfvxmcxgwlfpotnebh.supabase.co/functions/v1/drive-token-refresh`. Agent chưa triển khai hay cấu hình tài khoản thật. Không chạy `supabase-schema.sql`: luồng Drive không dùng SQL sync.
 
 ## 1. Chuẩn bị
