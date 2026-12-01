@@ -9,10 +9,11 @@ The interface is available in English, Vietnamese, and Korean, will extend more 
 ## Features
 
 ### Account shortcuts
+- Home menu items now remain clickable with mouse/touch pointer sequences; clicks inside its closed ShadowRoot no longer dismiss the menu before the action runs. Clicking elsewhere still closes it.
 - Home and Dashboard share the same avatar/account menu. Home includes the avatar at the right of its header; the tools menu shows your initial/avatar after sign-in and opens Account when selected.
 - The Sync menu opens Sync settings directly without the redundant Drive explanation toast. Login, logout and synchronization still use the existing account/data guards.
 
-### Google Drive sync — test build3.5.716
+### Google Drive sync — test build3.5.717
 - Google sign-in/sign-up now requests basic identity and Keepit's private Drive `appDataFolder` access in **one OAuth flow**, without a checkbox or a second Connect step after a successful grant. The same-account token and actual appData permission are checked before the session and Drive credential are saved atomically. Each successful Google sign-in now turns on Automatic sync and original-file sync, even if you previously turned them off, and starts the existing initial setup/transfer without another confirmation. Account, dataset and conflict guards still apply; a library bound to another account is never reassigned. Existing sessions without Drive access can use Connect/reconnect; no silent background permission request is made.
 - Open **Settings → Sync**, directly below **Account**. Local export/import and Google Drive controls remain together. Build696 uses the matching sync-arrows icon, places Documents last in Tools, and groups Reset settings/About under General without a separate Data heading. Both Dashboard avatars open the same account menu. Its icons follow Settings, Documents shares the sidebar icon, and Sign out is red.
 - Press **Sync now** to start directly, without a second confirmation dialog. The click authorizes setup and transfer using the displayed account and selected original-file preference. First sync links the unbound local library to this account/dataset; a bound library cannot be silently reassigned. Local learning data remains visible after sign-out.

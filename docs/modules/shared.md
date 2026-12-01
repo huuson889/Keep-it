@@ -22,6 +22,9 @@ Helper chung: selection, sheets, theme, font, search, favicon, thumbnail; Reader
 
 ## 3. Luồng chính
 
+- 717 pointer fix: Home root kín retarget pointerdown ở document thành `#keepit-home`, path ngoài không chứa menu/nút. Classify internal events tại ShadowRoot; document bỏ qua path chứa root.host và chỉ dismiss ngoài host. Root vẫn dismiss vùng Home ngoài menu/nút. Cả root/document pointerdown listeners được detach khi render lại. Không preventDefault/stopPropagation/delay hoặc thay click/action/router/auth/CSS. Không dùng `.click()` đơn lẻ làm bằng chứng pointer hoạt động; regression phải đi qua pointerdown/up/click (mouse/touch) và thao tác browser trusted.
+
+
 - 716: Dashboard thay hai mount bằng `markup()/trigger()` trước dashboard.js; Home dùng cùng hàm trong ShadowRoot, stylesheet cục bộ dùng chung. `render(root,profile,t)` giữ một danh sách mục, identity, guest/signed visibility; plan() chỉ vẽ badge theo USAGE_STATUS, không quyết định entitlement. Registry icons.profile giữ nguyên cả keys/gesture SVG. Dashboard controller/settings/sync/plan vẫn là nguồn hành động.
 - Home status/logout chỉ từ URL extension chính xác, không gọi Google/Drive connect. Status không hook afterLogin; logout dùng Auth thật và scheduler.stop hiện có. Các mục mở Dashboard Settings allowlist account/appearance/shortcuts/backup/about, cùng tab mới/cũ; Login mở luồng Account thật. Mở menu chỉ đọc trạng thái, không Sync/opt-in. Refresh có revision/dispose và listener cleanup khi đổi ngôn ngữ/theme; Escape/outside/resize/scroll/blur đóng.
 - Thanh Thêm chỉ lấy KEEPIT_AUTH_PROFILE_VIEW: tên/username từ session còn hạn, không email/accountID/token; mở/visible đọc lại, không refresh mạng và không ghi storage. Avatar initial/data-image dùng chung helper; text escape, ảnh chỉ data:image allowlist. Thiếu ảnh dùng chữ đầu như Dashboard.

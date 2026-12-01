@@ -1,17 +1,17 @@
 # Keepit - Hồ sơ dự án
 
 ## 1. Trạng thái hiện tại
-- **3.5.716 — avatar và menu tài khoản dùng chung.** Menu Thêm hiện avatar khi session còn hạn, click mở Tài khoản; Home có avatar góc phải và cùng khối menu Dashboard. Một module/CSS/registry icons, giữ controller Dashboard, logout đỏ, i18n en/vi/ko và plan entitlement.
-- Bỏ riêng toast driveManualHelp khi chọn Đồng bộ trong menu; vẫn mở Backup, không tự chạy transfer. Home Settings route allowlist hỗ trợ Dashboard tab mới/cũ; direct shortcut tái dùng click menu/capture711, Settings thường vẫn mở list. Home status/logout đúng URL extension; thanh chỉ xem projection tên, không email/ID/token và không refresh mạng.
-- User xác nhận715 «sửa ok rồi» trên thiết bị. Giữ715 toast deadline/sidebar error-preserve/source-lock/thumbnail fix và714 successful-login Auto+originals; status/reload/mở menu không forceON, không xóa ghi chú/tệp/lịch sử.
-- QA716 **1096PASS/0FAIL**, errors rỗng: profileUI84+profileAuth22+routerVM24+auth68+mobile38+loginDefaults149+avatarEntry496+notesReady46+schedulerVM130+relayVM39; syntax10JS PASS. UI HTTP/iframe/runtime giả lập không thay nghiệm thu extension unpacked1512/390 sáng-tối/ảnh4× và Edge điện thoại thật. Không cloud/account config/Git/push/reset/reinstall.
+- **3.5.717 — Home avatar menu click.** User báo716 bấm mục không phản hồi. Tái hiện trusted mouse: pointerdown trong menu bị document retarget qua closed ShadowRoot, outside handler đóng menu trước click, không gửi OPEN_*.
+- Sửa tối thiểu shared/profile-menu.js: classify pointerdown nội bộ tại root, document bỏ qua path chứa host; click ngoài menu trong Home hoặc ngoài host vẫn đóng. Dispose gỡ cả hai listeners. Không đổi CSS/markup/layout/action/router/auth/sync.
+- QA717 **778PASS/0FAIL/errors[]** = profileUI236 (thêm152pointerchecks)+routerVM24+profileAuth22+avatarEntry496; syntax sharedmodule PASS. Trusted mouse tái hiện716 (zeroOPEN),717 có9trustedactions trên HTTP Home1512/390 sáng-tối. Chưa native unpacked/Edge phone/touchscreen/Google thật/ảnh4×; không gán1096checks716 là717.
+- Giữ716 chung avatar/menu/plan + bỏ Drive help toast;715 user đã xác nhận ổn;714 successful-login Auto+originals, data/history/owner guards nguyên vẹn. Không cloud/config/Git/push/reset/reinstall.
 
 ## 2. Việc đang mở / Tiếp theo (sửa đè)
 ### OCR / Documents — nghiệm thu thực
 - Viewer676/678 và Restore685/686 đã được user chấp nhận; cần regression unpacked lỗi660 sidebar/popup/cuộn/scan, CSP/worker/model/permission,1512/390 sáng-tối/crop4×. HTTP không thay nghiệm thu.
 - Profile/tệpPDFxoay–khóa–lớn–hỏng/Office phức tạp/clipboard/anchors/dịch–TTS–AI/picker–OSdrop;632drag/658DOCX đã được xác nhận phạm vi cũ. Chi tiết còn mở: `docs/pending-notes.md`.
 ### Giao diện cần người dùng xác nhận
-- 716 cần user kiểm Home/avatar/Thêm và menu dùng chung sáng-tối trên extension thật1512/390+ảnh4×, login/logout/account/sync route. 711 cần user kiểm menu avatar trên màn dọc (390/501), Account/Giao diện/Phím tắt/Đồng bộ/Trợ giúp vào detail đúng, Back về danh sách, đóng/mở lại, desktop giữ hai cột; native sáng-tối/ảnh4× chưa kiểm.
+- 717 cần user xác nhận Home menu click trên extension thật/mouse/touch;716 Home/avatar/Thêm và menu dùng chung sáng-tối trên extension thật1512/390+ảnh4×, login/logout/account/sync route. 711 cần user kiểm menu avatar trên màn dọc (390/501), Account/Giao diện/Phím tắt/Đồng bộ/Trợ giúp vào detail đúng, Back về danh sách, đóng/mở lại, desktop giữ hai cột; native sáng-tối/ảnh4× chưa kiểm.
 - 708 popup mởtệp cần user kiểm native cùng vịtrí Login khi cuộn/resize/chọntệp/OSdrop/batch,1512/390 sáng-tối+crop4×,password/Hủy/error khônglockkẹt; chưa nghiệm thuảnh. 706 nhãn busy “Đang đồng bộ...” cũng cần kiểm extension thật.
 - 651scroll;641Home→Documents/resize/cuộn/mở–đóng;644overlayfooter;638nềntab/theme;636chúthíchhover/chạm/kéo;658font/notes/tools;Homeintro/503mở–nhập–bôiđen/491drag. Giữ điều kiện native/ảnh/CSP/thiết bị và652đãkhen tại pending-notes.
 ### Auth / Drive — ưu tiên kiểm thật
@@ -37,6 +37,8 @@
 - Tuyệt đối không đặt ZIP, test, log, file tạm trong `Keep-it`; test chỉ chạy ngoài repo.
 
 ## 4. Cấu trúc và kiến trúc dự án
+
+HomePointer717: closed ShadowRoot hides menu/button from document.composedPath. shared/profile-menu.attachHome registers outside at root + document; internal path classified once at root, document path with host ignored; page outside menu and outside host still dismiss. Dispose removes root listener too. No event suppression, timers, action/router/auth/CSS change. QA716 .click-only missed real pointerdown;717 reproduces trusted mouse baseline then verifies route/action dispatch and synthetic mouse/touch sequences. Native extension/touchscreen still unverified.
 
 ProfileMenu716: js/shared/profile-menu.js + css/shared/profile-menu.css là định nghĩa chung Dashboard sidebar/header và Home ShadowRoot; icons.profile và plan markup dùng chung, entitlement vẫn USAGE_STATUS/Settings. Home attach/dispose refresh status có revision; auth status/signout chỉ home exact URL, Google/Drive vẫn Dashboard-only. Content public PROFILE_VIEW chỉ tên còn hạn, source identity fenced, không token/email/ID/network; sheet open/visible cập nhật. Router Settings settingsTab whitelist giữ fresh/reused Dashboard. Sync item chỉ mở Backup, không toast phụ/transfer. Không sửa sync source/history/schema.
 
@@ -273,6 +275,12 @@ Các mũi tên qua `core/messaging` là runtime messages. Settings giao diện �
 
 Nhật ký cũ: `docs/changelog/ocr-clean-base-history.md`.
 
+**2026-11-26 | v3.5.717 | Arena sửa:**
+
+- Tóm tắt: sửa Home avatar menu bấm không phản hồi. Outside-pointer handler nhầm event trong closed ShadowRoot là ngoài menu, hide ở pointerdown nên mục không nhận click. Classify nội bộ tại root; document skip host path, click ngoài vẫn đóng; dispose đầy đủ listeners.
+- File: js/shared/profile-menu.js, manifest.json; README, docs/INDEX, docs/modules/shared, PROJECT/history. Không đổi CSS/UI/action/Auth/router/Drive/data/schema.
+- Kiểm tra: **778PASS/0FAIL/errors[]** = profileUI236+routerVM24+profileAuth22+avatarEntry496, syntax module PASS.152pointerchecks thêm cho mouse/touch sequences1512/390 sáng-tối: không đóng trước click, đúng1route/mục, identity trong menu không đóng, ngoài menu trong root/ngoài host đóng, avatar toggle, listenercleanup. Trusted mouse716 tái hiện zeroOPEN;7179actions (5desktoplight+appearancedesktopdark+backupportraitlight+logout/loginportraitdark) nhận click isTrusted và đúngmessage, mock auth/runtime. ZIPCRC/fullbytes236source+221vendor/manifestversiononly/history30/archive687 nguyênvăn kiểm trướcgiao. Không native extension/mobile touch/Google/ảnh4×; không cộng QA716 thành717.
+
 **2026-11-26 | v3.5.716 | Arena sửa:**
 
 - Tóm tắt: theo ảnh user, Thêm hiện avatar khi đã đăng nhập, click Tài khoản; bỏ riêng toast Drive help khi mở Sync; Home avatar góc phải và menu dùng chung Dashboard. Giữ layout dọc/ngang hiện có, không thêm breakpoint.
@@ -446,9 +454,3 @@ Nhật ký cũ: `docs/changelog/ocr-clean-base-history.md`.
 - Tóm tắt: sửa ba việc user cho phép: thumbnail URL web portable+native revision migration/CAS/notify; Originals OFF vẫn truyền toàn document metadata/OCR/notes/progress/lifecycle, deferred inbox giữ waiting family qua reload/relay và exact-SHA import tự attach không network/OCR lại; progress pha/count thực, unknown tổng indeterminate/reduced-motion. Same-original import merge chỉ coalesce import metadata an toàn, giữ custom/reset/reading/lifecycle conflicts; nhận được explicit resolution cũ nếu exact verified base. Strict inbox mặc định và binary hash checks giữ nguyên, kể cả supplied binary khi OFF. Không fake file/orphan, không reset/rebind account, không đổi consent/auth/permissions/key/autosync.
 - File: payload/merge/languages; sync-inbox/library/sources/drive-sync; dashboard drive-sync/documents-store/documents; settings progress CSS/dashboard HTML; manifest, PROJECT, INDEX, sync docs, README/privacy/store notes; OPT chỉ quyết định thiết kế. Chuyển nguyên văn656 sang history để giữ30bản ghi.
 - Kiểm tra: 946PASS0FAIL (202Drive/83controls/75scope/137inbox/81library/95family/49Restore/134viewer/90flicker), uncaught errors đã thu rỗng,10changedJSsyntax. Production module/IDB/WebLocks thật trên HTTP nhưng auth/runtime/GoogleREST tổng hợp, không Drive thật. Pending/exact-vs-wrong bytes/no-network/OCR/renamed existing file/two-way notes/title/page/reset/conflict/old resolution/thumbnail URL+refresh/progress counts/stale/errors/auth/lifecycle/viewer. Lần flicker đầu còn fixture từ viewer nên new-file assertion fail; clear fixture bằng harness rồi90PASS, không sửa app để qua test. ZIP kiểm CRC/manifest/full source+vendor bytes trước bỏ687; kết quả đóng gói ngoài source. Chưa native extension screenshots1512/390 sáng-tối/app-toggle/crop4×/MV3 termination/Firefox/quota/hai thiết bị. User báo687 thực là evidence riêng, không gán cho688.
-
-**2026-11-26 | v3.5.687 | Arena sửa:**
-
-- Tóm tắt: nối OAuth Drive appData qua PKCE/Supabase hiện có, kiểm cùng SupabaseID+emailDrive, provider token chỉ Background credentialDB/50phút/no refresh; sign-in không tự xinDrive. Card thật Connect rồi Sync now/consent riêng, device-local files opt-in; PREPARE nonce/adoption→RUN local capture/causal receive/export→POST immutable appData bundle. Deterministic fresh-dataset tránh race hai máy; existing-cloud adoption chỉ unbound, mismatch/multiple dataset failclosed. Không overwrite/delete snapshots, auto-sync, full conflict UI hoặc tối ưu lớn. Giữ source family lifecycle/Restore686/DB/key/quyền/CSS. Disconnect/logout giữ local+remote+owner, xóa token;401/403 invalidate token. Không OAuth/account/files thật qua chat connector.
-- File: js/background/{auth,sync-scope,background,drive-sync}.js; js/dashboard/{drive-sync,settings-ui,dashboard}.js; languages.js; pages/dashboard.html; manifest687; README/PROJECT/PRIVACY/STORE-LISTING/docs{INDEX,drive-sync,sync-scope,sync-library,pending-notes,changelog}. Docs ghi rõ files-off bỏ cả family, chưa lazy/compaction/E2EE/cleanup, bounds/partial-receive/reconnect, cần bật Drive API ở Google project.
-- Kiểm tra: 124Drive +61controller +75scope +81library +95family +49Restore +134viewer +90flicker =709PASS0FAIL; các error arrays đã ghi nhận rỗng;8JSsyntax.. Hai HTTP origins/production Auth-scope-transport-library/IDB/WebLocks và GoogleREST/OAuth giả: connect-only-no-bind-upload, nonce/cancel, deterministic/parallel devices, ordinary/file/OCR/Trash/Restore, both conflict branches, retry trước upload và mất response sau server nhận, idempotence/noecho,401/403/quota/rate/network/corrupt/mismatch/multiple dataset/disconnect/logout/switch. Controller DOM/CSS1512/390/en-vi-ko, regression scope/library/family/Restore/viewer/flicker. Chưa account Google thật/project config/native extension screenshots/crop4×/MV3/Firefox/hai thiết bị vật lý; không báo native đạt, không Git/push.

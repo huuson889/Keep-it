@@ -68,14 +68,20 @@
       } else if (action === "login") void LHN_MESSAGING.sendMessage({type:"OPEN_DASHBOARD_ACCOUNT"});
       else void LHN_MESSAGING.sendMessage({type:"OPEN_DASHBOARD_SETTINGS",settingsTab:action});
     });
-    const outside = event => { if (!event.composedPath().includes(button) && !event.composedPath().includes(menu)) close(); };
+    const outside = event => {
+      const path = event.composedPath();
+      // Outside a closed ShadowRoot, the path hides the menu/button behind its host.
+      // Internal pointer events are classified at the root, not again at document.
+      if (event.currentTarget === document && path.includes(root.host)) return;
+      if (!path.includes(button) && !path.includes(menu)) close();
+    };
     const key = event => { if (event.key === "Escape" && !menu.hidden) { event.preventDefault(); close(true); } };
     const changed = message => { if (message?.type === "KEEPIT_AUTH_CHANGED") void refresh(); };
     const visible = () => { if (document.visibilityState === "visible") void refresh(); };
-    document.addEventListener("pointerdown",outside); root.addEventListener("keydown",key); window.addEventListener("resize",close); window.addEventListener("scroll",close,{passive:true}); window.addEventListener("blur",close); document.addEventListener("visibilitychange",visible);
+    document.addEventListener("pointerdown",outside); root.addEventListener("pointerdown",outside); root.addEventListener("keydown",key); window.addEventListener("resize",close); window.addEventListener("scroll",close,{passive:true}); window.addEventListener("blur",close); document.addEventListener("visibilitychange",visible);
     LHN_MESSAGING.onMessage.addListener(changed);
     render(root,null,t); void refresh();
-    return () => { disposed = true; ++revision; document.removeEventListener("pointerdown",outside); root.removeEventListener("keydown",key); window.removeEventListener("resize",close); window.removeEventListener("scroll",close); window.removeEventListener("blur",close); document.removeEventListener("visibilitychange",visible); LHN_MESSAGING.onMessage.removeListener(changed); };
+    return () => { disposed = true; ++revision; document.removeEventListener("pointerdown",outside); root.removeEventListener("pointerdown",outside); root.removeEventListener("keydown",key); window.removeEventListener("resize",close); window.removeEventListener("scroll",close); window.removeEventListener("blur",close); document.removeEventListener("visibilitychange",visible); LHN_MESSAGING.onMessage.removeListener(changed); };
   }
   globalThis.LHN_PROFILE_MENU = Object.freeze({markup,trigger,render,avatar,name,plan,attachHome});
   const mount = document.getElementById("profileMenuMount"); if (mount) mount.outerHTML = markup();
