@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const CONFIG='keepitDriveAutoV1',STATE='keepitDriveAutoStateV1',POLL='keepit-drive-auto-poll-v1',DUE='keepit-drive-auto-due-v1';
-  const QUIET=30000,MAX_WAIT=120000,PERIOD=300000,FOREGROUND=60000,UPLOAD_GAP=120000;
+  const QUIET=30000,MAX_WAIT=120000,PERIOD=120000,FOREGROUND=30000,UPLOAD_GAP=120000;
   let queue=Promise.resolve(),flight=null,generation=0;
   const fail=code=>{throw Object.assign(new Error(code),{code});};
   const serial=task=>{const next=queue.catch(()=>{}).then(task);queue=next;return next;};
@@ -11,7 +11,7 @@
   async function read(){const v=await browser.storage.local.get([CONFIG,STATE,'keepitDriveIncludeFiles']);return {config:v[CONFIG],state:{...blank(),...v[STATE]},includeFiles:v.keepitDriveIncludeFiles===true};}
   async function save(state){await browser.storage.local.set({[STATE]:state});}
   async function clear(){await browser.alarms.clear(DUE);await browser.alarms.clear(POLL);}
-  async function arm(state){await browser.alarms.create(POLL,{periodInMinutes:5});if(state.nextAt)await browser.alarms.create(DUE,{when:Math.max(Date.now()+1000,state.nextAt)});else await browser.alarms.clear(DUE);}
+  async function arm(state){await browser.alarms.create(POLL,{periodInMinutes:PERIOD/60000});if(state.nextAt)await browser.alarms.create(DUE,{when:Math.max(Date.now()+1000,state.nextAt)});else await browser.alarms.clear(DUE);}
   async function eligibility(config,includeFiles){
     const access=await LHN_AUTH.driveAccess(),scope=await KeepitSyncScope.inspect();
     if(scope.status!=='bound')fail(scope.status==='account-mismatch'?'scope-account-mismatch':scope.status==='signed-out'?'scope-signed-out':'driveConsent');
@@ -59,7 +59,9 @@
     return serial(async()=>{
       const {config,state}=await read();if(!valid(config)){await clear();return;}
       if(state.mode==='paused'){await clear();return;}
-      const next={...state,mode:state.mode==='retry'?'retry':'scheduled',nextAt:state.nextAt||Date.now()+QUIET};
+      const due=state.nextAt||Date.now()+QUIET;
+      // Shorten an old clean polling deadline on upgrade, never dirty/retry work.
+      const next={...state,mode:state.mode==='retry'?'retry':'scheduled',nextAt:state.mode==='scheduled'&&!state.dirtyAt?Math.min(due,Date.now()+PERIOD):due};
       await save(next);await arm(next);
     });
   }

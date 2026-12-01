@@ -1,4 +1,4 @@
-# Google Drive sync — hướng dẫn kỹ thuật700
+# Google Drive sync — hướng dẫn kỹ thuật701
 
 ## 1. Phạm vi
 
@@ -25,7 +25,7 @@ Manual PREPARE kiểm local owner trước network, list namespace, dataset+nonc
 
 Auto: `keepitDriveAutoV1` lưu schema/enabled/accountId/datasetId/datasetEpoch; `keepitDriveAutoStateV1` lưu mode/error/sequence/dirtyAt/nextAt/failures/completedAt. AUTO_STATUS/SET chỉ Dashboard extension đúng sender; DIRTY Dashboard/Documents đúng sender hoặc internal background, không content-site arbitrary. Chỉ bật với bound scope/current identity/Drive access và matching originals consent. Bật chỉ lên lịch, không merge ngay. Config không tự theo tài khoản khác.
 
-DIRTY gom30giây, tối đa120giây từ edit đầu; sau upload tự động có minimum gap120giây để giảm số gói mới; sequence giữ edit trong lượt để lên lượt tiếp. FOREGROUND từ Dashboard/Documents visible+focused kiểm trên mở/quay lại và heartbeat60s. Scheduler rate-limit bền theo lastAttemptAt/completedAt60s, chỉ accelerate clean scheduled; không dirty/retry/pause/initial enable hoặc thêm consent. Alarm periodic5phút nền/dự phòng missed wake. One-shot theo deadline bền vững; mọi worker load/startup dựng lại missing alarms, không mở network ngay. Thời gian thực do browser/sleep quyết định, đóng browser không chạy. Chỉ một flight scheduler và busy gate transport, giữ gate xuyên prepare+run; proposal manual chưa hết hạn được ưu tiên. Auto chỉ bound, requiresConsent=false, RUN confirmed:false, không auto adopt/duyệt originals.
+DIRTY gom30giây, tối đa120giây từ edit đầu; sau upload tự động có minimum gap120giây để giảm số gói mới; sequence giữ edit trong lượt để lên lượt tiếp. FOREGROUND từ Dashboard/Documents visible+focused kiểm trên mở/quay lại và heartbeat30s. Scheduler rate-limit bền theo lastAttemptAt/completedAt30s, chỉ accelerate clean scheduled; không dirty/retry/pause/initial enable hoặc thêm consent. Alarm periodic2phút nền/dự phòng missed wake. One-shot theo deadline bền vững; mọi worker load/startup dựng lại missing alarms, không mở network ngay.701 rút deadline poll sạch cũ còn tối đa2phút; giữ nguyên dirty/retry deadlines. Thời gian thực do browser/sleep quyết định, đóng browser không chạy. Chỉ một flight scheduler và busy gate transport, giữ gate xuyên prepare+run; proposal manual chưa hết hạn được ưu tiên. Auto chỉ bound, requiresConsent=false, RUN confirmed:false, không auto adopt/duyệt originals.
 
 Mạng/rate retry1/2/4/8/16/32/60phút, tối đa60; edit không rút ngắn backoff. Busy đợi60giây. Lỗi access/owner/format/dataset/quota/limit/consent hoặc conflict/blocked pause, xóa alarms; sửa bằng manual rồi off/on để resume. Missing originals không tự biến thành consent. Config/files changes invalidates active guard; fence abort request và checks trước bước tiếp. Tắt/đăng xuất/ngắt kết nối dừng lịch; đã commit giữ nguyên, không whole-run rollback. Không background OAuth hoặc tự xin quyền mới.
 

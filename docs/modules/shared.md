@@ -2,7 +2,7 @@
 
 ## 1. Mục đích và phạm vi
 
-Helper chung: selection, sheets, theme, font, search, favicon, thumbnail; Reader/Notes/AI tái dùng, không tạo bản riêng. Context tệp: [documents](../documents.md). `drive-activity.js` chỉ trên Dashboard/Documents đúng origin gửi FOREGROUND khi visible/focused, rate-limit60s phía trang; scheduler quyết định opt-in/network.
+Helper chung: selection, sheets, theme, font, search, favicon, thumbnail; Reader/Notes/AI tái dùng, không tạo bản riêng. Context tệp: [documents](../documents.md). `drive-activity.js` chỉ trên Dashboard/Documents đúng origin gửi FOREGROUND khi visible/focused, rate-limit30s phía trang; scheduler quyết định opt-in/network.
 
 ## 2. File chính và điểm vào
 
