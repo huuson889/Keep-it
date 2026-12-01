@@ -4,7 +4,7 @@
   function create(hooks){
     const $=id=>document.getElementById(id),modal=$('settingsDriveDemoDialog');
     const t=(key,vars={})=>LHN_LANGUAGES.t(key,vars,document.documentElement.lang);
-    let connected=false,email='',busy=false,includeFiles=false,filesTouched=false,status='driveReady',vars={},finishConsent=null,revision=0,progress=null,progressRequest=null,progressSequence=0,auto={enabled:false,mode:'off'},autoBusy=false,manualAt=0,autoNoticeAt=0,autoRevision=0;
+    let connected=false,email='',busy=false,includeFiles=false,filesTouched=false,status='driveReady',vars={},finishConsent=null,revision=0,progress=null,progressRequest=null,progressSequence=0,auto={enabled:false,mode:'off'},autoBusy=false,autoRequested=null,manualAt=0,autoNoticeAt=0,autoRevision=0;
     const text=(id,value)=>{const el=$(id);el.removeAttribute('data-i18n');el.textContent=value;};
     const toneFor=key=>['driveDone','driveAutoDone'].includes(key)?'ok':['driveNeedsReview','driveWaitingOriginals','driveConsent','driveBusy','driveRate'].includes(key)?'warn':['driveReady','driveConnectedHelp','driveCancelled','scope-signed-out'].includes(key)?'neutral':'error';
     function visibleStatus(){
@@ -29,7 +29,7 @@
       text('settingsDriveAccountHelp',t(connected?'driveConnectedHelp':'driveConnectHelp'));
       const label=$('settingsDriveSync').querySelector('span');label.removeAttribute('data-i18n');label.textContent=t(busy?'driveWorking':connected?'driveSyncNow':'driveConnect');
       $('settingsDriveSync').disabled=busy||autoBusy;$('settingsDriveDisconnect').hidden=!connected;$('settingsDriveDisconnect').disabled=busy||autoBusy;
-      $('settingsDriveAuto').disabled=busy||autoBusy||(!connected&&!auto.enabled);$('settingsDriveAuto').checked=auto.enabled===true;
+      $('settingsDriveAuto').disabled=busy||autoBusy||(!connected&&!auto.enabled);$('settingsDriveAuto').checked=autoRequested===null?auto.enabled===true:autoRequested;
       const autoHelp=auto.mode==='paused'?t('driveAutoPaused',{reason:t(auto.error==='driveNeedsReview'?'driveAutoReview':LHN_LANGUAGES.MESSAGES.en[auto.error]?auto.error:'driveFailed',{code:auto.error||''})}):t(auto.mode==='running'?'driveAutoRunning':auto.mode==='retry'?'driveAutoRetry':auto.enabled?'driveAutoEnabled':'driveAutoHelp');
       const autoHelpNode=document.querySelector('[data-i18n="driveAutoHelp"], #settingsDriveAutoHelp');
       if(autoHelpNode){autoHelpNode.id='settingsDriveAutoHelp';autoHelpNode.removeAttribute('data-i18n');autoHelpNode.textContent=autoHelp;}
@@ -126,7 +126,7 @@
       catch(e){error(e);}finally{busy=false;render();}
     };
     $('settingsDriveAuto').onchange=async()=>{
-      if(autoBusy||busy)return;revision++;const enabled=$('settingsDriveAuto').checked;autoBusy=true;render();
+      if(autoBusy||busy)return;revision++;const enabled=$('settingsDriveAuto').checked;autoRequested=enabled;autoBusy=true;render();
       try{
         try{auto=await send('KEEPIT_DRIVE_AUTO_SET',{enabled});}
         catch(e){
@@ -140,7 +140,7 @@
         autoRevision++;
       }
       catch(e){error(e);hooks.toast?.(t(e.code||'driveFailed',{code:e.code||''}));}
-      finally{autoBusy=false;render();}
+      finally{autoRequested=null;autoBusy=false;render();}
     };
     browser.storage.onChanged.addListener((changes,area)=>{
       if(area!=='local')return;
@@ -161,7 +161,7 @@
         if(sender?.id!==browser.runtime.id||!progressRequest||message.requestId!==progressRequest||!Number.isSafeInteger(message.sequence)||message.sequence<=progressSequence||!['checking','downloading','merging','preparing','uploading'].includes(message.phase)||!Number.isSafeInteger(message.completed)||!Number.isSafeInteger(message.total)||message.completed<0||message.total<0||message.completed>message.total)return;
         progressSequence=message.sequence;progress={phase:message.phase,completed:message.completed,total:message.total};render();return;
       }
-      if(message?.type==='KEEPIT_AUTH_CHANGED'){progressRequest=null;progress=null;revision++;finishConsent?.(false);connected=false;email='';status='driveReady';vars={};manualAt=Date.now();auto={enabled:false,mode:'off'};autoRevision++;void refresh();}
+      if(message?.type==='KEEPIT_AUTH_CHANGED'){progressRequest=null;progress=null;revision++;finishConsent?.(false);connected=false;email='';status='driveReady';vars={};manualAt=Date.now();auto={enabled:false,mode:'off'};autoRequested=null;autoRevision++;void refresh();}
     });
     addEventListener('pagehide',()=>finishConsent?.(false));
     void browser.storage.local.get('keepitDriveIncludeFiles').then(value=>{if(!filesTouched)includeFiles=value.keepitDriveIncludeFiles===true;render();}).catch(()=>{});
