@@ -28,7 +28,7 @@
 | [Video](modules/video.md) | YouTube caption source, transcript, cache và timing | Sửa track selection, caption parsing, transcript cache hoặc cue/playback sync. |
 | [Nhật ký cũ](changelog/v3.5.md) | Lịch sử thay đổi đã chuyển khỏi `PROJECT.md`: [v3.5.x](changelog/v3.5.md), [v3.4.x và cũ hơn](changelog/v3.4-va-cu-hon.md) | Chỉ khi cần tra lý do/lịch sử của một version cũ. |
 | [Google Auth test](google-auth-test.md) | Account entry718/auth-only; Login714 defaults Auto+originals, AndroidEdge tab710/desktop popup, safe diagnostics, mock/native checklist | Khi thử đăng nhập Google, callback, lưu phiên hoặc đăng xuất. |
-| [Supabase](supabase/SUPABASE_SYNC.md) | [Kết nối Drive721 / bỏ probe lặp](supabase/DRIVE_CONNECTION.md): SQL vault service-only + Edge + activation; [refresh707](supabase/DRIVE_REFRESH.md), SQL cloud tương lai riêng | Khi làm đồng bộ cloud. |
+| [Supabase](supabase/SUPABASE_SYNC.md) | [Kết nối Drive722 / account-first](supabase/DRIVE_CONNECTION.md): SQL vault service-only + Edge + activation; [refresh707](supabase/DRIVE_REFRESH.md), SQL cloud tương lai riêng | Khi làm đồng bộ cloud. |
 
 ## Sửa nhanh: muốn sửa → mở file
 

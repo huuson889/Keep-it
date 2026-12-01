@@ -1,8 +1,8 @@
-# Google Drive sync — hướng dẫn kỹ thuật721
+# Google Drive sync — hướng dẫn kỹ thuật722
 
 ## 1. Phạm vi
 
-721 bỏ4Drive client probes trùng ở login/refresh, giữ server xác minh Google sub/email/appData và response/lifetime+atomic/generation fences ở client; SQL/Edge không đổi, không cần redeploy. Không đóng popup sớm để giấu tác vụ chưa xác minh.
+722 tách account success khỏi Drive: verified Supabase confirmed Google identity→atomic session+private pending→name/initial/success/popup close. Shared background preparation→server verify Google sub/email/appData→short access hoặc Sync-only reason; identity/drive stamps chặn callbacks muộn, durable pending tiếp tục sau worker restart. Không có access giả; lỗi Drive không đăng xuất account. Network retry sau60s; terminal permission/account/expired cần reconnect do user. Dashboard714 giữ visual Auto+originals ON khi setup, chờ Drive ready trước PREPARE/RUN và chỉ bật lịch sau safe result. SQL/Edge/scopes không đổi, không cần redeploy. Ảnh Google tải optional sau close, host-restricted bounded data URI; lỗi ảnh dùng initial.
 
 720 bật [vault grant Supabase](supabase/DRIVE_CONNECTION.md) sau user xác nhận SQL/secrets/Edge/JWT OFF; chưa independently nghiệm thu backend/Google thật. Edge giữ refresh mã hóa theo verified Google sub/owner; client chỉ access ngắn hạn, logout giữ grant, disconnect xóa/revoke. Không đổi PREPARE/RUN, scope/owner/library/Auto714 hay payload.
 
@@ -12,7 +12,7 @@ Settings→Đồng bộ dưới Tài khoản dùng Google/Supabase+Drive REST. M
 
 | File | Vai trò |
 |---|---|
-| `background/auth.js` | Identity+appData một OAuth, atomic credentials, token không qua UI. |
+| `background/auth.js` | Verified account+private pending atomic; Drive chuẩn bị riêng, token không qua UI. |
 | `background/drive-sync.js` | Manual PREPARE/RUN/CANCEL/ATTACH; internal automatic dùng cùng transport/busy gate. |
 | `background/drive-auto-sync.js` | Alarms, grant local, batching/retry/pause; không OAuth/implicit consent. |
 | `dashboard/drive-sync.js` | Card/direct-sync/manual progress và toggle/status auto qua messages/storage events. |

@@ -77,7 +77,7 @@
         connected=!!result.connected;email=result.email||'';
         const autoStamp=autoRevision,automatic=await send('KEEPIT_DRIVE_AUTO_STATUS');if(stamp!==revision)return;if(autoStamp===autoRevision)auto={enabled:false,mode:'off',...automatic};
         if(connected&&['driveReady','scope-signed-out'].includes(status)){status='driveConnectedHelp';vars={};}
-        if(!connected&&!busy){status=result.reason==='scope-signed-out'?'scope-signed-out':'driveReady';vars={};}
+        if(!connected&&!busy){status=Object.hasOwn(LHN_LANGUAGES.MESSAGES.en,result.reason)?result.reason:'driveReady';vars={};}
         render();
       }catch(e){if(stamp===revision&&!busy)error(e);}
     }

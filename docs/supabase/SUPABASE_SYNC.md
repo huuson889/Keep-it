@@ -1,6 +1,6 @@
 # Supabase sync data contract
 
-Current721: client removes duplicate Google Drive probes before/after the verified Edge response; server validation and deployment sources are unchanged. No SQL/secrets/redeploy needed.
+Current722: persist the verified Google-linked Supabase account plus a private Drive candidate first, close the popup and show the profile/success. Prepare Drive separately using the same verified Edge; errors stay in Sync and do not sign the account out. Pending credentials recover through Drive access/status after worker restart; no background consent popup. Optional Google photo loads separately with a bounded host-restricted request. Explicit reconnect still verifies Drive before returning. Server validation/deployment sources are unchanged; no SQL/secrets/redeploy needed.
 
 Since720: [Encrypted Drive connection deployment](DRIVE_CONNECTION.md) uses a service-only token vault and Edge Function. After admin confirmation of SQL/secrets/Edge deployment and JWT gate OFF, the source activation flag is ON. Actual Google/hosted acceptance remains pending; the agent did not change the cloud project. This is separate from the learning-data SQL contract below. Successful interactive login still enables Auto+originals714 via existing guarded setup.
 

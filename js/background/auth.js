@@ -6,7 +6,7 @@
   // Admin confirmed SQL, Edge deployment and Secrets; see docs/supabase/DRIVE_CONNECTION.md.
   const CLOUD_DRIVE_CONNECTION = true;
   let identityEpoch = crypto.randomUUID(), identityBlocked = false, driveGeneration = 0;
-  let generation = 0, loginFlight = null, refreshFlight = null, driveRefreshFlight = null, writeQueue = Promise.resolve(), popupFlow = null;
+  let generation = 0, loginFlight = null, refreshFlight = null, driveRefreshFlight = null, drivePrepareFlight = null, writeQueue = Promise.resolve(), popupFlow = null;
   const fail = code => Object.assign(new Error(code), { authCode:code });
   // Fire-and-forget diagnostics must never delay/alter OAuth or expose a raw URL/error.
   function logLogin(stage, outcome, extra = {}) {
@@ -56,7 +56,12 @@
       if (epoch !== generation || (drive && drive.stamp !== driveGeneration)) throw fail('authCancelled');
       return transaction('readwrite', store => {
         const saved = session ? store.put(session, 'supabase') : store.delete('supabase');
-        if (drive) store.put(drive.value, 'drive');
+        if (!session) { store.delete('drive'); store.delete('drivePending'); }
+        if (drive?.pending) {
+          store.delete('drive'); store.put(drive.pending, 'drivePending');
+        } else if (drive) {
+          store.put(drive.value, 'drive'); store.delete('drivePending');
+        }
         return saved;
       });
     }).then(value => { if (stamp === identityEpoch) identityBlocked = false; return value; });
@@ -85,8 +90,60 @@
     if (!data?.access_token || !data.refresh_token || (!Number.isFinite(Number(data.expires_in)) || Number(data.expires_in) <= 0)) throw fail('authFailed');
     if(flow)loginStage(flow,'user');
     const user = await request('user', undefined, data.access_token);
-    // Supabase and Google credentials remain separate records; only verified Drive access is retained.
-    return { access:data.access_token, refresh:data.refresh_token, expires:Date.now() + Number(data.expires_in) * 1000, profile:profile(user) };
+    // Account success requires a verified Google-linked Auth identity, independent
+    // of whether its Drive grant is ready or has failed.
+    if (!user?.email_confirmed_at || typeof user.email !== 'string' || !Array.isArray(user.identities) || !user.identities.some(i => i.provider === 'google' && typeof i.identity_data?.sub === 'string' && i.identity_data.sub && typeof i.identity_data.email === 'string' && i.identity_data.email.toLowerCase() === user.email.toLowerCase())) throw fail('authFailed');
+    // Only accept Google's image host from the verified Auth response. Never put
+    // its remote URL in a page; the optional image is loaded after account success.
+    let avatarURL;
+    try {
+      const url = new URL(user.user_metadata?.avatar_url || user.user_metadata?.picture);
+      if (url.protocol === 'https:' && url.hostname === 'lh3.googleusercontent.com' && !url.port && !url.username && !url.password) avatarURL = url.href;
+    } catch {}
+    return { access:data.access_token, refresh:data.refresh_token, expires:Date.now() + Number(data.expires_in) * 1000, profile:profile(user), ...(avatarURL ? {avatarURL} : {}) };
+  }
+  async function loadAvatar(session, epoch) {
+    if (!session.avatarURL || epoch !== generation || identityBlocked) return;
+    const stamp = identityEpoch, abort = new AbortController(), timer = setTimeout(() => abort.abort(),5000);
+    const current = () => epoch === generation && stamp === identityEpoch && !identityBlocked;
+    try {
+      const response = await fetch(session.avatarURL,{credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:abort.signal});
+      if (!response.ok || !current()) return;
+      const mime = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+      if (!['image/png','image/jpeg','image/webp'].includes(mime) || Number(response.headers.get('Content-Length')) > 131072 || !response.body) return;
+      const reader = response.body.getReader(), chunks = []; let size = 0;
+      try {
+        while (true) {
+          const {done,value} = await reader.read(); if (done) break;
+          size += value.length;
+          if (size > 131072 || !current()) { await reader.cancel(); return; }
+          chunks.push(value);
+        }
+      } finally { reader.releaseLock(); }
+      if (!size || !current()) return;
+      const bytes = new Uint8Array(size); let offset = 0;
+      for (const part of chunks) { bytes.set(part,offset); offset += part.length; }
+      const valid = mime === 'image/png' ? bytes.slice(0,8).join() === '137,80,78,71,13,10,26,10'
+        : mime === 'image/jpeg' ? bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
+        : String.fromCharCode(...bytes.slice(0,4)) === 'RIFF' && String.fromCharCode(...bytes.slice(8,12)) === 'WEBP';
+      if (!valid) return;
+      let binary = ''; for (let start = 0; start < size; start += 8192) binary += String.fromCharCode(...bytes.subarray(start,start+8192));
+      const avatarDataUrl = `data:${mime};base64,${btoa(binary)}`;
+      const job = writeQueue.catch(() => {}).then(() => {
+        if (!current()) return;
+        return transaction('readwrite',store => {
+          const get = store.get('supabase');
+          get.onsuccess = () => {
+            const saved = get.result;
+            if (current() && saved?.access === session.access && saved.profile.id === session.profile.id) store.put({...saved,profile:{...saved.profile,avatarDataUrl}},'supabase');
+          };
+          return get;
+        });
+      });
+      writeQueue = job; await job;
+      if (current()) notify();
+    } catch { /* Image failure must never change authenticated account/Drive. */ }
+    finally { clearTimeout(timer); abort.abort(); }
   }
   const base64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const useLoginTab=()=>/EdgA\//.test(globalThis.navigator?.userAgent||'')||(/Android/.test(globalThis.navigator?.userAgent||'')&&/Edg(?:e|A)?\//.test(globalThis.navigator?.userAgent||''));
@@ -169,7 +226,7 @@
     flow.ready = new Promise(resolve => { windowReady = resolve; });
     popupFlow = flow;
     const timeout = setTimeout(() => flow.finish(fail('authTimeout')), 300000);
-    let keepAlive;
+    let keepAlive, prepareAfterClose = false, loginCompleted = false;
     try {
       if(mobileTab){
         // Avoid desktop window APIs on Edge Android, including focus/cleanup/keepalive.
@@ -218,6 +275,8 @@
       const result = await completeLogin(callbackURL, redirect, verifier, epoch, driveIdentity, driveStamp, flow, consentAccount);
       if (epoch !== generation) throw fail('authCancelled');
       logLogin('complete','ok',{reconnect:flow.reconnect});
+      loginCompleted = true;
+      prepareAfterClose = result.drivePending === true;
       return result;
     } catch (error) { const failure=error.authCode?error:fail('authPopup');logLogin(flow.stage,failure.authCode,{reconnect:flow.reconnect,httpStatus:error.status});throw failure; }
     finally {
@@ -226,6 +285,10 @@
       flow.settled = true;
       if (popupFlow === flow) popupFlow = null;
       closePopup(flow);
+      if (loginCompleted && flow.avatarSession) void loadAvatar(flow.avatarSession,epoch).catch(() => {});
+      // This task cannot delay the account response/popup cleanup. A private,
+      // durable candidate lets status/Drive access resume it after worker restart.
+      if (prepareAfterClose) void driveAccess().catch(() => {});
     }
   }
   function callbackCode(returned, redirect) {
@@ -263,8 +326,25 @@
     loginStage(flow,'exchange');
     const data = await request('token?grant_type=pkce', { auth_code:code, code_verifier:verifier });
     const session = await verifiedSession(data, flow);
+    if (flow) flow.avatarSession = session;
     if (consentAccount && session.profile.id !== consentAccount) throw fail('driveAccount');
     if (driveIdentity && (driveIdentity.driveStamp !== driveGeneration || !isIdentityCurrent(driveIdentity) || session.profile.id !== driveIdentity.accountId || !data.provider_token)) throw fail('driveAccount');
+    if (CLOUD_DRIVE_CONNECTION && !driveIdentity) {
+      let refresh = typeof data.provider_refresh_token === 'string' && data.provider_refresh_token ? data.provider_refresh_token : undefined;
+      if (!refresh) {
+        const prior = await transaction('readonly', store => store.get('drive')) || await transaction('readonly', store => store.get('drivePending'));
+        if (prior?.accountId === session.profile.id && prior.email === session.profile.email && typeof prior.refresh === 'string' && prior.refresh) refresh = prior.refresh;
+      }
+      const pending = { accountId:session.profile.id, email:session.profile.email,
+        ...(refresh ? {refresh} : {}), ...(!data.provider_token ? {error:'drivePermission',retryAt:0} : {}) };
+      loginStage(flow,'persist');
+      if (epoch !== generation || driveStamp !== driveGeneration) throw fail('authCancelled');
+      // Account + candidate is atomic, but is NOT a claim that Drive is connected.
+      // Delete the previous user's access before exposing the new identity.
+      await write(session, epoch, { pending, stamp:driveStamp });
+      if (epoch !== generation || driveStamp !== driveGeneration) throw fail('authCancelled');
+      notify(); return { profile:session.profile, connected:false, drivePending:true };
+    }
     loginStage(flow,'drive');
     if (!data.provider_token) throw fail('drivePermission');
     // Cloud mode verifies the Google subject/email/appData on the authenticated
@@ -273,12 +353,14 @@
     let refresh = typeof data.provider_refresh_token === 'string' && data.provider_refresh_token ? data.provider_refresh_token : undefined;
     if (!refresh) {
       // Reuse only a verified same-account local grant for migration if needed.
-      const prior=await transaction('readonly',store=>store.get('drive'));
+      const prior=await transaction('readonly',store=>store.get('drive')) || await transaction('readonly',store=>store.get('drivePending'));
       if(prior?.accountId===session.profile.id&&prior.email===session.profile.email&&typeof prior.refresh==='string'&&prior.refresh)refresh=prior.refresh;
     }
     if (CLOUD_DRIVE_CONNECTION) {
       try {
-        value = await cloudDriveWithGrant(session, refresh);
+        value = await cloudDriveWithGrant(session, refresh, () => {
+          if (epoch !== generation || driveStamp !== driveGeneration || (driveIdentity && !isIdentityCurrent(driveIdentity))) throw fail('authCancelled');
+        });
       } catch (error) {
         // Retry consent at most once, only after a verified missing/invalid grant.
         // Never convert network/config/auth failures into a Google permission prompt.
@@ -309,6 +391,7 @@
       const refresh = (async () => {
         try {
           const fresh = await verifiedSession(await request('token?grant_type=refresh_token', { refresh_token:session.refresh }));
+          if (fresh.profile.id === session.profile.id && fresh.avatarURL && fresh.avatarURL === session.avatarURL && session.profile.avatarDataUrl) fresh.profile.avatarDataUrl = session.profile.avatarDataUrl;
           await write(fresh, epoch);
           return { profile:epoch === generation ? fresh.profile : null };
         } catch (error) {
@@ -331,13 +414,15 @@
       return login(parentWindowId, driveIdentity, error.accountId);
     }
   }
-  async function cloudDriveWithGrant(session, refresh) {
-    // Another device may already hold a newer valid server grant. Never overwrite
-    // it with an older local token or force consent because that local token died.
-    try { return await cloudDrive(session,'access'); }
+  async function cloudDriveWithGrant(session, refresh, current = () => {}) {
+    // Prefer the server grant; fence again before a missing-grant migration can
+    // start a new store request after logout/disconnect/account replacement.
+    current();
+    try { const value = await cloudDrive(session,'access'); current(); return value; }
     catch (error) {
+      current();
       if (error.authCode !== 'driveExpired' || !refresh) throw error;
-      return cloudDrive(session,'store',refresh);
+      const value = await cloudDrive(session,'store',refresh); current(); return value;
     }
   }
   async function cloudDrive(session, action, refresh) {
@@ -378,7 +463,7 @@
     const epoch = ++generation;
     popupFlow?.finish(fail('authCancelled'));
     const session = await read();
-    await write(null, epoch); await saveDrive(null); notify();
+    await write(null, epoch); notify();
     let revoked = true;
     if (session?.access) { try { await request('logout?scope=local', {}, session.access); } catch { revoked = false; } }
     return { profile:null, revoked };
@@ -388,18 +473,22 @@
     const pending = writeQueue, stamp = identityEpoch;
     await pending.catch(() => {});
     const session = await read();
-    if (identityBlocked || pending !== writeQueue || stamp !== identityEpoch || !session?.profile?.id || !Number.isFinite(session.expires) || session.expires <= Date.now()) return null;
+    // Drive-only candidate/access commits may advance writeQueue without changing
+    // the account. Auth writes synchronously rotate identityEpoch/block identity.
+    if (identityBlocked || stamp !== identityEpoch || !session?.profile?.id || !Number.isFinite(session.expires) || session.expires <= Date.now()) return null;
     return { accountId:session.profile.id, expiresAt:session.expires, sessionEpoch:stamp };
   }
   function isIdentityCurrent(identity) {
     return !identityBlocked && identity?.sessionEpoch === identityEpoch && Number.isFinite(identity.expiresAt) && identity.expiresAt > Date.now();
   }
   // Provider credentials remain in the background credential DB, never storage.local/messages.
-  function saveDrive(value, expected) {
+  function saveDrive(value, expected, pending = false) {
     const job = writeQueue.catch(() => {}).then(() => {
       if (expected && (expected.driveStamp !== driveGeneration || !isIdentityCurrent(expected))) throw fail('authCancelled');
       return transaction('readwrite', store => {
         if (expected && (expected.driveStamp !== driveGeneration || !isIdentityCurrent(expected))) throw fail('authCancelled');
+        if (pending) return store.put(value, 'drivePending');
+        store.delete('drivePending');
         return value ? store.put(value, 'drive') : store.delete('drive');
       });
     });
@@ -412,6 +501,18 @@
     await status();
     const who = await localIdentity(), stamp = driveGeneration;
     if (!who) throw fail('scope-signed-out');
+    const pending = await transaction('readonly', store => store.get('drivePending'));
+    if (!isIdentityCurrent(who) || stamp !== driveGeneration) throw fail('authCancelled');
+    if (pending) {
+      if (pending.accountId !== who.accountId) throw fail('driveAccount');
+      if (pending.error && (!pending.retryAt || pending.retryAt > Date.now())) throw fail(pending.error);
+      if (!drivePrepareFlight || drivePrepareFlight.stamp !== stamp || drivePrepareFlight.epoch !== who.sessionEpoch) {
+        const task = prepareDrive(pending,who,stamp), flight = {stamp,epoch:who.sessionEpoch,task};
+        drivePrepareFlight = flight;
+        task.finally(() => { if (drivePrepareFlight === flight) drivePrepareFlight = null; }).catch(() => {});
+      }
+      return drivePrepareFlight.task;
+    }
     const value = await transaction('readonly', store => store.get('drive'));
     if (!isIdentityCurrent(who) || stamp !== driveGeneration) throw fail('authCancelled');
     if (!value) {await logDriveRefresh('driveExpired','auth.drive-missing');throw fail('driveExpired');}
@@ -428,6 +529,26 @@
     const {refresh,...access}=value;
     return { ...access, identity:who, stamp };
   }
+  async function prepareDrive(pending,who,stamp) {
+    const expected = {...who,driveStamp:stamp};
+    const current = () => { if (stamp !== driveGeneration || !isIdentityCurrent(who)) throw fail('authCancelled'); };
+    try {
+      const session = await read(); current();
+      if (session?.profile?.id !== who.accountId || session.profile.email !== pending.email) throw fail('driveAccount');
+      const value = await cloudDriveWithGrant(session,pending.refresh,current); current();
+      await saveDrive(value,expected); current();
+      await logDriveRefresh('ok','auth.refresh-ok'); current();
+      return {...value,identity:who,stamp};
+    } catch (error) {
+      current();
+      const code = ['driveExpired','driveAccount','drivePermission','driveNetwork'].includes(error.authCode) ? error.authCode : 'driveNetwork';
+      // Keep the authenticated account. Do not repeatedly reopen OAuth or hammer
+      // a failed initial grant from every settings/status refresh.
+      await saveDrive({...pending,error:code,retryAt:code === 'driveNetwork' ? Date.now()+60000 : 0},expected,true);
+      await logDriveRefresh(code,'auth.refresh-http');
+      throw fail(code);
+    }
+  }
   async function refreshDrive(value,who,stamp) {
     const expected={...who,driveStamp:stamp};
     const current=()=>{if(stamp!==driveGeneration||!isIdentityCurrent(who))throw fail('authCancelled');};
@@ -438,7 +559,7 @@
       if(session?.profile?.id!==who.accountId)throw fail('driveAccount');
       if (CLOUD_DRIVE_CONNECTION) {
         reason='auth.refresh-http';
-        const fresh=await cloudDriveWithGrant(session,value.refresh);
+        const fresh=await cloudDriveWithGrant(session,value.refresh,current);
         current(); await saveDrive(fresh,expected); current();
         await logDriveRefresh('ok','auth.refresh-ok'); current();
         return {...fresh,identity:who,stamp};
