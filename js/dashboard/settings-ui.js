@@ -800,6 +800,7 @@
     init(kit) { dictionary(); ai = askAI(); wc = wordClass(kit); drivePreview = drive(kit.drive); },
     sync() { dictRender?.(); ai?.sync(); wc?.sync(); drivePreview?.sync(); },
     authenticated:(profile,provider)=>drivePreview?.authenticated(profile,provider),
+    afterLogin:profileId=>drivePreview?.afterLogin?.(profileId), cancelLoginDefaults:()=>drivePreview?.cancelLoginDefaults?.(),
     googleDemo:()=>drivePreview?.google(), signOutDemo:()=>drivePreview?.signOut(), syncDemo:()=>drivePreview?.runFromMenu(),
     accountExists:value=>drivePreview?.accountExists(value) || globalThis.LHN_AUTH_POPUP.accountExists(value),
     checkAccount:(...args)=>drivePreview?.checkAccount(...args) || globalThis.LHN_AUTH_POPUP.check(...args),

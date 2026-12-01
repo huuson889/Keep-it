@@ -1,10 +1,15 @@
-// Real Drive controls and opt-in automatic-sync status on the existing Settings card.
+// Real Drive controls and post-login automatic-sync setup on the existing Settings card.
 (() => {
   'use strict';
   function create(hooks){
     const $=id=>document.getElementById(id),modal=$('settingsDriveDemoDialog');
     const t=(key,vars={})=>LHN_LANGUAGES.t(key,vars,document.documentElement.lang);
     let connected=false,email='',busy=false,includeFiles=false,filesTouched=false,status='driveReady',vars={},finishConsent=null,revision=0,progress=null,progressRequest=null,progressSequence=0,auto={enabled:false,mode:'off'},autoBusy=false,autoRequested=null,manualAt=0,autoNoticeAt=0,autoRevision=0;
+    let loginRevision=0,loginCurrent=null;
+    const idleWaiters=[];
+    const idle=()=>busy||autoBusy?new Promise(resolve=>idleWaiters.push(resolve)):Promise.resolve();
+    const settled=()=>{if(!busy&&!autoBusy)for(const resolve of idleWaiters.splice(0))resolve();};
+    function cancelLoginDefaults(){loginRevision++;if(loginCurrent)autoRequested=null;}
     const text=(id,value)=>{const el=$(id);el.removeAttribute('data-i18n');el.textContent=value;};
     const toneFor=key=>['driveDone','driveAutoDone'].includes(key)?'ok':['driveNeedsReview','driveWaitingOriginals','driveConsent','driveBusy','driveRate'].includes(key)?'warn':['driveReady','driveConnectedHelp','driveCancelled','scope-signed-out'].includes(key)?'neutral':'error';
     function visibleStatus(){
@@ -65,7 +70,7 @@
       render();
     }
     async function refresh(){
-      if(busy)return;
+      if(busy||autoBusy)return;
       const stamp=++revision;
       try{
         const result=await send('KEEPIT_AUTH_DRIVE_STATUS');if(stamp!==revision)return;
@@ -97,8 +102,8 @@
         modal.addEventListener('cancel',cancel);modal.addEventListener('close',closed);modal.showModal();no.focus();
       });
     }
-    async function execute(){
-      if(busy)return;
+    async function execute(current=()=>true){
+      if(busy||!current())return;
       if(!hooks.profile?.()){hooks.openAuth?.();return;}
       revision++;busy=true;render();
       try{
@@ -110,20 +115,22 @@
         }
         status='drivePreparing';vars={};render();
         const plan=await send('KEEPIT_DRIVE_PREPARE',{includeFiles});
+        if(!current())return;
         // Sync now / enabling automatic sync is the user's approval of this setup.
         // Keep PREPARE/RUN nonce, identity and dataset checks; do not ask again.
         status='driveWorking';render();const result=await send('KEEPIT_DRIVE_RUN',{nonce:plan.nonce,confirmed:plan.requiresConsent!==false});
+        if(!current())return;
         status=result.conflicts||result.blocked?'driveNeedsReview':result.waiting?'driveWaitingOriginals':'driveDone';
         vars={count:result.conflicts,blocked:result.blocked,waiting:result.waiting||0,date:new Date(result.completedAt).toLocaleString(document.documentElement.lang)};manualAt=result.completedAt;
         return result;
-      }catch(e){error(e);}
-      finally{busy=false;render();}
+      }catch(e){if(current())error(e);}
+      finally{busy=false;render();settled();}
     }
     $('settingsDriveSync').onclick=()=>void execute();
     $('settingsDriveDisconnect').onclick=async()=>{
       if(busy)return;revision++;busy=true;render();
       try{if(await consent('settingsDriveDemoDisconnect',[t('driveDisconnectHelp')],'settingsDriveDemoDisconnect')){await send('KEEPIT_AUTH_DRIVE_DISCONNECT');connected=false;email='';status='driveReady';vars={};}}
-      catch(e){error(e);}finally{busy=false;render();}
+      catch(e){error(e);}finally{busy=false;render();settled();}
     };
     async function setAutomatic(enabled,waitForIdle=false){
       try{auto=await send('KEEPIT_DRIVE_AUTO_SET',{enabled,...(waitForIdle?{waitForIdle:true}:{})});}
@@ -136,14 +143,36 @@
       }
       autoRevision++;
     }
+    async function afterLogin(profileId){
+      const ticket=++loginRevision,current=()=>ticket===loginRevision&&hooks.profile?.()?.id===profileId;
+      await idle();if(!current())return;
+      const previous=includeFiles;let saved=false;
+      loginCurrent=current;revision++;filesTouched=true;includeFiles=true;autoRequested=true;autoBusy=true;render();
+      try{
+        // Same stop/drain -> originals preference -> initial transfer -> enable path
+        // as the existing controls. Only explicit verified sign-in requests this.
+        await setAutomatic(false,true);if(!current())return;
+        await browser.storage.local.set({keepitDriveIncludeFiles:true});saved=true;if(!current())return;
+        const access=await send('KEEPIT_AUTH_DRIVE_STATUS');if(!current())return;
+        if(!access.connected)throw Object.assign(new Error('driveExpired'),{code:access.reason||'driveExpired'});
+        connected=true;email=access.email||'';
+        const initial=await execute(current);if(!current()||!initial||initial.conflicts||initial.blocked)return;
+        await setAutomatic(true);
+      }catch(e){if(current()){if(!saved)includeFiles=previous;error(e);}}
+      finally{
+        if(loginCurrent===current)loginCurrent=null;
+        autoRequested=null;autoBusy=false;render();settled();void refresh();
+      }
+    }
     $('settingsDriveAuto').onchange=async()=>{
       if(autoBusy||busy)return;revision++;const enabled=$('settingsDriveAuto').checked;autoRequested=enabled;autoBusy=true;render();
       try{await setAutomatic(enabled);}
       catch(e){error(e);hooks.toast?.(t(e.code||'driveFailed',{code:e.code||''}));}
-      finally{autoRequested=null;autoBusy=false;render();}
+      finally{autoRequested=null;autoBusy=false;render();settled();}
     };
     browser.storage.onChanged.addListener((changes,area)=>{
       if(area!=='local')return;
+      if(changes.keepitDriveIncludeFiles&&!autoBusy){filesTouched=true;includeFiles=changes.keepitDriveIncludeFiles.newValue===true;render();}
       if(changes.keepitDriveAutoStateV1||changes.keepitDriveAutoV1){
         if(changes.keepitDriveAutoStateV1)auto={...auto,...changes.keepitDriveAutoStateV1.newValue};
         if(changes.keepitDriveAutoV1)auto={...auto,enabled:changes.keepitDriveAutoV1.newValue?.enabled===true};
@@ -162,19 +191,19 @@
         await browser.storage.local.set({keepitDriveIncludeFiles:includeFiles});saved=true;
         if(resume)await setAutomatic(true);
       }catch(e){if(!saved)includeFiles=previous;error(e);}
-      finally{autoRequested=null;autoBusy=false;render();}
+      finally{autoRequested=null;autoBusy=false;render();settled();}
     };
     LHN_MESSAGING.onMessage.addListener((message,sender)=>{
       if(message?.type==='KEEPIT_DRIVE_PROGRESS'){
         if(sender?.id!==browser.runtime.id||!progressRequest||message.requestId!==progressRequest||!Number.isSafeInteger(message.sequence)||message.sequence<=progressSequence||!['checking','downloading','merging','preparing','uploading'].includes(message.phase)||!Number.isSafeInteger(message.completed)||!Number.isSafeInteger(message.total)||message.completed<0||message.total<0||message.completed>message.total)return;
         progressSequence=message.sequence;progress={phase:message.phase,completed:message.completed,total:message.total};render();return;
       }
-      if(message?.type==='KEEPIT_AUTH_CHANGED'){progressRequest=null;progress=null;revision++;finishConsent?.(false);connected=false;email='';status='driveReady';vars={};manualAt=Date.now();auto={enabled:false,mode:'off'};autoRequested=null;autoRevision++;void refresh();}
+      if(message?.type==='KEEPIT_AUTH_CHANGED'){if(loginCurrent?.())return;progressRequest=null;progress=null;revision++;finishConsent?.(false);connected=false;email='';status='driveReady';vars={};manualAt=Date.now();auto={enabled:false,mode:'off'};autoRequested=null;autoRevision++;void refresh();}
     });
-    addEventListener('pagehide',()=>finishConsent?.(false));
+    addEventListener('pagehide',()=>{cancelLoginDefaults();finishConsent?.(false);});
     void browser.storage.local.get('keepitDriveIncludeFiles').then(value=>{if(!filesTouched)includeFiles=value.keepitDriveIncludeFiles===true;render();}).catch(()=>{});
     render();void refresh();
-    return {sync(){render();void refresh();},runFromMenu:execute};
+    return {sync(){render();void refresh();},runFromMenu:execute,afterLogin,cancelLoginDefaults};
   }
   globalThis.KeepitDriveControls=Object.freeze({create});
 })();

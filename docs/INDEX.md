@@ -9,7 +9,7 @@
 | [Ask AI](modules/ask-ai.md) | AI panel ChatGPT/Gemini/Claude: providers, panel, script trong trang AI, background service | Sửa AI panel, chọn provider, route/mapping, prompt/Send hoặc Alt+X/Hỏi AI. |
 | [Background](modules/background.md) | Service worker, runtime router, IndexedDB annotations, usage, TTS | Sửa router message, annotation storage, usage hoặc TTS. |
 | [Content](modules/content.md) | Tương tác trang: highlight, note, Sidebar trang, selection, restore | Sửa luồng website, DOM observer, sidebar trang hoặc annotation UI. |
-| [Drive sync](drive-sync.md) | Drive712: bounded review/conflict diagnostics; offline-consent/refresh/access recovery; originals drain/setup/resume, toggle tức thì, không hỏi lại; foreground30s/background2min, owner/delta/consent | Sửa Connect/Sync now/account check/transport. |
+| [Drive sync](drive-sync.md) | Drive714: successful-login Auto+originals setup; bounded review/conflict diagnostics; offline-consent/refresh/access recovery; originals drain/setup/resume, toggle tức thì, không hỏi lại; foreground30s/background2min, owner/delta/consent | Sửa Connect/Sync now/account check/transport. |
 | [Nhận vào thư viện](sync-library.md) | receiveMany692 batch/checkpoint forwarding; latest-reading713/causal repair Word-import, waiting/exact-import/thumbnail, family saga/DB6; caller Drive riêng | Sửa mapping/receive/retry/anti-echo giữa replica và kho nguồn. |
 | [Nhận gói/merge thử nghiệm](sync-inbox.md) | Replica IDB/ledger692 durable, causal conflict/recovery; deferred binary opt-in, không live apply | Sửa incoming schema/merge/history/retry trong hai kho giả lập. |
 | [Portable batch/ACK](sync-batch.md) | Allowlisted source snapshots, binary dependencies, durable offer/hash và ACKrevision680; không transport | Sửa serializer/source snapshot/receipt hoặc nối transport tương lai. |
@@ -27,7 +27,7 @@
 | [Word class](modules/word-class.md) | Loại từ trên trang: mô hình POS trên máy (Transformers.js), ☰ Loại từ / Loại từ đoạn, Alt+G / Alt+J, Cài đặt → Loại từ | Sửa nhãn loại từ, mô hình, tải/xóa mô hình hoặc cách bọc từ. |
 | [Video](modules/video.md) | YouTube caption source, transcript, cache và timing | Sửa track selection, caption parsing, transcript cache hoặc cue/playback sync. |
 | [Nhật ký cũ](changelog/v3.5.md) | Lịch sử thay đổi đã chuyển khỏi `PROJECT.md`: [v3.5.x](changelog/v3.5.md), [v3.4.x và cũ hơn](changelog/v3.4-va-cu-hon.md) | Chỉ khi cần tra lý do/lịch sử của một version cũ. |
-| [Google Auth test](google-auth-test.md) | AndroidEdge tab710/desktop popup, safe login709 diagnostics, mock và checklist native | Khi thử đăng nhập Google, callback, lưu phiên hoặc đăng xuất. |
+| [Google Auth test](google-auth-test.md) | Login714 defaults Auto+originals, AndroidEdge tab710/desktop popup, safe diagnostics, mock/native checklist | Khi thử đăng nhập Google, callback, lưu phiên hoặc đăng xuất. |
 | [Supabase](supabase/SUPABASE_SYNC.md) | [Drive refresh deploy](supabase/DRIVE_REFRESH.md) + SQL cloud tương lai (không phải transport Drive) | Khi làm đồng bộ cloud. |
 
 ## Sửa nhanh: muốn sửa → mở file

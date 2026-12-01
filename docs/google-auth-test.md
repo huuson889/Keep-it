@@ -1,6 +1,11 @@
-# Google Auth — Android tab710, diagnostics709 và test handoff
+# Google Auth — login defaults714, Android tab710 và test handoff
 
 The user confirmed real Google login and persistence after Dashboard reload on666 after correcting the Google provider secret in Supabase. Build668 keeps667’s fixed identity and replaces launchWebAuthFlow with a requested520×680 browser popup and owned-tab callback interception; it needs on-device acceptance. Existing Account/auth HTML and CSS are reused. The popup starts as about:blank before crypto/network, then opens Supabase→Google; it is not an embedded Google page or a separate hosted login website. On671 email/password/register UI and handlers remain in source but are hidden/inert; a directly dispatched old submit still reports not connected; Drive simulation is disabled. Account remote edit/delete controls are disabled rather than falsely saving a local-only change.
+
+## Đồng bộ sau đăng nhập (714)
+- Mỗi Google login thành công: bật Auto+originals dù trước đó OFF, chạy setup/transfer cũ trực tiếp, không hộp xác nhận. Hai công tắc ON ngay khi setup đang chạy; Auto chỉ persist ON sau kết quả an toàn. Lỗi/review/sai account không vượt guard, không đổi owner hay xóa history.
+- Kiểm trên cùng extensionID, không reset/gỡ: thư viện mới nhận tệp+note; thư viện đã bound với originalsOFF; tắt cảhai trong phiên→status/reload giữOFF→logout/login bật lại. Connect/status/token-refresh riêng không bật lại. Thử mạng/storage error, cancel/deny/loginfail, logout trong transfer, account khác/dataset khác/conflict. Xuất log qua Giới thiệu khi lỗi; không gửi credential.
+- Assistant kiểm HTTP/production modules/IDB với OAuth/REST/alarms giả; chưa native Google/Edge/MV3/ảnh1512/390 sáng-tối/crop4×.
 
 ## Edge Android mở tab đăng nhập (710)
 - Device709log dừng popup/pending hoặc trướcđó, userbáo cảEdgecrash. Logkhông nativecrashstack nên khôngkếtluậnrootcause; codeđangđi windowsget/create desktop.710 AndroidEdge nhận qua EdgA hoặc Android+EdgeUA, né toàn bộnamespacewindows: mở tabthườngactiveaboutblank, sauđó OAuth cùngexactcallback/PKCE cũ. Desktop vẫn popup520×680/center, không đổiLoginform.

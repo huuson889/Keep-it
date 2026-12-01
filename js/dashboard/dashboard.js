@@ -711,11 +711,13 @@ async function signInGoogle() {
     renderProfileMenu();
     if ($("dashboardSettingsDialog").open) refreshDashboardSettings();
     SETTINGS_KIT.undo.note(t("kpSignedIn", { name:profileDisplayName(demoProfile) }));
+    void globalThis.LHN_SETTINGS_PREVIEWS?.afterLogin?.(result.profile.id);
   } catch { if (epoch === authUiGeneration) toast(t("authNetwork")); }
   finally { googleAuthBusy = false; syncGoogleAuthButtons(); }
 }
 async function signOutDemoProfile(reason = "") {
   if (reason === "delete") { toast(t("authProfileReadOnly")); return; }
+  globalThis.LHN_SETTINGS_PREVIEWS?.cancelLoginDefaults?.();
   ++authUiGeneration;
   let result;
   try { result = await LHN_MESSAGING.sendMessage({ type:"KEEPIT_AUTH_SIGN_OUT" }); } catch { toast(t("authNetwork")); return; }
