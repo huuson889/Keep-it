@@ -1,6 +1,11 @@
-# Google Auth — vault720 enabled, Account entry718 và login defaults714
+# Google Auth — login721 bỏ probe trùng, vault720 và login defaults714
 
 The user confirmed real Google login and persistence after Dashboard reload on666 after correcting the Google provider secret in Supabase. Build668 keeps667’s fixed identity and replaces launchWebAuthFlow with a requested520×680 browser popup and owned-tab callback interception; it needs on-device acceptance. Existing Account/auth HTML and CSS are reused. The popup starts as about:blank before crypto/network, then opens Supabase→Google; it is not an embedded Google page or a separate hosted login website. On671 email/password/register UI and handlers remain in source but are hidden/inert; a directly dispatched old submit still reports not connected; Drive simulation is disabled. Account remote edit/delete controls are disabled rather than falsely saving a local-only change.
+
+## Giảm chờ cuối đăng nhập (721)
+- User720 báo hoàn tất lâu (ảnh44), đã xác nhận kết nối hoạt động. Root source: extension verifiedDrive 2probes trước Edge rồi2probes sau Edge, trong khi Edge tự verify Google subject/email/appData trước trả access.721 bỏ4client probes ở cloud path, không đổi SQL/Edge/scopes, không cần user redeploy/key mới.
+- QA `/qa/login-latency.html` dùng auth720 trực tiếp từ ZIP donor và auth721 hiện tại; cấp sẵn synthetic server grant để kiểm routine relogin, đếm client probes4→0, Edge1→1, OAuth1→1. Có delay giả80ms/probe; elapsed không phải thời gian thật. Hold Edge: không provisional session/Drive, không đóng popup trước server verify/atomic persist. Denial/bad lifetime/missing provider không thay credential cũ; cancellation/account fences giữ nguyên.
+- Client tin response của endpoint HTTPS cố định cùng project đã kiểm auth+Google. Không áp dụng tối ưu này nếu thay Edge bằng lookup/echo token chưa verify. Google/backend latency/cold start còn có thể gây chờ; cần user kiểm extension thật, không cam kết vào tức thì.
 
 ## Kết nối lâu dài (720 enabled)
 - [Deploy SQL/Edge/secrets và bật cờ](supabase/DRIVE_CONNECTION.md). Source ZIP720 flag ON sau user xác nhận deploy SQL/secrets/Edge + ảnh43 JWT OFF. QA720 nạp auth.js đúng source, không thay cờ; OAuth/transport vẫn synthetic. Không có runtime toggle production. Agent không thao tác Supabase; chưa independently nghiệm thu hosted.

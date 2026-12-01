@@ -266,23 +266,26 @@
     if (consentAccount && session.profile.id !== consentAccount) throw fail('driveAccount');
     if (driveIdentity && (driveIdentity.driveStamp !== driveGeneration || !isIdentityCurrent(driveIdentity) || session.profile.id !== driveIdentity.accountId || !data.provider_token)) throw fail('driveAccount');
     loginStage(flow,'drive');
-    let value = await verifiedDrive(data, session);
-    if (!value.refresh) {
-      // Google often omits refresh_token on a repeat login. Preserve only the
-      // already-verified same-account grant; never inherit across users/disconnect.
+    if (!data.provider_token) throw fail('drivePermission');
+    // Cloud mode verifies the Google subject/email/appData on the authenticated
+    // Edge before issuing access. Do not probe Drive twice again in the client.
+    let value = CLOUD_DRIVE_CONNECTION ? null : await verifiedDrive(data, session);
+    let refresh = typeof data.provider_refresh_token === 'string' && data.provider_refresh_token ? data.provider_refresh_token : undefined;
+    if (!refresh) {
+      // Reuse only a verified same-account local grant for migration if needed.
       const prior=await transaction('readonly',store=>store.get('drive'));
-      if(prior?.accountId===value.accountId&&prior.email===value.email&&typeof prior.refresh==='string'&&prior.refresh)value.refresh=prior.refresh;
+      if(prior?.accountId===session.profile.id&&prior.email===session.profile.email&&typeof prior.refresh==='string'&&prior.refresh)refresh=prior.refresh;
     }
     if (CLOUD_DRIVE_CONNECTION) {
       try {
-        value = await cloudDriveWithGrant(session, value.refresh);
+        value = await cloudDriveWithGrant(session, refresh);
       } catch (error) {
         // Retry consent at most once, only after a verified missing/invalid grant.
         // Never convert network/config/auth failures into a Google permission prompt.
         if (error.authCode === 'driveExpired' && !consentAccount) throw Object.assign(fail('driveGrantRequired'), { accountId:session.profile.id });
         throw error;
       }
-    }
+    } else if (refresh) value.refresh = refresh;
     logLogin('drive','ok',{reconnect:flow.reconnect,hasRefreshToken:CLOUD_DRIVE_CONNECTION||!!value.refresh});
     loginStage(flow,'persist');
     if (epoch !== generation || driveStamp !== driveGeneration) throw fail('authCancelled');
@@ -359,9 +362,12 @@
         return data;
       }
       if (typeof data?.access_token !== 'string' || !data.access_token || !Number.isFinite(data.expires_in) || data.expires_in < 300 || data.expires_in > 86400) throw fail('drivePermission');
-      const value = await verifiedDrive({provider_token:data.access_token}, session);
-      value.expires = Date.now()+Math.min(3000000,(data.expires_in-120)*1000);
-      return value; // Never persist/return a provider refresh token in cloud mode.
+      // This fixed, same-project Edge has already verified the authenticated
+      // Google subject, Drive email and appData grant before its fenced commit.
+      // The client validates the response, lifetime and local identity fences;
+      // repeating Google's probes here only adds network latency.
+      return { token:data.access_token, accountId:session.profile.id, email:session.profile.email,
+        expires:Date.now()+Math.min(3000000,(data.expires_in-120)*1000) };
     } catch (error) { throw error.authCode ? error : fail('driveNetwork'); }
     finally { clearTimeout(timer); }
   }

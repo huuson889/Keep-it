@@ -1,6 +1,8 @@
-# Google Drive sync — hướng dẫn kỹ thuật720
+# Google Drive sync — hướng dẫn kỹ thuật721
 
 ## 1. Phạm vi
+
+721 bỏ4Drive client probes trùng ở login/refresh, giữ server xác minh Google sub/email/appData và response/lifetime+atomic/generation fences ở client; SQL/Edge không đổi, không cần redeploy. Không đóng popup sớm để giấu tác vụ chưa xác minh.
 
 720 bật [vault grant Supabase](supabase/DRIVE_CONNECTION.md) sau user xác nhận SQL/secrets/Edge/JWT OFF; chưa independently nghiệm thu backend/Google thật. Edge giữ refresh mã hóa theo verified Google sub/owner; client chỉ access ngắn hạn, logout giữ grant, disconnect xóa/revoke. Không đổi PREPARE/RUN, scope/owner/library/Auto714 hay payload.
 

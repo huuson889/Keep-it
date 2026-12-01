@@ -1,6 +1,8 @@
-# Kết nối Google Drive lâu dài — 720
+# Kết nối Google Drive lâu dài — 721
 
 **Trạng thái720:** user đã xác nhận chạy SQL, lưu secrets, deploy `drive-connection`, tắt/lưu Verify JWT with legacy secret (ảnh43). Extension720 bật `CLOUD_DRIVE_CONNECTION = true` trong `js/background/auth.js`. Đây là xác nhận triển khai của user, **chưa phải agent nghiệm thu Supabase/Google thật**. Không cần chạy lại SQL, tạo lại key hoặc deploy lại function chỉ để cập nhật720; giữ endpoint707 cho thiết bị cũ. Không gửi secret/token qua chat hoặc log.
+
+**Tối ưu721:** chỉ sửa extension: bỏ4Google Drive probes lặp trước/sau Edge khi login và cặp probe sau refresh. Edge đang deploy vẫn kiểm cùng-project Auth, Google subject/email/appData, mã hóa/CAS trước khi trả access. Client kiểm response/lifetime và epoch/identity fence rồi atomic persist; không báo thành công hoặc đóng popup sớm khi server chưa xác minh. **Không cần chạy lại SQL, tạo lại key hoặc redeploy Edge.** Thời gian mạng/Google/Edge thật chưa được đo; không đảm bảo tức thì.
 
 ## 1. Thiết kế và điều kiện
 
