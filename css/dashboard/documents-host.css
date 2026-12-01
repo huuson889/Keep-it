@@ -1,0 +1,25 @@
+/* Documents is an ordinary dashboard route: #dashboardScroller is the only scroll root
+   and #dashboardSharedTopbar is the only header, exactly like the other three routes. */
+body.dashboard-documents-active #dashboardScroller{overflow-y:auto!important}
+/* Same content box as the v3.5.379 Documents page: the route supplies the .main padding,
+   so the library keeps its original width and breakpoints. */
+/* Route canvas follows the shell; the embedded document uses the same shared token. */
+#dashboardScroller>#dashboardDocumentsView{display:block!important;width:100%!important;max-width:none!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;overflow:visible!important;background:var(--dash-page-bg,#f5f5ff)!important}
+#dashboardScroller>#dashboardDocumentsView[hidden]{display:none!important}
+#dashboardDocumentsFrame{display:block;width:100%;max-width:none;margin:0;height:0;min-height:420px;border:0;background:transparent;overflow:hidden;opacity:0;transition:opacity .14s ease}
+body.documents-frame-ready #dashboardDocumentsFrame{opacity:1}
+@media(prefers-reduced-motion:reduce){#dashboardDocumentsFrame{transition:none}}
+body.documents-viewer-open #dashboardDocumentsFrame{position:fixed;inset:0;z-index:1800;width:100vw;max-width:none;height:100dvh;min-height:0}
+body.documents-viewer-open .rn-tabbar,body.documents-viewer-open .rn-sheet,body.documents-viewer-open .rn-backdrop{display:none!important}
+/* The frame spans the whole route so its internal media queries see the same widths as the
+   v3.5.379 page; the 44/22/12px content padding now lives inside documents.html again. */
+
+/* Visual-only copy of the630 surface. It never receives pointer/drop events. */
+.documents-drop-preview{position:fixed;z-index:2147483647;display:grid;place-items:center;box-sizing:border-box;overflow:hidden;pointer-events:none!important;background:color-mix(in srgb,var(--dash-page-bg,var(--lhn-ui-page)) 82%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:var(--lhn-ui-brand);font:700 18px/1.45 var(--lhn-app-font-family,system-ui,sans-serif)}
+.documents-drop-preview[hidden]{display:none}
+.documents-drop-preview *{pointer-events:none!important}
+.documents-drop-preview::before{content:"";position:absolute;inset:12px;border:2px dashed currentColor;border-radius:24px}
+.documents-drop-preview>div{box-sizing:border-box;max-width:100%;padding:28px 32px;text-align:center;overflow-wrap:anywhere}
+.documents-drop-preview small{display:block;margin-top:6px;color:var(--lhn-ui-muted);font-size:13px;font-weight:500}
+.documents-drop-preview .dzIcon{display:grid;place-items:center;width:64px;height:64px;margin:0 auto 12px;border-radius:18px;background:var(--lhn-ui-brand-soft);color:inherit}
+.documents-drop-preview svg.i{display:block;width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
