@@ -14,14 +14,17 @@
   async function open(context){
     const initial=structuredClone(context);await KeepitSyncScope.validate(initial);
     const replica=await I.open('library',initial,{deferredFiles:true});let closed=false;
-    const locked=(ctx,run)=>{
+    const locked=(ctx,run,finish=result=>result)=>{
       const active=structuredClone(ctx);
       return navigator.locks.request('keepit-sync-library:v1',async()=>{
         if(closed)fail('library-closed');await KeepitSyncScope.validate(active);
-        return S.withSources(active,sources=>run(active,sources));
+        const result=await S.withSources(active,sources=>run(active,sources));
+        // Replica-only export needs the library lock, not the native source locks.
+        // Later native edits retain their outbox markers for the next capture.
+        return finish(result,active);
       });
     };
-    async function capture(ctx,sources){
+    async function capture(ctx,sources,reuse=null){
       const before=await replica.export(ctx),events=new Map(before.packet.events.map(e=>[e.opId,e])),evaluate=M.evaluator(events),wire=[],blobs=new Map(),selected=[];
       for(const row of sources.rows){
         if(equal(row.checkpoint?.record,row.record))continue;
@@ -42,11 +45,12 @@
       // Checkpoint only after the causal events are durable. Native source/state
       // and local pending markers are unchanged by this capture checkpoint.
       for(const {row,heads}of selected)await sources.commit(row,row.record,heads,row.blob);
+      if(reuse&&!wire.length)reuse.exported=before;
       return wire.length;
     }
-    async function apply(ctx,sources){
+    async function apply(ctx,sources,exported=null){
       // A matching locally imported file can satisfy previously deferred binary dependencies.
-      const pending=await replica.export(ctx),hydrated=[];
+      const pending=exported||await replica.export(ctx),hydrated=[];
       for(const descriptor of pending.missingFiles){
         for(const row of sources.rows)if(row.record.entityType==='document'&&row.record.entityId===descriptor.sha256&&row.blob&&row.record.data?.file?.sha256===descriptor.sha256){hydrated.push({sha256:descriptor.sha256,blob:row.blob});break;}
       }
@@ -106,11 +110,10 @@
       rememberDrive:(entry,ctx)=>replica.rememberDrive(entry,structuredClone(ctx)),
       // One source snapshot/lock boundary for a full transport exchange, including no-op polls.
       exchange:(packets,ctx)=>{const input=structuredClone(packets);return locked(ctx,async(active,sources)=>{
-        await capture(active,sources);
+        const reuse={};await capture(active,sources,reuse);
         for(const out of input)await replica.receive(out.packet,out.blobs,active);
-        const result=await apply(active,sources);
-        return {...await replica.export(active),...result};
-      });},
+        return apply(active,sources,input.length?null:reuse.exported);
+      },async(result,active)=>({...await replica.export(active),...result}));},
       receiveMany:(packets,ctx)=>{const input=structuredClone(packets);return locked(ctx,async(active,sources)=>{
         await capture(active,sources);
         for(const out of input)await replica.receive(out.packet,out.blobs,active);

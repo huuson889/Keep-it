@@ -2,6 +2,8 @@
 
 ## Phạm vi
 
+715: thumbnail upgrade khi mở chạy nền/catch, không chặn renderer/ghi chú/ready vì cache. Đọc tiếp dùng notes||0 thay placeholder khi metadata chưa có count. Sidebar shared Content giữ notes khi GET_PAGE lỗi/non-array/stale-source, valid empty vẫn phản ánh xóa; sync refresh yêu cầu restore dù sidebar đóng. Source final export đã tách khỏi lifecycle lock (xem sync-library), không bỏ journal/identity/CAS/nguồn annotations. Chưa nghiệm thu nativeEdge/Word thực; log714 không chứng minh bản ghi bị xóa.
+
 708: popup mởtệp #openWrap dùng native .profile-auth-dialog/form cùng CSS định vị Login, portal chính node lên hostDashboard nếu đúng dashboardDocumentsFrame (standalone tựhost). Desktop tâmviewport/mobile sheet do LoginCSS, không dùng iframe100vh/dashvp. Fieldrefs còn sống khi adopt, progress/name/size/icon/cancel không clone. Snapshot/restore overflowx/y+priority của root/body/scroller, sharedsheet dragfalse/focuspreventScroll/returnnode/cleanup khi close/cancel/pagehide. Password/error suspend native để controls iframe không inert; passwordOK resume, cancel khôngresume. Renderer/store/fingerprint/dedupe giữ; Restore dùng chung hostselector, consentflow685khôngđổi. QAHTTP geometry so Login/sángtối/scroll/resize; nativeảnh/OSdrop/Office thật còn mở (PROJECT).
 
 Tài liệu dùng bố cục demo v13 nhưng phải gọi module app có sẵn cho Reader, chọn chữ, Ghi chú và AI; không mang bản mô phỏng vào ứng dụng. Hỗ trợ PDF/DOCX/PPTX/JPG/PNG/WebP, không sửa file gốc. OCR cục bộ Tesseract được mô tả bên dưới; chưa hỗ trợ XFA, sửa form PDF hoặc hiệu ứng Office nâng cao.

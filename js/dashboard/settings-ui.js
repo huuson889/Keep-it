@@ -254,16 +254,19 @@
 
     // ---------- toast: "Reset done · Undo" / "Deleted · Undo" (5 s) and plain notes at the top (2.6 s) ----------
     const UNDO = (() => {
-      let el, timer, undo;
+      let el, timer, undo, frame, revision=0;
       const host = () => dialog()?.open ? dialog().querySelector(".settings-window") : document.body;
       function show(fn, key = "kpResetDone", text = "") {
         if (!el) { el = document.createElement("div"); el.className = "kp-toast"; el.setAttribute("role", "status"); el.innerHTML = '<span></span><button type="button"></button>'; el.querySelector("button").addEventListener("click", () => { const f = undo; hide(); f?.(); }); }
         if (el.parentElement !== host()) host().append(el);
         el.classList.toggle("is-page", host() === document.body); el.classList.toggle("is-note", !fn); el.classList.toggle("is-top", !fn);
         el.querySelector("span").textContent = text || t(key); el.querySelector("button").textContent = t("kpUndo"); el.querySelector("button").hidden = !fn;
-        undo = fn; clearTimeout(timer); el.classList.remove("is-on"); el.offsetWidth; requestAnimationFrame(() => el.classList.add("is-on")); timer = setTimeout(hide, fn ? 5000 : 2600);
+        undo = fn; clearTimeout(timer); cancelAnimationFrame(frame);const ticket=++revision,expires=Date.now()+(fn?5000:2600);
+        el.classList.remove("is-on"); el.offsetWidth;
+        frame=requestAnimationFrame(()=>{if(ticket===revision&&Date.now()<expires)el.classList.add("is-on");});
+        timer=setTimeout(hide,fn?5000:2600);
       }
-      function hide() { clearTimeout(timer); undo = null; el?.classList.remove("is-on"); }
+      function hide() { revision++;cancelAnimationFrame(frame);clearTimeout(timer); undo = null; el?.classList.remove("is-on"); }
       dialog()?.addEventListener("close", () => { if (undo) hide(); });
       return { show, hide, note:text => show(null, null, text) };
     })();
