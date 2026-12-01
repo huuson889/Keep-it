@@ -3881,6 +3881,7 @@ $("profileMenu").addEventListener("click", async event => {
   else if (action === "settings") openDashboardSettings(lastDashboardSettingsTab);
   else if (action === "appearance") openDashboardSettings("appearance");
   else if (action === "shortcuts") openDashboardSettings("shortcuts");
+  else if (action === "about") openDashboardSettings("about");
   else if (action === "login") { closeMenus(); openProfileAuth("login"); }
   else if (action === "logout") await signOutDemoProfile();
 });

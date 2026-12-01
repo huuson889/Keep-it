@@ -18,7 +18,7 @@
 | [Local outbox](modules/local-outbox.md) | Chỉ mục pending/revision/tombstone IndexedDB677; chưa sync | Sửa transaction annotations/Documents/OCR hoặc chuẩn bị adapters. |
 | [Core](modules/core.md) | Defaults, config, settings, messaging, languages, cache | Sửa nền tảng dùng chung hoặc thứ tự nạp. |
 | [Tài liệu cục bộ](documents.md) | PDF/Office/ảnh, IndexedDB, OCR responsive, công cụ Dịch/TTS/POS/AI | Sửa import, viewer v13, lưu tệp, notes hoặc vòng đời công cụ Tài liệu. |
-| [Dashboard](modules/dashboard.md) | Overview, Dictation, Highlights & Notes, Tài liệu, flashcards/settings; runtime auth và iframe bridge676 | Sửa `pages/dashboard.html`, LR bridge hoặc chức năng Dashboard. |
+| [Dashboard](modules/dashboard.md) | Overview, Dictation, Highlights & Notes, Tài liệu, flashcards/settings, avatar direct-detail711; runtime auth và iframe bridge676 | Sửa `pages/dashboard.html`, LR bridge hoặc chức năng Dashboard. |
 | [Overlay](modules/overlay.md) | Overlay Video/Web, tab Xem · Nói · Chép · Rạp, chấm điểm và lưu tiến độ Study (gộp `dictation.md` ở v3.5.199) | Sửa overlay, nguồn Video/Web, Nói/Chép, chấm điểm, tiến độ hoặc chế độ hiển thị. |
 | [Popup](modules/popup.md) | Popup settings và website controls | Sửa popup, shortcut/settings controls hoặc mở Dashboard. |
 | [Reader](modules/reader.md) | Bilingual Reader và TTS | Sửa dịch trên trang, đọc liên tục, voice hoặc audio fallback. |
