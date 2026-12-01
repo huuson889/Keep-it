@@ -4,8 +4,26 @@
   function create(hooks){
     const $=id=>document.getElementById(id),modal=$('settingsDriveDemoDialog');
     const t=(key,vars={})=>LHN_LANGUAGES.t(key,vars,document.documentElement.lang);
-    let connected=false,email='',busy=false,includeFiles=false,filesTouched=false,status='driveReady',vars={},finishConsent=null,revision=0,progress=null,progressRequest=null,progressSequence=0,auto={enabled:false,mode:'off'},autoBusy=false;
+    let connected=false,email='',busy=false,includeFiles=false,filesTouched=false,status='driveReady',vars={},finishConsent=null,revision=0,progress=null,progressRequest=null,progressSequence=0,auto={enabled:false,mode:'off'},autoBusy=false,manualAt=0,autoNoticeAt=0,autoRevision=0;
     const text=(id,value)=>{const el=$(id);el.removeAttribute('data-i18n');el.textContent=value;};
+    const toneFor=key=>['driveDone','driveAutoDone'].includes(key)?'ok':['driveNeedsReview','driveWaitingOriginals','driveConsent','driveBusy','driveRate'].includes(key)?'warn':['driveReady','driveConnectedHelp','driveCancelled','scope-signed-out'].includes(key)?'neutral':'error';
+    function visibleStatus(){
+      const local={key:status,values:vars,tone:toneFor(status)},completed=Number(auto.completedAt)||0;
+      if(busy||progress||autoBusy)return {key:'driveWorking',tone:'busy'};
+      if(auto.enabled&&auto.mode==='running')return {key:'driveAutoRunning',tone:'busy'};
+      if(auto.enabled&&['retry','paused'].includes(auto.mode)&&autoNoticeAt>=manualAt){
+        if(auto.mode==='retry')return {key:'driveAutoRetryStatus',tone:'warn'};
+        const key=auto.error==='driveNeedsReview'?'driveAutoReview':LHN_LANGUAGES.MESSAGES.en[auto.error]?auto.error:'driveFailed';
+        return {key:'driveAutoPausedStatus',values:{reason:t(key,{code:auto.error||''})},tone:toneFor(auto.error)==='neutral'?'warn':toneFor(auto.error)};
+      }
+      if(!connected)return ['ok','warn'].includes(local.tone)?{key:'driveReady',tone:'neutral'}:local;
+      if(auto.enabled&&auto.mode==='scheduled'&&auto.dirtyAt&&autoNoticeAt>=manualAt)return {key:'driveAutoPending',tone:'warn'};
+      if(completed>0&&completed>=manualAt){
+        return {key:auto.waiting?'driveAutoWaiting':'driveAutoDone',values:{waiting:auto.waiting||0,date:new Date(completed).toLocaleString(document.documentElement.lang)},tone:auto.waiting?'warn':'ok'};
+      }
+      if(auto.enabled&&!completed&&!manualAt)return {key:'driveAutoPending',tone:'warn'};
+      return local;
+    }
     function render(){
       text('settingsDriveAccountName',connected?email:t('settingsDriveDisconnected'));
       text('settingsDriveAccountHelp',t(connected?'driveConnectedHelp':'driveConnectHelp'));
@@ -15,7 +33,6 @@
       const autoHelp=auto.mode==='paused'?t('driveAutoPaused',{reason:t(auto.error==='driveNeedsReview'?'driveAutoReview':LHN_LANGUAGES.MESSAGES.en[auto.error]?auto.error:'driveFailed',{code:auto.error||''})}):t(auto.mode==='running'?'driveAutoRunning':auto.mode==='retry'?'driveAutoRetry':auto.enabled?'driveAutoEnabled':'driveAutoHelp');
       const autoHelpNode=document.querySelector('[data-i18n="driveAutoHelp"], #settingsDriveAutoHelp');
       if(autoHelpNode){autoHelpNode.id='settingsDriveAutoHelp';autoHelpNode.removeAttribute('data-i18n');autoHelpNode.textContent=autoHelp;}
-      if(!busy&&auto.enabled&&auto.completedAt&&['driveConnectedHelp','driveAutoDone'].includes(status)){status='driveAutoDone';vars={date:new Date(auto.completedAt).toLocaleString(document.documentElement.lang)};}
       $('settingsDriveFiles').disabled=busy;$('settingsDriveFiles').checked=includeFiles;
       const track=$('settingsDriveProgress'),fill=$('settingsDriveProgressFill');
       track.hidden=!progress;track.classList.toggle('is-indeterminate',!!progress&&!progress.total);
@@ -26,9 +43,12 @@
         else{track.removeAttribute('aria-valuenow');track.removeAttribute('aria-valuemax');fill.style.width='';}
       }else{track.removeAttribute('aria-valuenow');fill.style.width='0%';}
       $('settingsFlowConflict').hidden=true;$('settingsFlowReview').hidden=true;
-      $('settingsDriveDot').className='settings-drive-dot'+(connected?' is-connected':'');
+      const view=visibleStatus(),dot=$('settingsDriveDot');
+      dot.className='settings-drive-dot'+(view.tone==='neutral'?'':' '+view.tone);
+      dot.dataset.state=view.tone;
+      dot.style.setProperty('--kp-drive-status-color',LHN_THEME.TOKENS[`drive-${view.tone==='busy'?'warn':view.tone}-${document.documentElement.classList.contains('dark')?'d':'l'}`]);
       const phase=progress?t('drivePhase_'+progress.phase):'';
-      text('settingsDriveStatus',progress?(progress.total?t('drivePacketCount',{phase,count:progress.completed,total:progress.total}):phase):t(status,vars));
+      text('settingsDriveStatus',progress?(progress.total?t('drivePacketCount',{phase,count:progress.completed,total:progress.total}):phase):t(view.key,view.values||{}));
     }
     async function send(type,extra={}){
       const tracked=['KEEPIT_DRIVE_PREPARE','KEEPIT_DRIVE_RUN'].includes(type),requestId=tracked?crypto.randomUUID():null;
@@ -40,7 +60,7 @@
     }
     function error(error){
       const code=error.code||'driveFailed',key=LHN_LANGUAGES.MESSAGES.en[code]?code:'driveFailed';
-      status=key;vars={code};
+      status=key;vars={code};manualAt=Date.now();
       if(['driveExpired','driveAccount','drivePermission','scope-signed-out','authExpired'].includes(code)){connected=false;email='';}
       render();
     }
@@ -50,7 +70,7 @@
       try{
         const result=await send('KEEPIT_AUTH_DRIVE_STATUS');if(stamp!==revision)return;
         connected=!!result.connected;email=result.email||'';
-        const automatic=await send('KEEPIT_DRIVE_AUTO_STATUS');if(stamp!==revision)return;auto={enabled:false,mode:'off',...automatic};
+        const autoStamp=autoRevision,automatic=await send('KEEPIT_DRIVE_AUTO_STATUS');if(stamp!==revision)return;if(autoStamp===autoRevision)auto={enabled:false,mode:'off',...automatic};
         if(connected&&['driveReady','scope-signed-out'].includes(status)){status='driveConnectedHelp';vars={};}
         if(!connected&&!busy){status=result.reason==='scope-signed-out'?'scope-signed-out':'driveReady';vars={};}
         render();
@@ -92,11 +112,11 @@
           const accepted=await consent('driveSyncNow',[
             t('driveMergeHelp',{email:plan.email}),t(plan.adopting?'driveAdoptHelp':'driveBoundHelp'),t(plan.includeFiles?'driveWithFiles':'driveWithoutFiles'),t('driveConflictHelp')
           ],'driveSyncNow');
-          if(!accepted){await send('KEEPIT_DRIVE_CANCEL');status='driveCancelled';return;}
+          if(!accepted){await send('KEEPIT_DRIVE_CANCEL');status='driveCancelled';manualAt=Date.now();return;}
         }
         status='driveWorking';render();const result=await send('KEEPIT_DRIVE_RUN',{nonce:plan.nonce,confirmed:plan.requiresConsent!==false});
         status=result.conflicts||result.blocked?'driveNeedsReview':result.waiting?'driveWaitingOriginals':'driveDone';
-        vars={count:result.conflicts,blocked:result.blocked,waiting:result.waiting||0,date:new Date(result.completedAt).toLocaleString(document.documentElement.lang)};
+        vars={count:result.conflicts,blocked:result.blocked,waiting:result.waiting||0,date:new Date(result.completedAt).toLocaleString(document.documentElement.lang)};manualAt=result.completedAt;
       }catch(e){error(e);}
       finally{busy=false;render();}
     }
@@ -108,14 +128,19 @@
     };
     $('settingsDriveAuto').onchange=async()=>{
       if(autoBusy||busy)return;revision++;const enabled=$('settingsDriveAuto').checked;autoBusy=true;render();
-      try{auto=await send('KEEPIT_DRIVE_AUTO_SET',{enabled});}
+      try{auto=await send('KEEPIT_DRIVE_AUTO_SET',{enabled});autoRevision++;}
       catch(e){error(e);hooks.toast?.(t(e.code||'driveFailed',{code:e.code||''}));}
       finally{autoBusy=false;render();}
     };
     browser.storage.onChanged.addListener((changes,area)=>{
       if(area!=='local')return;
-      if(changes.keepitDriveAutoStateV1){auto={...auto,...changes.keepitDriveAutoStateV1.newValue};render();}
-      if(changes.keepitDriveAutoV1){auto={...auto,enabled:changes.keepitDriveAutoV1.newValue?.enabled===true};render();}
+      if(changes.keepitDriveAutoStateV1||changes.keepitDriveAutoV1){
+        if(changes.keepitDriveAutoStateV1)auto={...auto,...changes.keepitDriveAutoStateV1.newValue};
+        if(changes.keepitDriveAutoV1)auto={...auto,enabled:changes.keepitDriveAutoV1.newValue?.enabled===true};
+        autoRevision++;
+        if(['running','retry','paused'].includes(auto.mode)||auto.dirtyAt)autoNoticeAt=Date.now();
+        render();
+      }
     });
     $('settingsDriveFiles').onchange=async()=>{
       filesTouched=true;includeFiles=$('settingsDriveFiles').checked;
@@ -126,7 +151,7 @@
         if(sender?.id!==browser.runtime.id||!progressRequest||message.requestId!==progressRequest||!Number.isSafeInteger(message.sequence)||message.sequence<=progressSequence||!['checking','downloading','merging','preparing','uploading'].includes(message.phase)||!Number.isSafeInteger(message.completed)||!Number.isSafeInteger(message.total)||message.completed<0||message.total<0||message.completed>message.total)return;
         progressSequence=message.sequence;progress={phase:message.phase,completed:message.completed,total:message.total};render();return;
       }
-      if(message?.type==='KEEPIT_AUTH_CHANGED'){progressRequest=null;progress=null;revision++;finishConsent?.(false);connected=false;email='';status='driveReady';vars={};void refresh();}
+      if(message?.type==='KEEPIT_AUTH_CHANGED'){progressRequest=null;progress=null;revision++;finishConsent?.(false);connected=false;email='';status='driveReady';vars={};manualAt=Date.now();auto={enabled:false,mode:'off'};autoRevision++;void refresh();}
     });
     addEventListener('pagehide',()=>finishConsent?.(false));
     void browser.storage.local.get('keepitDriveIncludeFiles').then(value=>{if(!filesTouched)includeFiles=value.keepitDriveIncludeFiles===true;render();}).catch(()=>{});

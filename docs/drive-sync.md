@@ -1,4 +1,4 @@
-# Google Drive sync — hướng dẫn kỹ thuật698
+# Google Drive sync — hướng dẫn kỹ thuật699
 
 ## 1. Phạm vi
 
@@ -32,6 +32,8 @@ Mạng/rate retry1/2/4/8/16/32/60phút, tối đa60; edit không rút ngắn bac
 692: immutable GET/POST appData, không patch/delete. Envelope4byte big-endian header-length+JSON `{schema:3,packet,files,requires}`+Blob, packet/event schema2. `requires` là contentHash DAG leaves; topo trước receive, missing/cycle failclosed. Đọc envelope1/2 cũ,691 không đọcschema3. Checkpoint `drive-transport-v1` replica meta v1≤256entries theo scope, ghi sau commit/POST; revision-CAS. Skip khi hash/packetId/bytes+version/md5 khớp, ON đòi đủ local binary. Không fingerprint hoặc đổi thì tải+verify. Listing hiện hành quyết định coverage, mất cloud packet thì republish an toàn.
 
 Delta chỉ events/binary chưa trên cloud; hydrate bổ sung document event/descriptor. Không-change không upload. ReceiveMany capture/apply một lượt; checkpoint sau commit; retry/restart idempotent. ATTACH chỉ Dashboard/Documents/documentId hợp lệ, bound/current, local-only replay; không OAuth/network/upload, lỗi không undo import. Original exact-hash mới attach; repair689 giữ genuine conflicts, không xóa history. [Library](sync-library.md).
+
+699 chỉ sửa presentation: card chọn manual completedAt hoặc auto completedAt mới nhất, không cho success thủ công cũ che auto mới. Manual error/cancel và auto running/retry/paused/dirty dùng trạng thái tương ứng, auto waiting có số tệp+timestamp. Fetch auto-status cũ không ghi đè storage event mới. Tín hiệu theo semantic state, không theo connected: ok xanh; busy/wait/retry/review/consent vàng; lỗi/access đỏ; disconnected/ready/cancel xám. Palette sáng/tối chỉ ở shared/theme-tokens, CSS dùng biến màu; không đổi scheduler/transport/persistence.
 
 ## 4. Giới hạn
 

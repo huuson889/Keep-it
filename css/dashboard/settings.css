@@ -358,10 +358,10 @@
   #dashboardSettingsDialog .settings-drive-preview .settings-drive-status-row { display:flex;justify-content:space-between;gap:14px;align-items:center;margin-top:18px;padding-top:15px;border-top:1px solid var(--kp-line) }
   #dashboardSettingsDialog .settings-drive-preview .settings-drive-status { display:grid;gap:5px;min-width:0 }
   #dashboardSettingsDialog .settings-drive-preview .settings-drive-status-line { font-size:13px;font-weight:600;display:flex;align-items:center;gap:7px }
-  #dashboardSettingsDialog .settings-drive-preview .settings-drive-dot { height:7px;width:7px;border-radius:50%;background:#9294a0;flex:none }
-  #dashboardSettingsDialog .settings-drive-preview .settings-drive-dot.ok { background:#3a9b72 }
-  #dashboardSettingsDialog .settings-drive-preview .settings-drive-dot.warn { background:#c58b2e }
-  #dashboardSettingsDialog .settings-drive-preview .settings-drive-dot.busy { background:var(--lhn-ui-brand);animation:settings-drive-pulse 1s infinite }
+  #dashboardSettingsDialog .settings-drive-preview .settings-drive-dot { height:7px;width:7px;border-radius:50%;background:var(--kp-drive-status-color,#9294a0);flex:none }
+  #dashboardSettingsDialog .settings-drive-preview .settings-drive-dot.ok { background:var(--kp-drive-status-color,#3a9b72) }
+  #dashboardSettingsDialog .settings-drive-preview .settings-drive-dot.warn { background:var(--kp-drive-status-color,#c58b2e) }
+  #dashboardSettingsDialog .settings-drive-preview .settings-drive-dot.busy { background:var(--kp-drive-status-color,var(--lhn-ui-brand));animation:settings-drive-pulse 1s infinite }
   #dashboardSettingsDialog .settings-drive-preview .settings-drive-status small { font-size:12px;line-height:1.5;color:var(--lhn-ui-muted) }
   #dashboardSettingsDialog .settings-drive-preview .settings-drive-sync { display:inline-flex;align-items:center;justify-content:center;gap:7px;background:var(--lhn-ui-brand);color:white;border-color:transparent;flex:none;min-width:120px }
   #dashboardSettingsDialog .settings-drive-preview .settings-drive-sync svg { width:16px;height:16px }
