@@ -1,4 +1,4 @@
-# Google Drive sync — hướng dẫn kỹ thuật701
+# Google Drive sync — hướng dẫn kỹ thuật702
 
 ## 1. Phạm vi
 
@@ -23,7 +23,7 @@ Settings→Đồng bộ dưới Tài khoản dùng Google/Supabase+Drive REST, k
 
 Manual PREPARE kiểm local owner trước network, list namespace, dataset+nonce≤5phút. Adoption unbound hoặc originals ON chưa duyệt cho account/dataset/epoch đòi consent; RUN cần confirmed:true. Bound metadata không hỏi lại. ON thành công mới lưu `keepitDriveFilesConsent` local. RUN kiểm lại nonce/account/scope/list, verify envelopes trước adoption/apply. Fresh cùng deterministic dataset; nhiều dataset/sai chủ failclosed.694 lọc accountId ở cả hai list (escape quote/backslash); response/body owner fences vẫn giữ. Không sửa/nhận/gán lại gói thiếu/khác owner.
 
-Auto: `keepitDriveAutoV1` lưu schema/enabled/accountId/datasetId/datasetEpoch; `keepitDriveAutoStateV1` lưu mode/error/sequence/dirtyAt/nextAt/failures/completedAt. AUTO_STATUS/SET chỉ Dashboard extension đúng sender; DIRTY Dashboard/Documents đúng sender hoặc internal background, không content-site arbitrary. Chỉ bật với bound scope/current identity/Drive access và matching originals consent. Bật chỉ lên lịch, không merge ngay. Config không tự theo tài khoản khác.
+Auto: `keepitDriveAutoV1` lưu schema/enabled/accountId/datasetId/datasetEpoch; `keepitDriveAutoStateV1` lưu mode/error/sequence/dirtyAt/nextAt/failures/completedAt. AUTO_STATUS/SET chỉ Dashboard extension đúng sender; DIRTY Dashboard/Documents đúng sender hoặc internal background, không content-site arbitrary. Chỉ bật với bound scope/current identity/Drive access và matching originals consent. Background SET chỉ lên lịch khi đủ điều kiện. UI702 bắt driveConsent lúc bật: tái dùng execute/PREPARE→consent→RUN, kết quả sạch mới SET lại. Hủy/lỗi/conflict/blocked giữ OFF; đã duyệt bật trực tiếp. Khóa controls khi chờ, không autoOAuth/đổi account.
 
 DIRTY gom30giây, tối đa120giây từ edit đầu; sau upload tự động có minimum gap120giây để giảm số gói mới; sequence giữ edit trong lượt để lên lượt tiếp. FOREGROUND từ Dashboard/Documents visible+focused kiểm trên mở/quay lại và heartbeat30s. Scheduler rate-limit bền theo lastAttemptAt/completedAt30s, chỉ accelerate clean scheduled; không dirty/retry/pause/initial enable hoặc thêm consent. Alarm periodic2phút nền/dự phòng missed wake. One-shot theo deadline bền vững; mọi worker load/startup dựng lại missing alarms, không mở network ngay.701 rút deadline poll sạch cũ còn tối đa2phút; giữ nguyên dirty/retry deadlines. Thời gian thực do browser/sleep quyết định, đóng browser không chạy. Chỉ một flight scheduler và busy gate transport, giữ gate xuyên prepare+run; proposal manual chưa hết hạn được ưu tiên. Auto chỉ bound, requiresConsent=false, RUN confirmed:false, không auto adopt/duyệt originals.
 
@@ -33,7 +33,7 @@ Mạng/rate retry1/2/4/8/16/32/60phút, tối đa60; edit không rút ngắn bac
 
 Delta chỉ events/binary chưa trên cloud; hydrate bổ sung document event/descriptor. Không-change không upload. 700 exchange(packets) capture/receive/apply/export cùng source snapshot/locks; checkpoint sau commit; retry/restart idempotent. ATTACH chỉ Dashboard/Documents/documentId hợp lệ, bound/current, local-only replay; không OAuth/network/upload, lỗi không undo import. Original exact-hash mới attach; repair689 giữ genuine conflicts, không xóa history. [Library](sync-library.md).
 
-699 chỉ sửa presentation: card chọn manual completedAt hoặc auto completedAt mới nhất, không cho success thủ công cũ che auto mới. Manual error/cancel và auto running/retry/paused/dirty dùng trạng thái tương ứng, auto waiting có số tệp+timestamp. Fetch auto-status cũ không ghi đè storage event mới. Tín hiệu theo semantic state, không theo connected: ok xanh; busy/wait/retry/review/consent vàng; lỗi/access đỏ; disconnected/ready/cancel xám. Palette sáng/tối chỉ ở shared/theme-tokens, CSS dùng biến màu; không đổi scheduler/transport/persistence.
+699 UI chọn latest manual/auto completedAt, bảo vệ stale fetch bằng autoRevision; running/retry/paused/dirty/waiting không bị success cũ che. Dot semantic ok xanh, attention/busy vàng, lỗi đỏ, neutral xám; palette chung sáng-tối.702 chỉ thêm orchestration lúc bật, không đổi transport/guards.
 
 ## 4. Giới hạn
 

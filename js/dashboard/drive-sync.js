@@ -28,12 +28,12 @@
       text('settingsDriveAccountName',connected?email:t('settingsDriveDisconnected'));
       text('settingsDriveAccountHelp',t(connected?'driveConnectedHelp':'driveConnectHelp'));
       const label=$('settingsDriveSync').querySelector('span');label.removeAttribute('data-i18n');label.textContent=t(busy?'driveWorking':connected?'driveSyncNow':'driveConnect');
-      $('settingsDriveSync').disabled=busy;$('settingsDriveDisconnect').hidden=!connected;$('settingsDriveDisconnect').disabled=busy;
+      $('settingsDriveSync').disabled=busy||autoBusy;$('settingsDriveDisconnect').hidden=!connected;$('settingsDriveDisconnect').disabled=busy||autoBusy;
       $('settingsDriveAuto').disabled=busy||autoBusy||(!connected&&!auto.enabled);$('settingsDriveAuto').checked=auto.enabled===true;
       const autoHelp=auto.mode==='paused'?t('driveAutoPaused',{reason:t(auto.error==='driveNeedsReview'?'driveAutoReview':LHN_LANGUAGES.MESSAGES.en[auto.error]?auto.error:'driveFailed',{code:auto.error||''})}):t(auto.mode==='running'?'driveAutoRunning':auto.mode==='retry'?'driveAutoRetry':auto.enabled?'driveAutoEnabled':'driveAutoHelp');
       const autoHelpNode=document.querySelector('[data-i18n="driveAutoHelp"], #settingsDriveAutoHelp');
       if(autoHelpNode){autoHelpNode.id='settingsDriveAutoHelp';autoHelpNode.removeAttribute('data-i18n');autoHelpNode.textContent=autoHelp;}
-      $('settingsDriveFiles').disabled=busy;$('settingsDriveFiles').checked=includeFiles;
+      $('settingsDriveFiles').disabled=busy||autoBusy;$('settingsDriveFiles').checked=includeFiles;
       const track=$('settingsDriveProgress'),fill=$('settingsDriveProgressFill');
       track.hidden=!progress;track.classList.toggle('is-indeterminate',!!progress&&!progress.total);
       if(progress){
@@ -87,12 +87,14 @@
         no.textContent=t('settingsDriveDemoCancel');yes.textContent=t(accept);yes.className='preferred';actions.append(no,yes);body.append(actions);
         const root=document.documentElement,old=root.style.overflow;root.style.overflow='hidden';const focus=document.activeElement;
         const cancel=event=>{event?.preventDefault();finish(false);};
+        // Ignore a queued close from an earlier consent after this dialog reopens.
+        const closed=event=>{if(!modal.open)cancel(event);};
         const finish=value=>{
           if(finishConsent!==finish)return;finishConsent=null;
-          modal.removeEventListener('cancel',cancel);modal.removeEventListener('close',cancel);modal.close();root.style.overflow=old;focus?.focus({preventScroll:true});resolve(value);
+          modal.removeEventListener('cancel',cancel);modal.removeEventListener('close',closed);modal.close();root.style.overflow=old;focus?.focus({preventScroll:true});resolve(value);
         };
         finishConsent=finish;no.onclick=cancel;yes.onclick=()=>finish(true);$('settingsDriveDemoClose').onclick=cancel;
-        modal.addEventListener('cancel',cancel);modal.addEventListener('close',cancel);modal.showModal();no.focus();
+        modal.addEventListener('cancel',cancel);modal.addEventListener('close',closed);modal.showModal();no.focus();
       });
     }
     async function execute(){
@@ -117,6 +119,7 @@
         status='driveWorking';render();const result=await send('KEEPIT_DRIVE_RUN',{nonce:plan.nonce,confirmed:plan.requiresConsent!==false});
         status=result.conflicts||result.blocked?'driveNeedsReview':result.waiting?'driveWaitingOriginals':'driveDone';
         vars={count:result.conflicts,blocked:result.blocked,waiting:result.waiting||0,date:new Date(result.completedAt).toLocaleString(document.documentElement.lang)};manualAt=result.completedAt;
+        return result;
       }catch(e){error(e);}
       finally{busy=false;render();}
     }
@@ -128,7 +131,18 @@
     };
     $('settingsDriveAuto').onchange=async()=>{
       if(autoBusy||busy)return;revision++;const enabled=$('settingsDriveAuto').checked;autoBusy=true;render();
-      try{auto=await send('KEEPIT_DRIVE_AUTO_SET',{enabled});autoRevision++;}
+      try{
+        try{auto=await send('KEEPIT_DRIVE_AUTO_SET',{enabled});}
+        catch(e){
+          if(!enabled||e.code!=='driveConsent')throw e;
+          // A fresh install or new originals preference needs setup, not a dead end.
+          // Reuse the explicit manual consent/transfer; enable only after a clean result.
+          const initial=await execute();
+          if(!initial||initial.conflicts||initial.blocked)return;
+          auto=await send('KEEPIT_DRIVE_AUTO_SET',{enabled:true});
+        }
+        autoRevision++;
+      }
       catch(e){error(e);hooks.toast?.(t(e.code||'driveFailed',{code:e.code||''}));}
       finally{autoBusy=false;render();}
     };
