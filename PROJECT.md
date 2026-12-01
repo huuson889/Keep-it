@@ -1,11 +1,11 @@
 # Keepit - Hồ sơ dự án
 
 ## 1. Trạng thái hiện tại
-- **3.5.695 — tab Đồng bộ ngay dưới Tài khoản.** Chỉ di chuyển nút backup sang account group, thêm settingsSyncTab en/vi/ko và dùng cùng nhãn cho heading. Route/data-settings-tab/panel vẫn backup để giữ deep links/controller; không đổi icon/CSS/chức năng/nội dung khác, không thêm dòng Drive summary vào Account.
-- User xác nhận694 sync OK hai profiles. Giữ owner query694/delta692/schema3/diagnostics693; Giới thiệu→Xuất log còn nguyên, export không clear log, ring200 tự thay bản cũ nhất. Không reset/reinstall/Google setup, không account partition/subscription mới.
-- QA695:495PASS0FAIL=192Settings-nav/15labels/61auth-About/37benchmark/116incremental/74diagnostic. Full production Dashboard HTTP geometry1512/390, app theme buttons sáng-tối/en-vi-ko; runtime/provider/REST giả lập, IDB/WebLocks thật. Không assistant unpacked/native screenshots/crop4×/MV3/Firefox; user cần nhìn tab mới trên extension thật.
-- Workspace đã dọn theo user: chỉ một bộ QA tái dùng gọn, không full-source backup/screenshot tích lũy, chỉ ZIP mới nhất; uploads và Workspace/Uploads đã xóa hết theo yêu cầu. Word sample chỉ tải lại từ URL Uploads đã lưu khi cần test, không yêu cầu user reupload. Không coi QA Word cũ là mới chạy695.
-- Giữ local history/full snapshot/hash và giới hạn1000events/256own packets; chưa compaction/chunk/cleanup/conflict UI/account isolation/guest migration. Policy Ultra7days→Free chưa code. Không Git/push/account operations; viewer676/678/Restore684–686/Word689/thumbnail690 giữ.
+- **3.5.696 — chỉ UI sidebar Cài đặt theo ảnh user.** Tab Đồng bộ dùng nguyên icon hai mũi tên của nút Sync now; Documents ở cuối Tools sau Reader; bỏ group/header Data, nối Reset/About vào cuối General. Giữ đủ19tabs, route backup và mọi panel/nhãn/JS/CSS/content/function nguyên byte695.
+- Đồng bộ vẫn dưới Account theo695; owner-filter694/delta692/log693 không đổi, user xác nhận694 OK hai profiles. About→Xuất log vẫn có, export không clear/ring200; không đổi auth/data/permissions/DB/account/subscription.
+- QA696:507PASS0FAIL=372Settings sidebar/61auth-About/74diagnostic. Production Dashboard HTTP1512/390×app light-dark×en/vi/ko, geometry/group/order/icon/19tabs/navigation/mobile-back/no unintended actions, errors thu rỗng. Runtime/provider/REST giả lập, IDB/WebLocks thật; không assistant unpacked/native screenshots/crop4×/MV3/Firefox. Chờ user xem UI mới trên extension thật.
+- Dùng lại bộ QA gọn, không backup fullsource/screenshot; chỉ ZIP mới nhất, không Git/push/account operations. Uploads cũ đã xóa theo user; ảnh mới user gửi giữ, Word fixture chỉ tải từ URL public đã lưu khi thực sự cần. Không gọi QA Word cũ là mới chạy696.
+- Giữ local full-history/hash và bounds1000events/256own packets; compaction/chunk/cleanup/conflictUI/account partition/guest migration/subscription chưa triển khai. Ultra7days→Free là policy chưa code. Viewer676/678/Restore684–686/Word689/thumbnail690 giữ.
 
 ## 2. Việc đang mở / Tiếp theo (sửa đè)
 ### OCR / Documents — nghiệm thu thực
@@ -15,7 +15,7 @@
 - 651scroll;641Home→Documents/resize/cuộn/mở–đóng;644overlayfooter;638nềntab/theme;636chúthíchhover/chạm/kéo;658font/notes/tools;Homeintro/503mở–nhập–bôiđen/491drag. Giữ điều kiện native/ảnh/CSP/thiết bị và652đãkhen tại pending-notes.
 ### Auth / Drive — ưu tiên kiểm thật
 - User xác nhận690 OK. Cần nghiệm thu691 Google login/signup xin luôn Drive cùng lượt, không checkbox/Connect lần hai; deny/cancel/expiry/reload giữ data. Vẫn hỏi adoption/originals mở rộng, giữ thumbnail/OFF notes/OCR/progress trên cùng unpacked ID; không uninstall. Assistant chưa kiểm native Connect/cancel/deny/reload/expiry/logout, hai thiết bị thật/tệp/OCR/Trash/Restore/conflict/offline/worker-crash/upgrade/Undo/khôngecho.
-- User xác nhận694 OK hai profiles; cần xác nhận tab Đồng bộ695 ngay dưới Tài khoản trên extension thật. Owner cũ/thiếu không auto recover/migrate; native speed/cold/retry/scale/compaction/conflict UI còn mở; account/guest/Ultra7day→Free hoãn, autosync OFF. Giữ Xuất log để debug; [contract](docs/drive-sync.md).
+- User xác nhận694 OK; chờ xem sidebar696 trên extension thật: sync icon, Documents cuối Tools, Reset/About trong General. Owner cũ/thiếu không auto recover/migrate; native speed/cold/retry/scale/compaction/conflict UI còn mở; account/guest/Ultra7day→Free hoãn, autosync OFF. Giữ Xuất log; [contract](docs/drive-sync.md).
 - Auth691 Google+Drive cùng lượt cần kiểm thật; pending-disabled/cancel/error/retry/success-close/callback672/reload/logout/offline/worker/ảnh còn mở;671UI/669centering/666login-reload đã được user xác nhận. Email chỉ ẩn, chưa nối.
 ### Việc mở khác
 - SpeakingTrash sauDictation;DocumentsBatch3 bỏVIEWPORT/đocao/thêmOPEN_RESULT/chuyểnentry;597–611/593/586/Dictationthực; Highlightẩn/điềuhướng↑↓;chi tiết pending-notes. LICENSE/PRIVACY/legal chưa đủ public. Không khôi phục Git metadata/quyền ghi hoặc push.
@@ -39,6 +39,8 @@ CombinedOAuth691: auth.login luôn xin identity+drive.appdata, không checkbox/n
 ThumbnailConsent690: Notes applyData/Store.changes/frame.load→allExisting readonly→local thumbnail lookup→parent-origin-gated KEEPIT_DOCUMENTS_THUMBNAILS→bootReady→enqueueLibraryThumbnail dùng queue/prepare/saveThumbnail cũ. Thumbnail-only Store.patch không track outbox; BC cập nhật image mà không dựng lại source rows/selection. PREPARE checks binding+keepitDriveFilesConsent local account/dataset/epoch→requiresConsent→UI hỏi có điều kiện→RUN confirmed guard; thành công ON mới lưu approval. Không thêm renderer, schema, quyền, remote cache hoặc scheduler.
 
 WordImportRepair689: sync-library.apply hydrate verified files→chỉ document đang conflict/có binary→core/sync-merge.documentImportResolution xác minh exact SHA/descriptors + no-common-ancestor + bảo vệ title/position/lifecycle. DOCX nới width/height/pages/scan, chọn nguyên tuple canonical. Replica.write exactHeads và baseHash hiện hành thêm resolve (688 actual conflict) hoặc edit (cached687 nhưng688 projection clean); family apply/notifications cũ. Không thay evaluator semantics, rewrite event hoặc clear receipts. Tệp mẫu: https://github.com/huuson889/Workspace/tree/main/Uploads (đã lưu đúng có s trong AGENTS; không yêu cầu user tải lại).
+
+SettingsSidebar696: đúng3groups Account/Tools/General,19tabs; backup SVG dùng nguyên Sync now path, Documents lastTools sau bilingualReader; xóa Data wrapper/header nhưng nối reset/about vào General. Không đổi19tab keys/panels/controllers/CSS/labels.
 
 SettingsSyncTab695: pages/dashboard.html move cùng button backup từ Data sang ngay sau account trong Account group; settingsSyncTab chỉ languages.js en=Sync/vi=Đồng bộ/ko=동기화, heading dùng cùng key. Giữ internal backup tab/panel/deep link/profile-menu route và toàn controller Drive/export/import/log, icon/layout/CSS. Không tạo group/panel/summary mới.
 
@@ -229,6 +231,12 @@ Các mũi tên qua `core/messaging` là runtime messages. Settings giao diện �
 
 Nhật ký cũ: `docs/changelog/ocr-clean-base-history.md`.
 
+**2026-11-26 | v3.5.696 | Arena sửa:**
+
+- Tóm tắt: chỉ ba thay đổi UI sidebar user đánh dấu: reuse nguyên SVG/path icon Sync now cho tab Đồng bộ; move nguyên button Documents xuống cuối Tools sau Reader; xóa group/header Data và nối nguyên Reset/About sau Notifications trong General. Không đổi tên tab/panel, đủ19tabs, không động nội dung trang, label translations, CSS, JS/controller, sync/auth/log/DB/permissions/key hoặc data. Không tự thêm feature khác.
+- File: pages/dashboard.html,manifest696; README/PROJECT/history và docs/ui-layout sửa đúng4→3groups. Chuyển nguyên văn666 sang archive giữ30mục. Dùng chung QA gọn, không source-copy/screenshot tích lũy. Không Git/push/account operations.
+- Kiểm tra:507PASS0FAIL=372Settings sidebar fullDashboard HTTP1512/390×app light-dark×en/vi/ko,61auth-About/74diagnostic. Đúng3groups/19tabs, Documents lastTools/afterReader, General reset/about, Sync SVG bằng nút Sync now, geometry/nav width/active/heading, Documents/Reset/About mở panel cũ/mobile back, export log và controls giữ, no unintended OAuth/sync, runtime errors thu rỗng. Actual production HTTP IDB/WebLocks; runtime/provider/Drive tổng hợp. Toàn JS/CSS/languages byte-identical695, manifest onlyversion và exactHTML transform/ZIPCRC/fullbytes kiểm riêng. Chưa native unpacked/Google/MV3/Firefox/screenshots/crop4×; không lưu ảnh QA hay gọi user screenshot695 là nghiệm thu696.
+
 **2026-11-26 | v3.5.695 | Arena sửa:**
 
 - Tóm tắt: user chốt đổi tab Sao lưu thành Đồng bộ, đặt ngay dưới Tài khoản. Chuyển đúng button existing backup sang Account group sau account/trước upgrade; đổi label và panel heading qua settingsSyncTab en/vi/ko. Giữ tên backup nội bộ để mọi deep link/profile menu/Drive controller/export/import vẫn nguyên. Không thêm Drive summary ở Account, không đổi icon/CSS/material/layout hoặc API. User đã xác nhận694 OK hai profiles và yêu cầu giữ diagnostics; export log còn nguyên, ring200/export không clear.
@@ -402,9 +410,3 @@ Nhật ký cũ: `docs/changelog/ocr-clean-base-history.md`.
 - Tóm tắt: theo lựa chọn miễn phí, thêm public RSA SPKI manifest.key cố định ID bản unpacked `llccaghalhdccagffjggkjjfghjcphbm`, Supabase redirect `https://llccaghalhdccagffjggkjjfghjcphbm.chromiumapp.org/`. Private key chỉ tạo trong RAM rồi bỏ, không ghi source/gói/disk; không CRX/signing pipeline. Giữ public key qua cập nhật; store sau này căn chỉnh key mục store, không xóa tùy ý. Không sửa auth/runtime/UI hoặc learning storage.
 - File: manifest667, README, PROJECT, docs/google-auth-test.md, docs/supabase/SUPABASE_SYNC.md; rotate history30. Ghi nhận người dùng xác nhận666 real Google login + reload còn phiên sau sửa secret. Chuyển ID không tự chuyển dữ liệu: giữ bản cũ/backup/original docs, cài folder riêng, kiểm data rồi tắt bản cũ.
 - Kiểm tra: public SPKI parse/ID SHA256 nibble và ZIP byte checks; chạy hồi quy production auth mock với ID667. Chưa nạp extension667/Google thật/ảnh/OS/migration; xác nhận666 không đại diện667. Không commit/push do metadata/quyền ghi bị xóa theo cleanup.
-
-**2026-11-26 | v3.5.666 | Arena sửa:**
-
-- Tóm tắt: sửa lỗi665 khóa cứng ID cũ khiến cài mới không mở Google dù URL mới đã thêm Supabase. Lấy redirect từ identity và chỉ nhận HTTPS root khớp runtime.id Chromium hợp lệ; server vẫn yêu cầu allowlist URL chính xác. Không thay PKCE/callback/session/sender, không mở redirect tùy ý hoặc bật Firefox auth. Giữ nguyên UI/kính/scroll và dữ liệu local; sửa thông báo unsupported redirect đủ en/vi/ko.
-- File: js/background/auth.js, js/core/languages.js, manifest666, README, PROJECT, docs/modules/background.md, docs/supabase/SUPABASE_SYNC.md, docs/google-auth-test.md. ZIP666 riêng, giữ665; không Git metadata/secret/tests trong gói.
-- Kiểm tra:111 auth assertions PASS bằng VM/fake IndexedDB/mock identity+HTTP gồm ID mới, sai host/scheme/path/query/fragment/userinfo/port, PKCE/restart/refresh/logout races. Syntax2JS và i18n parity PASS; đối chiếu byte gói với665 để đảm bảo UI/runtime khác nguyên vẹn.94 UI assertions là lần665, không chạy lại. Chưa real Google/unpacked/OS/Firefox/ảnh4×; chưa commit/push vì metadata/quyền ghi đã bị xóa theo cleanup.
