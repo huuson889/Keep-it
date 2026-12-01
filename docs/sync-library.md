@@ -10,7 +10,7 @@
 |---|---|
 | `js/background/sync-library.js` | capture/receive/receiveMany/exchange/export/recover/state/resolve/close; driveState/rememberDrive. |
 | `js/background/sync-sources.js` | Snapshot, preflight, commit/commitFamily/reviseThumbnail. |
-| `js/core/sync-merge.js` | documentImportResolution: exact-file independent-import repair candidate. |
+| `js/core/sync-merge.js` | documentImportResolution/documentPositionResolution: explicit causal repair candidates. |
 | `js/core/sync-native.js` | Portable/native mapping, URL/sourceKey máy nhận. |
 | `js/dashboard/documents-store.js` | DB6 source/checkpoints/journal và local-import ATTACH. |
 | `js/background/document-lifecycle.js` | Coordinator/saga/replay cũ. |
@@ -25,6 +25,8 @@
 4. Inbox giữ packet/history/descriptors dù thiếu Blob. Apply hydrate exact local SHA-256 Blob đã có; supplied binary vẫn phải qua hash/size validation. Group parent+children: conflict chặn cả family; thiếu original cho parent upsert đưa documentId vào `waiting`, chưa tạo native file/annotation/OCR giả.
 5. Import local commit/notify xong gửi ATTACH ngoài lock; background recover cùng scope, không mạng. Đúng bytes tự hydrate/áp notes/OCR/progress, không rerun OCR; cùng filename khác bytes không identity. Cùng original import độc lập được coalesce hạn chế, không đè custom title/progress conflict; xem [merge](sync-inbox.md).
 6.689: trước family apply, chỉ document đang conflict và đã có verified Blob mới xét `documentImportResolution`. Heads độc lập không common ancestor, SHA/descriptors giống nhau; DOCX chỉ nới width/height/pages/scan do renderer, chọn nguyên tuple canonical. Giữ custom title/page reset/Trash/purge/content conflict. Ghi event mới qua inbox.write exactHeads/baseHash/scope; không đổi evaluator688/hash/event/receipt cũ. Cached conflict từ687 có688-base clean dùng intent edit, còn metadata conflict dùng resolve. Retry không sinh event lặp.
+713: cùngloopverifiedBlob, fallback `documentPositionResolution` sauimportrepair. Chỉ at-only field-conflict/commonbase, SHA/descriptors giốngbase, activeupserts/nullparent/noTrash; mỗiat/pages integerinrange vàopenedpositive-safeinteger. Chọnmaxopened; equalmaxkhácat hoặc thiếutimestamp khôngđoán. ScratchMapcopies headrecords normalizechỉat/opened đểevaluatorcũ mergefieldkhác; finalP.validate. GhiresolveexactHeads giữhash/history, khôngđổi evaluator/inboxschema. Cached712conflicts tựxét lạikhi exchange dùkhôngdownloadmới; notes/OCRconflict vẫnblockfamily. Đồnghồthiếtbịlệch ảnhhưởngselection, khônggeneric last-write-wins.
+
 7. Clean family dùng sourceKey máy nhận, parentTrash marker khớp parent; giữ deletedAt/review riêng của note. Documents transaction ghi source/file/notes/OCR/checkpoints+journal pending, annotation phase CAS hoặc idempotent target, finish done bỏ payload. Không transaction xuyên DB. Notification annotations refresh+documents change cập nhật card/view không cần mở bài.
 8. Learning/favorites qua owner intent/replay; ordinary annotations commit riêng. Native Undo TTL6s/add-only; real incoming change supersede header opId, duplicate không hủy Undo. Trash giữ binary/children; Restore không hồi sinh note xóa riêng.
 

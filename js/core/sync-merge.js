@@ -1,4 +1,4 @@
-// Causal three-way merge for the isolated inbox. No timestamps select a winner.
+// Timestamp-neutral causal evaluator; explicit repair helpers author new events below.
 (() => {
   'use strict';
   const P = globalThis.KeepitSyncPayload;
@@ -120,5 +120,32 @@
     const record=sameOriginal(records,versions,{docxLayout});
     return record?{record,intent:projected.conflict?'resolve':'edit'}:null;
   }
-  globalThis.KeepitSyncMerge = Object.freeze({ evaluator, documentImportResolution });
+  // User-approved policy: only a document read-position conflict may use its
+  // saved reading clock. Never change evaluator semantics or immutable events.
+  function documentPositionResolution(events, ids) {
+    const evaluation = evaluator(events), heads = evaluation.frontier(ids);
+    const conflict = evaluation.project(heads).conflict;
+    if (conflict?.reason !== 'field-conflict' || !equal(conflict.fields, ['at'])) return null;
+    const base = conflict.base, records = heads.map(id => events.get(id).record);
+    if (!base || base.entityType !== 'document' || base.operation !== 'upsert' || base.parentId !== null || base.data?.deletedAt || !/^[a-f0-9]{64}$/.test(base.entityId)) return null;
+    if (records.some(record => record.entityType !== 'document' || record.entityId !== base.entityId || record.operation !== 'upsert' || record.parentId !== null || record.data?.deletedAt ||
+      !equal(record.data?.file, base.data.file) || record.data.file?.sha256 !== base.entityId ||
+      !Number.isSafeInteger(record.data.at) || record.data.at < 1 || !Number.isSafeInteger(record.data.pages) || record.data.at > record.data.pages ||
+      !Number.isSafeInteger(record.data.opened) || record.data.opened <= 0)) return null;
+    const opened = Math.max(...records.map(record => record.data.opened));
+    const latest = records.filter(record => record.data.opened === opened);
+    const at = latest[0].data.at;
+    if (latest.some(record => record.data.at !== at)) return null;
+    // A scratch graph normalises just at/opened so the SAME field evaluator
+    // merges all other metadata. It is never persisted or used as a hashed base.
+    const scratch = new Map(events);
+    for (const id of heads) {
+      const event = events.get(id);
+      scratch.set(id, { ...event, record:{ ...event.record, data:{ ...event.record.data, at, opened } } });
+    }
+    const joined = evaluator(scratch).project(heads);
+    if (joined.conflict || !joined.record) return null;
+    try { return { record:P.validate(structuredClone(joined.record)), intent:'resolve' }; } catch { return null; }
+  }
+  globalThis.KeepitSyncMerge = Object.freeze({ evaluator, documentImportResolution, documentPositionResolution });
 })();

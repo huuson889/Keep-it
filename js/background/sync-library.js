@@ -56,7 +56,7 @@
       let reconciled=false;
       for(const item of state.entities){
         if(item.key[0]!=='document'||!item.projection.conflict||!files.has(item.key[1]))continue;
-        const events=new Map(out.packet.events.map(e=>[e.opId,e])),resolution=M.documentImportResolution(events,item.heads);
+        const events=new Map(out.packet.events.map(e=>[e.opId,e])),resolution=M.documentImportResolution(events,item.heads)||M.documentPositionResolution(events,item.heads);
         if(!resolution)continue;
         // Exact heads CAS and the normal inbox writer preserve history/hash/scope.
         // Also repairs cached pre-688 import conflicts without deleting receipts.
