@@ -18,7 +18,7 @@ let bilingualPreviewRequestId = 0, bilingualPreviewPendingLanguage = null;
 const bilingualPreviewTranslations = new Map();
 let previewIdentityOverride = false;
 let drivePreviewSession = false; // RAM-only sample identity; never saved as an account.
-let authUiGeneration = 0, googleAuthBusy = false;
+let authUiGeneration = 0, googleAuthBusy = false, signedInProfileFlight = null, accountEntryFlight = null;
 let demoProfile = null, profileAuthMode = "login", profileAuthAutoRegister = false;
 let overviewSessionsReady = false, overviewSessionsLoading = false;
 let editingDisabledWebsite = null;
@@ -649,15 +649,46 @@ function openProfileAuth(mode = "login") {
   if (!$("profileAuthDialog").open) $("profileAuthDialog").showModal();
   if (!document.documentElement.classList.contains("kp-coarse")) $(LHN_AUTH_POPUP.GOOGLE_ONLY ? "profileGoogleLogin" : "profileUsername").focus(); else document.activeElement?.blur?.();
 }
-async function refreshSignedInProfile() {
+function refreshSignedInProfile() {
+  if (signedInProfileFlight?.epoch === authUiGeneration) return signedInProfileFlight.promise;
   const epoch = ++authUiGeneration;
-  let result;
-  try { result = await LHN_MESSAGING.sendMessage({ type:"KEEPIT_AUTH_STATUS" }); } catch { return; }
-  if (epoch !== authUiGeneration || !result?.ok) return;
-  previewIdentityOverride = drivePreviewSession = true;
-  demoProfile = result.profile || null;
-  renderProfileMenu();
-  if ($("dashboardSettingsDialog").open) refreshDashboardSettings();
+  const promise = (async () => {
+    let result;
+    try { result = await LHN_MESSAGING.sendMessage({ type:"KEEPIT_AUTH_STATUS" }); }
+    catch { result = { ok:false, error:"authNetwork" }; }
+    if (epoch !== authUiGeneration) return null;
+    if (!result?.ok) return result || { ok:false, error:"authNetwork" };
+    previewIdentityOverride = drivePreviewSession = true;
+    demoProfile = result.profile || null;
+    renderProfileMenu();
+    if ($("dashboardSettingsDialog").open) refreshDashboardSettings();
+    return result;
+  })();
+  signedInProfileFlight = { epoch, promise };
+  void promise.finally(() => { if (signedInProfileFlight?.promise === promise) signedInProfileFlight = null; }).catch(() => {});
+  return promise;
+}
+function openAccountEntry() {
+  if (accountEntryFlight) return accountEntryFlight;
+  if (googleAuthBusy) return Promise.resolve();
+  const promise = (async () => {
+    const pending = refreshSignedInProfile(), epoch = authUiGeneration;
+    const result = await pending;
+    if (epoch !== authUiGeneration || googleAuthBusy || !result) return;
+    if (!result.ok) { toast(t(result.error || "authNetwork")); return; }
+    closeMenus();
+    if (demoProfile) {
+      AUTH_POPUP.close({ immediate:true });
+      $("profileMenu").querySelector('[data-profile-menu-action="account"]').click();
+    } else {
+      // An account shortcut is not an instruction to open Settings underneath Login.
+      if ($("dashboardSettingsDialog").open) $("dashboardSettingsDialog").close();
+      openProfileAuth();
+    }
+  })();
+  accountEntryFlight = promise;
+  void promise.finally(() => { if (accountEntryFlight === promise) accountEntryFlight = null; }).catch(() => {});
+  return promise;
 }
 function syncGoogleAuthButtons() {
   for (const id of ["settingsAccountSignIn", "profileMenuSignIn", "profileMenuGuestLogin"]) {
@@ -4498,7 +4529,7 @@ LHN_MESSAGING.onMessage.addListener(message => {
     if (shortcut) shortcut.click(); else openDashboardSettings(DASHBOARD_SETTINGS_TAB_NAMES.has(message.settingsTab) ? message.settingsTab : "account");
     return;
   }
-  if (message?.type === "OPEN_DASHBOARD_ACCOUNT") { $("profileMenu").querySelector('[data-profile-menu-action="account"]').click(); if (!demoProfile) openProfileAuth(); return; }
+  if (message?.type === "OPEN_DASHBOARD_ACCOUNT") return openAccountEntry();
   if (message?.type === "OPEN_DASHBOARD_BILINGUAL_SETTINGS") { openDashboardSettings("bilingualReader"); return; }
   if (message?.type !== "ANNOTATIONS_CHANGED") return;
   if (message.change?.origin === DASHBOARD_INSTANCE_ID) return;
@@ -4526,7 +4557,7 @@ document.addEventListener("keydown", e => {
   trigger?.focus({ preventScroll:true });
 });
 window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", () => { if (dashboardSettings.sidebarTheme !== "dark" && dashboardSettings.sidebarTheme !== "light") syncDashboardTheme(); });
-load().then(() => {
+load().then(async () => {
   overviewInitialDataReady = true;
   /* Purge anything past its 30-day retention as soon as the app opens, not only when the
      Trash route is visited (a browser that was closed for weeks never swept otherwise). */
@@ -4546,6 +4577,7 @@ load().then(() => {
     } catch { /* khung chưa sẵn sàng */ }
   }, 500);
   if (new URLSearchParams(location.search).get("openFavorites") === "1") openFavoriteVideos(0, false);
-  if (new URLSearchParams(location.search).get("openSettings") === "1") { const params = new URLSearchParams(location.search); openDashboardSettings(params.get("openSettingsTab") || "account",params.get("singlePage")==="1"); if(params.get("openSettingsTab")==="documents"&&matchMedia("(orientation: portrait)").matches)requestAnimationFrame(()=>document.querySelector('[data-settings-tab="documents"]')?.click()); if (params.get("openAccount") === "1" && !demoProfile) openProfileAuth(); }
+  if (new URLSearchParams(location.search).get("openAccount") === "1") await openAccountEntry();
+  else if (new URLSearchParams(location.search).get("openSettings") === "1") { const params = new URLSearchParams(location.search); openDashboardSettings(params.get("openSettingsTab") || "account",params.get("singlePage")==="1"); if(params.get("openSettingsTab")==="documents"&&matchMedia("(orientation: portrait)").matches)requestAnimationFrame(()=>document.querySelector('[data-settings-tab="documents"]')?.click()); }
 });
 

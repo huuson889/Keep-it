@@ -18,7 +18,7 @@
 | [Local outbox](modules/local-outbox.md) | Chỉ mục pending/revision/tombstone IndexedDB677; chưa sync | Sửa transaction annotations/Documents/OCR hoặc chuẩn bị adapters. |
 | [Core](modules/core.md) | Defaults, config, settings, messaging, languages, cache | Sửa nền tảng dùng chung hoặc thứ tự nạp. |
 | [Tài liệu cục bộ](documents.md) | PDF/Office/ảnh, IndexedDB, OCR responsive, công cụ Dịch/TTS/POS/AI | Sửa import, viewer v13, lưu tệp, notes hoặc vòng đời công cụ Tài liệu. |
-| [Dashboard](modules/dashboard.md) | Overview, Dictation, Highlights & Notes, Tài liệu, flashcards/settings, avatar direct-detail711; runtime auth và iframe bridge676 | Sửa `pages/dashboard.html`, LR bridge hoặc chức năng Dashboard. |
+| [Dashboard](modules/dashboard.md) | Overview, Dictation, Highlights & Notes, Tài liệu, flashcards/settings, avatar direct-detail711/Account entry718 chờ phiên; runtime auth và iframe bridge676 | Sửa `pages/dashboard.html`, LR bridge hoặc chức năng Dashboard. |
 | [Overlay](modules/overlay.md) | Overlay Video/Web, tab Xem · Nói · Chép · Rạp, chấm điểm và lưu tiến độ Study (gộp `dictation.md` ở v3.5.199) | Sửa overlay, nguồn Video/Web, Nói/Chép, chấm điểm, tiến độ hoặc chế độ hiển thị. |
 | [Popup](modules/popup.md) | Popup settings và website controls | Sửa popup, shortcut/settings controls hoặc mở Dashboard. |
 | [Reader](modules/reader.md) | Bilingual Reader và TTS | Sửa dịch trên trang, đọc liên tục, voice hoặc audio fallback. |
@@ -27,7 +27,7 @@
 | [Word class](modules/word-class.md) | Loại từ trên trang: mô hình POS trên máy (Transformers.js), ☰ Loại từ / Loại từ đoạn, Alt+G / Alt+J, Cài đặt → Loại từ | Sửa nhãn loại từ, mô hình, tải/xóa mô hình hoặc cách bọc từ. |
 | [Video](modules/video.md) | YouTube caption source, transcript, cache và timing | Sửa track selection, caption parsing, transcript cache hoặc cue/playback sync. |
 | [Nhật ký cũ](changelog/v3.5.md) | Lịch sử thay đổi đã chuyển khỏi `PROJECT.md`: [v3.5.x](changelog/v3.5.md), [v3.4.x và cũ hơn](changelog/v3.4-va-cu-hon.md) | Chỉ khi cần tra lý do/lịch sử của một version cũ. |
-| [Google Auth test](google-auth-test.md) | Login714 defaults Auto+originals, AndroidEdge tab710/desktop popup, safe diagnostics, mock/native checklist | Khi thử đăng nhập Google, callback, lưu phiên hoặc đăng xuất. |
+| [Google Auth test](google-auth-test.md) | Account entry718/auth-only; Login714 defaults Auto+originals, AndroidEdge tab710/desktop popup, safe diagnostics, mock/native checklist | Khi thử đăng nhập Google, callback, lưu phiên hoặc đăng xuất. |
 | [Supabase](supabase/SUPABASE_SYNC.md) | [Drive refresh deploy](supabase/DRIVE_REFRESH.md) + SQL cloud tương lai (không phải transport Drive) | Khi làm đồng bộ cloud. |
 
 ## Sửa nhanh: muốn sửa → mở file

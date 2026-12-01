@@ -1,6 +1,11 @@
-# Google Auth — login defaults714, Android tab710 và test handoff
+# Google Auth — Account entry718, login defaults714, Android tab710 và test handoff
 
 The user confirmed real Google login and persistence after Dashboard reload on666 after correcting the Google provider secret in Supabase. Build668 keeps667’s fixed identity and replaces launchWebAuthFlow with a requested520×680 browser popup and owned-tab callback interception; it needs on-device acceptance. Existing Account/auth HTML and CSS are reused. The popup starts as about:blank before crypto/network, then opens Supabase→Google; it is not an embedded Google page or a separate hosted login website. On671 email/password/register UI and handlers remain in source but are hidden/inert; a directly dispatched old submit still reports not connected; Drive simulation is disabled. Account remote edit/delete controls are disabled rather than falsely saving a local-only change.
+
+## Lối vào Tài khoản / Đăng nhập (718)
+- Thanh Thêm avatar/login và Home Login dùng `OPEN_DASHBOARD_ACCOUNT`. Chờ đọc phiên; signed → Account, guest → chỉ Auth, không Settings ở sau. Generic Settings và menu Hồ sơ cá nhân giữ hành vi Settings rõ ràng.
+- Kiểm fresh/reused Dashboard + fallbacktabmessage + URL cũ `openSettings=1&openAccount=1`,1512/390 sáng-tối. Cố tình trì hoãn STATUS: không popup trong lúc chưa xác minh; signed không lóe Login, guest đóng Login không còn Settings. Hai click join cùng request; lỗi network không kết luận guest; logout/login trong status không được resurrect phiên/cửa sổ cũ.
+- Giữ714: khôi phục phiên/mở Account không bật Auto/originals, không gọi Google flow. Chỉ verified interactive login gọi afterLogin. Native extension/Edge/Google cần nghiệm thu riêng, HTTP status gate/mock không thay thế.
 
 ## Đồng bộ sau đăng nhập (714)
 - Mỗi Google login thành công: bật Auto+originals dù trước đó OFF, chạy setup/transfer cũ trực tiếp, không hộp xác nhận. Hai công tắc ON ngay khi setup đang chạy; Auto chỉ persist ON sau kết quả an toàn. Lỗi/review/sai account không vượt guard, không đổi owner hay xóa history.

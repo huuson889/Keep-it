@@ -235,7 +235,7 @@ async function fetchTtsAudio(message) {
 async function openDashboard(openSettings = false, openAccount = false, settingsTab = "account", favorites = false, settingsShortcut = false) {
   const dashboardUrl = browser.runtime.getURL("pages/dashboard.html");
   const favoritesUrl = `${dashboardUrl}?openFavorites=1`;
-  const settingsUrl = `${dashboardUrl}?openSettings=1${openAccount ? "&openAccount=1" : ""}${settingsTab !== "account" || settingsShortcut ? `&openSettingsTab=${encodeURIComponent(settingsTab)}` : ""}`;
+  const settingsUrl = openAccount ? `${dashboardUrl}?openAccount=1` : `${dashboardUrl}?openSettings=1${settingsTab !== "account" || settingsShortcut ? `&openSettingsTab=${encodeURIComponent(settingsTab)}` : ""}`;
   const [tabs, activeTabs] = await Promise.all([
     browser.tabs.query({}),
     browser.tabs.query({ active: true, currentWindow: true })
