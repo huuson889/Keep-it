@@ -186,10 +186,13 @@
 
   /* Phím tắt (chuột / bàn phím) ↔ Cử chỉ (cảm ứng) ----------
      Chuột: chỉ Phím tắt. Cảm ứng: mục đổi tên thành Cử chỉ. Cảm ứng + có chuột/bàn phím: thêm nút chuyển Cử chỉ | Phím tắt. */
+  #profileMenu .kp-gest-label,
   #dashboardSettingsDialog .settings-window .kp-gest-label,
   #dashboardSettingsDialog .settings-window .settings-gesture-pane,
   #dashboardSettingsDialog .settings-window .settings-shortcut-mode { display: none; }
+  html.kp-coarse #profileMenu .kp-keys-label,
   html.kp-coarse #dashboardSettingsDialog .settings-window .kp-keys-label { display: none; }
+  html.kp-coarse #profileMenu .kp-gest-label,
   html.kp-coarse #dashboardSettingsDialog .settings-window .kp-gest-label { display: revert; }
   html.kp-coarse #dashboardSettingsDialog .settings-window .settings-gesture-pane { display: block; }
   html.kp-coarse #dashboardSettingsDialog .settings-window .settings-keys-pane { display: none; }

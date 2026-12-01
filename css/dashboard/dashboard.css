@@ -1035,13 +1035,14 @@ body.dashboard-sidebar-pinned #dashboardSidebar.dashboard-reference-sidebar { wi
 #profileMenu .dashboard-avatar-options { display:grid; gap:4px; }
 #profileMenu .dashboard-avatar-item { display:flex; width:100%; min-height:34px; align-items:center; gap:12px; padding:10px 14px; border:0; border-radius:10px; background:transparent; color:#334155; font:400 14px/1.2 var(--lhn-app-font-family); text-align:left; text-decoration:none; cursor:pointer; }
 #profileMenu .dashboard-avatar-item:hover { background:#f1f5f9; color:#0f172a; }
+#profileMenu .dashboard-avatar-menu-icon { display:inline-flex; width:18px; height:18px; flex:0 0 18px; }
 #profileMenu .dashboard-avatar-item svg { width:18px; height:18px; flex:0 0 18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; color:#94a3b8; }
 #profileMenu .dashboard-avatar-guest-login { color:#7262df; font-weight:600; }
 #profileMenu .dashboard-avatar-guest-login svg { color:#7262df; }
 #profileMenu .dashboard-avatar-guest-login:hover { background:#f2efff; color:#7262df; }
 #profileMenu .dashboard-avatar-logout { margin-top:6px; padding-top:6px; border-top:1px solid #e2e8f0; }
-#profileMenu .dashboard-avatar-logout button { color:#ef4444; font-weight:500; }
-#profileMenu .dashboard-avatar-logout button svg { color:currentColor; }
+#profileMenu .dashboard-avatar-logout .dashboard-avatar-item[data-profile-menu-action="logout"] { color:#ef4444; font-weight:500; }
+#profileMenu .dashboard-avatar-logout .dashboard-avatar-item[data-profile-menu-action="logout"] svg { color:currentColor; }
 #profileMenu .dashboard-avatar-logout .dashboard-avatar-guest-login,
 #profileMenu .dashboard-avatar-logout .dashboard-avatar-guest-login svg { color:#7262df; }
 #dashboardSidebar .dashboard-legacy-controls[hidden] { display:none!important; }
@@ -1067,7 +1068,7 @@ html.dark #profileMenu .dashboard-avatar-item svg { color:#95959c; }
 html.dark #profileMenu .dashboard-avatar-guest-login,html.dark #profileMenu .dashboard-avatar-guest-login svg { color:#a5a9ff; }
 html.dark #profileMenu .dashboard-avatar-guest-login:hover { background:#1a1a1d; color:#a5a9ff; }
 html.dark #profileMenu .dashboard-avatar-logout { border-color:#232327; }
-html.dark #profileMenu .dashboard-avatar-logout button { color:#f87171; }
+html.dark #profileMenu .dashboard-avatar-logout .dashboard-avatar-item[data-profile-menu-action="logout"] { color:#f87171; }
 html.dark #profileMenu .dashboard-avatar-logout .dashboard-avatar-guest-login,
 html.dark #profileMenu .dashboard-avatar-logout .dashboard-avatar-guest-login svg { color:#a5a9ff; }
 #dashboardSidebar .dashboard-sidebar-tooltip { position:absolute; top:0; left:calc(100% + 8px); z-index:1200; display:flex; min-height:38px; max-width:min(280px,calc(100vw - 88px)); align-items:center; padding:8px 12px; border:1px solid #e2e8f0; border-radius:10px; background:#fff; color:#1f2937; box-shadow:0 8px 20px rgba(0,0,0,.16); font:500 14px/1.3 var(--lhn-app-font-family); white-space:nowrap; pointer-events:none; opacity:0; visibility:hidden; transform:translate3d(-4px,-50%,0); transition:opacity .15s ease,transform .15s ease,visibility 0s linear .15s; }

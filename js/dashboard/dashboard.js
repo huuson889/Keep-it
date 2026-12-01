@@ -3657,6 +3657,11 @@ function setDashboardView(view) {
 }
 // v3.5.542: icon menu trái lấy từ nguồn chung js/shared/icons.js (nạp trước responsive-nav.js)
 globalThis.LHN_ICONS?.applyIcons?.();
+// Both avatar triggers reuse #profileMenu; its icons take their markup from Settings.
+for (const slot of $("profileMenu").querySelectorAll("[data-settings-menu-icon]")) {
+  const source = document.querySelector(`.settings-window-nav [data-settings-tab="${slot.dataset.settingsMenuIcon}"]`);
+  slot.replaceChildren(...Array.from(source.querySelectorAll(":scope > svg"), svg => svg.cloneNode(true)));
+}
 // v3.5.542: thanh Keepit (js/content/keepit-bar.js) mở tab qua đây
 globalThis.LHN_DASHBOARD_VIEW = setDashboardView;
 dashboardSidebar.querySelectorAll("[data-dashboard-view]").forEach(link => link.addEventListener("click", event => { event.preventDefault(); setDashboardView(link.dataset.dashboardView); }));

@@ -35,6 +35,8 @@ Auth notification676 dùng runtime `LHN_MESSAGING.onMessage`, giữ `googleAuthB
 
 ## 4. Hợp đồng và quy tắc cần giữ
 
+- Avatar UI697: avatar dưới/trên mở cùng DOM `#profileMenu` qua `toggleDashboardProfileMenu`, chỉ đổi vị trí neo, giữ handlers/IDs/auth. Không tạo menu thứ hai. Năm slot `data-settings-menu-icon` clone SVG từ tab Account/Appearance/Shortcuts/Backup/About sau `applyIcons`; shortcut/gesture theo cùng rule `kp-coarse`. Documents trong Settings dùng `data-icon="nav-docs"` chung sidebar. Logout link dùng selector action rõ ràng cho chữ/icon đỏ sáng-tối và hover; không đổi guest-login. Không đổi label hay hành vi Help.
+
 - Trash675 gọi lifecycle token API về Background; không gửi blob/OCR qua runtime Chrome. Purge batch chỉ nhận token của document đã hoàn tất, cùng deadline6s bắt đầu sau batch; `toast(action.expiresAt)` và Ctrl+Z dùng cùng TTL, hết hạn không có Undo giả. Phụ thuộc annotations đi theo parent qua marker/restore/purge/durable Undo, không thành row Trash trùng; notes xóa riêng giữ deletedAt. Pending recovery do Background, không reopen toast sau reload. Không đổi layout/material/auth673/settings/quyền. 212 HTTP/real IDB+locks tests PASS0FAIL, fragment toast production cũng chạy; chưa native extension/ảnh/worker.
 
 - Auth671: Google-only class ở form, shared GOOGLE_ONLY=true và email group inert khi sync. Giữ mọi field/ID/eye/checkbox/register handler, chỉ CSS scoped ẩn divider/email/submit/switch. Error/legal panel chuyển ra ngoài email group để vẫn thấy. Notices dưới Google, câu xác nhận không checkbox, hai link mở panel và full draft. Force login mode/focus Google khi Google-only; tắt flag chỉ phục hồi UI, không triển khai email auth. HTML/shared markup đồng bộ; không đổi kính/blur/màu gốc hay auth service ngoài thay đổi673.
