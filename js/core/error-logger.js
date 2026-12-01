@@ -53,6 +53,58 @@
     return clean;
   }
 
+  const REVIEW_KINDS = ["annotation", "document", "document-note", "ocr", "study-lesson", "study-session", "favorite-page", "favorite-media", "favorite-note"];
+  const MERGE_REASONS = ["unresolved-common-base", "concurrent-create", "delete-edit", "concurrent-restore", "field-conflict", "incompatible-fields"];
+  const BLOCK_REASONS = ["conflict", "family-conflict", "source-write", "incoming-binary", "incoming-document-has-children", "incoming-document-lifecycle", "incoming-document-trash", "incoming-document-undo", "incoming-family-conflict", "incoming-lifecycle-incomplete", "incoming-lock-required", "incoming-native-alias", "incoming-parent-lifecycle", "incoming-portable-alias", "incoming-projection-migration", "incoming-recovery-pending", "incoming-source-bound-elsewhere", "incoming-source-file", "incoming-stale-context", "incoming-stale-source", "incoming-untracked-source"];
+  // Names only, never dynamic map keys, paths or values from record.data.
+  const REVIEW_FIELDS = ["parentId", "quote", "note", "contextNote", "title", "hostname", "prefix", "suffix", "color", "tags", "createdAt", "updatedAt", "deletedAt", "pageOrder", "dictionaryOnly", "review", "thumbnailUrl", "documentAnchor", "source", "parentDeleted", "name", "type", "image", "format", "bytes", "pages", "at", "opened", "imported", "width", "height", "scan", "file", "documentId", "page", "kind", "segments", "schema", "engine", "result", "version", "titleUpdatedAt", "current", "solved", "totalCount", "progressByMode", "notes", "lessonNote", "unifiedScores", "wrongWordStats", "speakingWrongWordStats", "currentIndex", "solvedCount", "status", "channel", "addedAt"];
+  const reviewCount = value => Number.isSafeInteger(value) && value >= 0 && value <= 10000;
+  function safeReview(value) {
+    if (!value || typeof value !== "object" || !["conflicts", "blocked", "waiting", "distinctItems", "overlap", "omitted"].every(key => reviewCount(value[key]))) return null;
+    const clean = {};
+    for (const key of ["conflicts", "blocked", "waiting", "distinctItems", "overlap", "omitted"]) clean[key] = value[key];
+    clean.status = clean.conflicts || clean.blocked ? "needs-review" : clean.waiting ? "waiting-originals" : "clean";
+    clean.items = [];
+    for (const item of (Array.isArray(value.items) ? value.items.slice(0, 20) : [])) {
+      if (!item || !reviewCount(item.item) || item.item < 1) continue;
+      const row = { item:item.item, kind:REVIEW_KINDS.includes(item.kind) ? item.kind : "other" };
+      for (const key of ["conflict", "blocked", "waiting", "hasBase"]) if (typeof item[key] === "boolean") row[key] = item[key];
+      if (item.mergeReason !== undefined) row.mergeReason = MERGE_REASONS.includes(item.mergeReason) ? item.mergeReason : "other";
+      if (item.blockReason !== undefined) row.blockReason = BLOCK_REASONS.includes(item.blockReason) ? item.blockReason : "other";
+      if (Array.isArray(item.fields)) row.fields = [...new Set(item.fields.slice(0, 64).filter(name => REVIEW_FIELDS.includes(name)))];
+      for (const key of ["heads", "variants"]) if (reviewCount(item[key])) row[key] = item[key];
+      clean.items.push(row);
+    }
+    return clean;
+  }
+
+  // Convert an already-computed library result; no extra reads/writes or merge decisions.
+  // The key map is ephemeral for this invocation. Only its ordinal leaves this function.
+  function summarizeReview(value) {
+    const conflicts = Array.isArray(value?.conflicts) ? value.conflicts : [];
+    const blocked = Array.isArray(value?.blocked) ? value.blocked : [];
+    const waiting = Array.isArray(value?.waiting) ? value.waiting : [];
+    const rows = new Map();
+    const item = key => {
+      if (!Array.isArray(key) || key.length !== 2 || typeof key[0] !== "string" || typeof key[1] !== "string") return null;
+      const token = JSON.stringify(key);
+      if (!rows.has(token)) rows.set(token, { item:rows.size + 1, kind:key[0], conflict:false, blocked:false, waiting:false });
+      return rows.get(token);
+    };
+    for (const conflict of conflicts) {
+      const row = item(conflict?.key); if (!row) continue;
+      Object.assign(row, { conflict:true, mergeReason:conflict.reason, fields:conflict.fields, hasBase:!!conflict.base });
+      if (Array.isArray(conflict.heads)) row.heads = conflict.heads.length;
+      if (Array.isArray(conflict.candidates)) row.variants = conflict.candidates.length;
+    }
+    for (const block of blocked) { const row = item(block?.key); if (row) Object.assign(row, { blocked:true, blockReason:block.reason }); }
+    for (const id of waiting) { const row = item(["document", id]); if (row) row.waiting = true; }
+    const items = [...rows.values()];
+    return safeReview({ conflicts:conflicts.length, blocked:blocked.length, waiting:waiting.length,
+      distinctItems:items.length, overlap:items.filter(row => row.conflict && row.blocked).length,
+      omitted:Math.max(0, items.length - 20), items:items.slice(0, 20) });
+  }
+
   function safeDiagnostic(value) {
     if (!value || typeof value !== "object") return null;
     const operations = ["prepare", "run", "refresh"];
@@ -68,6 +120,8 @@
     for (const name of ["page", "row", "remotePackets", "pendingPackets", "downloaded", "cached", "httpStatus", "envelopeSchema", "packetSchema", "events", "binaries", "requires", "requests", "downloadBytes", "downloadPackets", "uploadBytes", "listBytes", "elapsedMs"]) {
       if (Number.isSafeInteger(value[name]) && value[name] >= 0 && value[name] <= Number.MAX_SAFE_INTEGER) clean[name] = value[name];
     }
+    const review = safeReview(value.review);
+    if (review) clean.review = review;
     if (value.phaseMs && typeof value.phaseMs === "object") {
       clean.phaseMs = {};
       for (const name of ["checking", "downloading", "merging", "preparing", "uploading"]) {
@@ -129,7 +183,7 @@
     try { void LHN_MESSAGING.sendMessage({ type: "LHN_ERROR_LOG", entry }).catch(() => {}); } catch {}
   }
 
-  globalThis.LHN_ERROR_LOGGER = { append, exportData };
+  globalThis.LHN_ERROR_LOGGER = { append, exportData, summarizeReview };
 
   for (const severity of ["error", "warning"]) {
     const method = severity === "error" ? "error" : "warn";

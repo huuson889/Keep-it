@@ -19,7 +19,7 @@ Core cung cấp polyfill, defaults/config, settings, messaging, ngôn ngữ, cac
 | `js/core/sync-payload.js` | `KeepitSyncPayload` | Portable allowlist/canonical/hash680, exact incoming validate681; [batch](../sync-batch.md). |
 | `js/core/sync-merge.js`, `sync-native.js` | `KeepitSyncMerge.evaluator`, `KeepitSyncNative` | Common-base/conflict và native mappings/owned Trash marker683; [library](../sync-library.md), không clock winner/IO. |
 | `js/core/cache.js` | `LHN_CACHE` | Dịch, transcript/cue và TTS cache. |
-| `js/core/shortcuts.js`, `error-logger.js` | `LHN_SHORTCUTS`, `LHN_ERROR_LOGGER` | Phím; diagnostics local693 append/exportData, dùng chung sanitizer. |
+| `js/core/shortcuts.js`, `error-logger.js` | `LHN_SHORTCUTS`, `LHN_ERROR_LOGGER` | Phím; diagnostics append/exportData/summarizeReview, cùng sanitizer. |
 
 ## 3. Luồng chính
 
@@ -31,7 +31,7 @@ Core cung cấp polyfill, defaults/config, settings, messaging, ngôn ngữ, cac
 
 698: outbox chỉ phát wake không payload sau transaction complete (abort không wake); scheduler fail không ảnh hưởng source commit, lịch5phút dự phòng. Diagnostic thêm boolean automatic cho manual/auto, không thêm ID/token.
 
-693 diagnostics: background Drive ghi summary PREPARE/RUN vào ring200 `lhnDiagnosticErrorLogV1`, await trước trả lời. `sync.drive` giữ operation/stage/reason enum;694 thêm namespaceFiltered/hasAccount/validAccount booleans, các boolean validity/match, ordinal và counters/timing; appVersion gắn khi append. `exportData` flush queue, sanitize lại mọi entry và xuất formatVersion2/appVersion/exportedAt/entries. Dashboard Giới thiệu→Xuất log dùng API này, không đổi DOM/tên JSON. Không token/email/accountID/datasetID/fileID/hash/body/URL/stack. Storage log lỗi bị nuốt, không làm sync thất bại.
+Diagnostics693/712: Drive PREPARE/RUN ghi ring200 `lhnDiagnosticErrorLogV1`. Logger `summarizeReview(all)` tạo counts/status/overlap/≤20samples/omitted; itemordinal tạm mỗilượt, kind/reason/fieldnames enums/heads-variantscounts/hasBasebool. Không thaymerge/readDB/network. `append` và `exportData` cùngsanitize, flushqueue/format2/appVersion/no-clear. Giới thiệu→Xuấtlog giữ DOM/tênJSON. Khôngtoken/email/ID/hash/record/content/filename/URL/stack; unknownreason→other, dynamicfieldsbỏ. Storage/summary lỗi khôngđổisync. Contract [Drive](../drive-sync.md).
 
 709 `auth.google`: enum/boolean/status-only sanitizer (710 thêm stage`tab`); publicID32[a-p]→derivedexpectedRedirect. KhôngrawURL/query/hash/email/token/code/PKCE/body/stack. Fire-and-forget, ring200/format2/no-clear; chỉownedlogin-tab/topframe. [Chẩn đoán Edge](../google-auth-test.md).
 

@@ -1,4 +1,4 @@
-# Google Drive sync — hướng dẫn kỹ thuật707
+# Google Drive sync — hướng dẫn kỹ thuật712
 
 ## 1. Phạm vi
 
@@ -44,6 +44,8 @@ UI chọn latest manual/auto result, autoRevision chống stale fetch. Dot theo 
 1000events/8MiB JSON/128MiB originals,64MiB/file; envelope≤138MiB/header≤9MiB,≤256remote packets/512MiB/lượt, request90s. Source snapshot chỉ một lần/lượt Drive, Blob hash WeakMap theo đúng Blob bất biến; thay Blob vẫn hash lại, không cache theo ID/size. Tránh một export lặp khi không hydrate. Vẫn full-history RAM, có thể chạm cap: pause chứ không compaction/cleanup. Gap upload chỉ giảm phát sinh, không giảm số gói đã có. Chưa chunk/full conflict UI/E2EE/account partition/subscription. OFF vẫn tải mixed envelope mới để đọc metadata. PREPARE/RUN list riêng để race-check. Keepalive chỉ trong transfer, không giữ worker chạy liên tục. Giữ backup riêng.
 
 ## 5. Xác minh
+
+712: ngay sau exchange/identityguard, optional `LHN_ERROR_LOGGER.summarizeReview(all)` tạo `diagnostic.review`, try/catch không ảnhhưởng sync. `status` needs-review/waiting-originals/clean độc lập `outcome` transport; counts conflicts/blocked/waiting/distinctItems/overlap,≤20items vàomitted. Map rawentitykey chỉRAMcụcbộ để ghép cùngconflict/block/waiting thành itemordinal1..n; ordinal reset mỗilượt, khôngdùng resolve hoặc correlategiữacáclượt. Samples kind/mergeReason/blockReason/fields fixedallowlists, heads/variants counts/hasBase bool; khôngrecord/candidatevalues/key/name/email/hash/URL/token. Unknown enums→other, fieldpathđộngbỏ; append/export safeReview lọclại. Capturekểcả khônggóimới vì exchangevẫnchạy; sharedmanual/auto, không thêmDB/network hoặc đổiresponse/merge/scheduler/UI. Loguser711 thiếu review nên không suy đoán mụcconflict từđó.
 
 Giới thiệu→Xuất log format2/appVersion/ring200, không clear. Drive PREPARE/RUN stage/reason/outcome/HTTP/counters/timing, thêm boolean automatic698; scheduler preflight lỗi cũng log an toàn. Không token/email/ID/hash/content/URL/stack. Sanitizer kép; logger lỗi không đổi outcome.693 owner-mismatch và694 query filter giữ tại history.
 

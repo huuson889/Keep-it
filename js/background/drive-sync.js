@@ -187,6 +187,7 @@
       if(plan.binding){step('binding');await KeepitSyncScope.confirmBinding(plan.binding);context=await KeepitSyncScope.capture();library=await KeepitSyncLibrary.open(context);}
       step(packets.length?'receiving':'exporting');progress(packets.length?'merging':'preparing',0,packets.length);
       const all=await library.exchange(packets,context);alive(access);
+      try { const review=globalThis.LHN_ERROR_LOGGER?.summarizeReview?.(all); if(review)diagnostic.review=review; } catch { /* Optional diagnostics never alter the transfer or merge result. */ }
       if(packets.length){
         progress('merging',packets.length,packets.length);step('checkpoint');
         for(const {row,out}of downloaded.values()){alive(access);if(tag(row))await library.rememberDrive(checkpoint(row,out,plan.includeFiles),context);}
