@@ -33,7 +33,7 @@ Core cung cấp polyfill, defaults/config, settings, messaging, ngôn ngữ, cac
 
 693 diagnostics: background Drive ghi summary PREPARE/RUN vào ring200 `lhnDiagnosticErrorLogV1`, await trước trả lời. `sync.drive` giữ operation/stage/reason enum;694 thêm namespaceFiltered/hasAccount/validAccount booleans, các boolean validity/match, ordinal và counters/timing; appVersion gắn khi append. `exportData` flush queue, sanitize lại mọi entry và xuất formatVersion2/appVersion/exportedAt/entries. Dashboard Giới thiệu→Xuất log dùng API này, không đổi DOM/tên JSON. Không token/email/accountID/datasetID/fileID/hash/body/URL/stack. Storage log lỗi bị nuốt, không làm sync thất bại.
 
-709 `auth.google`: enum/boolean/status-only sanitizer; publicID32[a-p]→derivedexpectedRedirect. KhôngrawURL/query/hash/email/token/code/PKCE/body/stack. Fire-and-forget, ring200/format2/no-clear; chỉownedlogin-tab/topframe. [Chẩn đoán Edge](../google-auth-test.md).
+709 `auth.google`: enum/boolean/status-only sanitizer (710 thêm stage`tab`); publicID32[a-p]→derivedexpectedRedirect. KhôngrawURL/query/hash/email/token/code/PKCE/body/stack. Fire-and-forget, ring200/format2/no-clear; chỉownedlogin-tab/topframe. [Chẩn đoán Edge](../google-auth-test.md).
 
 ## 4. Hợp đồng và quy tắc cần giữ
 

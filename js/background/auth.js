@@ -87,7 +87,9 @@
     return { access:data.access_token, refresh:data.refresh_token, expires:Date.now() + Number(data.expires_in) * 1000, profile:profile(user) };
   }
   const base64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const useLoginTab=()=>/EdgA\//.test(globalThis.navigator?.userAgent||'')||(/Android/.test(globalThis.navigator?.userAgent||'')&&/Edg(?:e|A)?\//.test(globalThis.navigator?.userAgent||''));
   function closePopup(flow) {
+    if(flow.mobileTab){if(Number.isInteger(flow.tabId)&&!flow.closed){flow.closed=true;browser.tabs.remove(flow.tabId).catch(()=>{});}return;}
     if (Number.isInteger(flow.windowId) && !flow.closed) {
       flow.closed = true;
       browser.windows.remove(flow.windowId).catch(() => {});
@@ -96,6 +98,10 @@
   async function focusPopup(flow) {
     if (!flow) return { focused:false };
     await flow.ready;
+    if(flow.mobileTab){
+      if(flow.closed||flow.epoch!==generation||!Number.isInteger(flow.tabId))return {focused:false};
+      try{await browser.tabs.update(flow.tabId,{active:true});return {focused:!flow.closed&&flow.epoch===generation};}catch{return {focused:false};}
+    }
     if (flow.closed || flow.epoch !== generation || !Number.isInteger(flow.windowId)) return { focused:false };
     try {
       const window = await browser.windows.get(flow.windowId);
@@ -134,12 +140,13 @@
   browser.tabs?.onRemoved?.addListener(tabId => {
     if (popupFlow?.tabId === tabId) popupFlow.finish(fail('authCancelled'));
   });
-  browser.windows?.onRemoved?.addListener(windowId => {
+  if(!useLoginTab())browser.windows?.onRemoved?.addListener(windowId => {
     if (popupFlow?.windowId === windowId) popupFlow.finish(fail('authCancelled'));
   });
   async function login(parentWindowId, driveIdentity = null) {
     logLogin('start','pending',{reconnect:!!driveIdentity});
-    if (!browser.identity?.getRedirectURL || !browser.windows?.create || !browser.windows?.get || !browser.windows?.remove || !browser.tabs?.update || !browser.webNavigation) {logLogin('start','authUnsupported');throw fail('authUnsupported');}
+    const mobileTab=useLoginTab();
+    if (!browser.identity?.getRedirectURL || !browser.tabs?.update || !browser.webNavigation || (mobileTab ? !browser.tabs?.create||!browser.tabs?.get||!browser.tabs?.remove : !browser.windows?.create||!browser.windows?.get||!browser.windows?.remove)) {logLogin('start','authUnsupported');throw fail('authUnsupported');}
     const epoch = generation, driveStamp = driveGeneration;
     const redirect = browser.identity.getRedirectURL();
     // Supabase still independently requires this exact URL in Redirect URLs.
@@ -149,7 +156,7 @@
     let resolve, reject;
     const returned = new Promise((yes, no) => { resolve = yes; reject = no; });
     returned.catch(() => {});
-    const flow = { epoch, redirect, host:new URL(redirect).hostname, settled:false, stage:'popup', reconnect:!!driveIdentity, observed:new Set(),
+    const flow = { epoch, redirect, host:new URL(redirect).hostname, settled:false, mobileTab, stage:mobileTab?'tab':'popup', reconnect:!!driveIdentity, observed:new Set(),
       finish(error, url) {
         if (flow.settled) return;
         flow.settled = true;
@@ -162,6 +169,14 @@
     const timeout = setTimeout(() => flow.finish(fail('authTimeout')), 300000);
     let keepAlive;
     try {
+      if(mobileTab){
+        // Avoid desktop window APIs on Edge Android, including focus/cleanup/keepalive.
+        loginStage(flow,'tab');
+        const tab=await browser.tabs.create({url:'about:blank',active:true});
+        flow.tabId=tab?.id;windowReady();
+        if(!Number.isInteger(flow.tabId))throw fail('authPopup');
+        logLogin('tab','ok',{reconnect:flow.reconnect});
+      }else{
       // Resolve the caller's browser window locally; never wait for crypto/network to open.
       let parent;
       try {
@@ -183,10 +198,11 @@
       flow.windowId = window?.id; flow.tabId = window?.tabs?.[0]?.id;
       windowReady();
       if (!Number.isInteger(flow.windowId) || !Number.isInteger(flow.tabId)) throw fail('authPopup');
+      }
       if (epoch !== generation || flow.settled) throw fail('authCancelled');
       // Chrome110+: extension API activity resets the MV3 worker idle timer while login is open.
       keepAlive = setInterval(() => {
-        browser.windows.get(flow.windowId).catch(() => flow.finish(fail('authCancelled')));
+        (flow.mobileTab?browser.tabs.get(flow.tabId):browser.windows.get(flow.windowId)).catch(() => flow.finish(fail('authCancelled')));
       }, 20000);
       const verifier = base64url(crypto.getRandomValues(new Uint8Array(48)));
       const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
