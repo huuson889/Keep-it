@@ -15,7 +15,7 @@ Core cung cấp polyfill, defaults/config, settings, messaging, ngôn ngữ, cac
 | `js/core/settings.js` | `LHN_SETTINGS` | Resolve/get/save/subscribe thiết lập. |
 | `js/core/messaging.js`, `local-data.js` | `LHN_MESSAGING`, `LHN_LOCAL_DATA` | Runtime wrapper và explicit learning-data client; [owner](storage-data.md). |
 | `js/core/languages.js` | `LHN_LANGUAGES` | UI labels en/vi/ko và fallback. |
-| `js/core/local-outbox.js` | `KeepitLocalOutbox` | Atomic pending/revision/offer/ACK; [contract](local-outbox.md). |
+| `js/core/local-outbox.js` | `KeepitLocalOutbox` | Atomic pending/revision/offer/ACK, dirty wake sau commit698; [contract](local-outbox.md). |
 | `js/core/sync-payload.js` | `KeepitSyncPayload` | Portable allowlist/canonical/hash680, exact incoming validate681; [batch](../sync-batch.md). |
 | `js/core/sync-merge.js`, `sync-native.js` | `KeepitSyncMerge.evaluator`, `KeepitSyncNative` | Common-base/conflict và native mappings/owned Trash marker683; [library](../sync-library.md), không clock winner/IO. |
 | `js/core/cache.js` | `LHN_CACHE` | Dịch, transcript/cue và TTS cache. |
@@ -28,6 +28,8 @@ Core cung cấp polyfill, defaults/config, settings, messaging, ngôn ngữ, cac
 3. Feature gọi API chung; xuyên context dùng messaging contract hiện có. Local-data gửi explicit request, không monkeypatch storage/settings.
 4. Background dùng cache cho dịch/TTS/transcript/Web Study; language owner resolve labels/fallback.
 5. Source writers dùng outbox trong transaction nguồn. Batch dùng payload projection/hash; inbox riêng dùng exact validate và merge evaluator sau khi xác minh ancestry/base.
+
+698: outbox chỉ phát wake không payload sau transaction complete (abort không wake); scheduler fail không ảnh hưởng source commit, lịch5phút dự phòng. Diagnostic thêm boolean automatic cho manual/auto, không thêm ID/token.
 
 693 diagnostics: background Drive ghi summary PREPARE/RUN vào ring200 `lhnDiagnosticErrorLogV1`, await trước trả lời. `sync.drive` giữ operation/stage/reason enum;694 thêm namespaceFiltered/hasAccount/validAccount booleans, các boolean validity/match, ordinal và counters/timing; appVersion gắn khi append. `exportData` flush queue, sanitize lại mọi entry và xuất formatVersion2/appVersion/exportedAt/entries. Dashboard Giới thiệu→Xuất log dùng API này, không đổi DOM/tên JSON. Không token/email/accountID/datasetID/fileID/hash/body/URL/stack. Storage log lỗi bị nuốt, không làm sync thất bại.
 

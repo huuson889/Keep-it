@@ -15,6 +15,12 @@
     let scope = scopes.get(tx);
     if (!scope) {
       scope = { rows:new Map(), replica:null }; scopes.set(tx, scope);
+      tx.addEventListener('complete', () => {
+        try {
+          if (globalThis.KeepitDriveAuto) void KeepitDriveAuto.dirty().catch(() => {});
+          else void globalThis.browser?.runtime?.sendMessage({type:'KEEPIT_DRIVE_DIRTY'})?.catch(() => {});
+        } catch { /* Scheduling never changes the committed local write. */ }
+      }, {once:true});
       const identity = tx.objectStore(STATE).get(['$', 'replica']);
       identity.onsuccess = () => { if (!identity.result?.replicaId) { tx.abort(); return; } scope.replica = identity.result.replicaId; };
     }

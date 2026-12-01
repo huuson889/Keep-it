@@ -1,4 +1,4 @@
-// Manual-only Drive transport. Immutable appData packets; never patch/delete a remote file.
+// Shared manual/opt-in automatic Drive transport. Immutable appData packets; never patch/delete a remote file.
 (() => {
   'use strict';
   const API='https://www.googleapis.com/drive/v3/',UPLOAD='https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,version,md5Checksum';
@@ -6,10 +6,10 @@
   const tag=row=>typeof row?.version==='string'&&/^[0-9]+$/.test(row.version)&&/^[a-f0-9]{32}$/.test(row.md5Checksum||'')?row.version+':'+row.md5Checksum:null;
   const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,HASH=/^[0-9a-f]{64}$/;
   const P=KeepitSyncPayload,FILES_CONSENT='keepitDriveFilesConsent';
-  let busy=false,proposal=null,metrics=null,diagnostic=null;
+  let busy=false,proposal=null,metrics=null,diagnostic=null,automaticGuard=null;
   const step=(stage,values={})=>{if(diagnostic)Object.assign(diagnostic,{stage},values);};
   const fail=(code,reason)=>{if(reason&&diagnostic)diagnostic.reason=reason;throw Object.assign(new Error(code),{code});};
-  const alive=access=>{if(!LHN_AUTH.isDriveCurrent(access))fail('driveExpired');};
+  const alive=access=>{if(automaticGuard&&!automaticGuard())fail('driveCancelled');if(!LHN_AUTH.isDriveCurrent(access))fail('driveExpired');};
   const digest=async blob=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
   async function limited(response,max){
     if(Number(response.headers.get('Content-Length'))>max)fail('driveLimit');
@@ -24,7 +24,7 @@
     alive(access);
     if(metrics){metrics.requests++;if(options.body instanceof Blob)metrics.uploadBytes+=options.body.size;}
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),90000);
-    const fence=setInterval(()=>{if(!LHN_AUTH.isDriveCurrent(access))controller.abort();},250);
+    const fence=setInterval(()=>{if(!LHN_AUTH.isDriveCurrent(access)||(automaticGuard&&!automaticGuard()))controller.abort();},250);
     try{
       const response=await fetch(url,{...options,headers:{...options.headers,Authorization:'Bearer '+access.token},credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal});
       step(diagnostic?.stage||'access',{httpStatus:response.status});
@@ -39,7 +39,7 @@
       }
       const blob=await limited(response,binary?MAX:1024*1024);if(metrics){if(binary){metrics.downloadBytes+=blob.size;metrics.downloadPackets++;}else metrics.listBytes+=blob.size;}alive(access);
       return binary?blob:JSON.parse(await blob.text());
-    }catch(error){if(typeof error.code==='string')throw error;fail(LHN_AUTH.isDriveCurrent(access)?'driveNetwork':'driveExpired');}
+    }catch(error){if(typeof error.code==='string')throw error;alive(access);fail('driveNetwork');}
     finally{clearTimeout(timer);clearInterval(fence);}
   }
   async function listing(access){
@@ -230,13 +230,17 @@
         }finally{await library.close();}
       }catch(error){return {ok:false,error:error.code||'driveFailed'};}
     }
-    if(busy)return {ok:false,error:'driveBusy'};
+    return execute(message);
+  }
+  async function execute(message,grant=null){
+    if(busy||(grant&&proposal&&proposal.expires>Date.now()))return {ok:false,error:'driveBusy'};
     if(message.type==='KEEPIT_DRIVE_CANCEL'){proposal=null;return {ok:true};}
     busy=true;
-    // MV3 keepalive during an explicitly requested manual transfer only; not a scheduler.
+    automaticGuard=grant?.isCurrent||null;
+    // Keep alive only while a transfer is running; alarms own scheduling.
     const timer=setInterval(()=>{browser.runtime.getPlatformInfo?.().catch(()=>{});},20000);
     const requestId=typeof message.requestId==='string'&&UUID.test(message.requestId)?message.requestId:null;
-    diagnostic={operation:message.type==='KEEPIT_DRIVE_PREPARE'?'prepare':'run',stage:'access'};
+    diagnostic={operation:message.type==='KEEPIT_DRIVE_PREPARE'?'prepare':'run',stage:'access',automatic:!!grant};
     const started=performance.now();metrics={requests:0,downloadBytes:0,downloadPackets:0,uploadBytes:0,listBytes:0,phaseMs:{}};let phaseStarted=started,phase='checking';
     const finishMetrics=()=>{const now=performance.now();metrics.phaseMs[phase]=(metrics.phaseMs[phase]||0)+now-phaseStarted;metrics.elapsedMs=now-started;return metrics;};
     let sequence=0;
@@ -249,10 +253,19 @@
       try{await globalThis.LHN_ERROR_LOGGER?.append({component:'background',severity:outcome==='ok'?'info':'error',code:'sync.drive',diagnostic:detail});}catch{/* Diagnostics must never change sync outcome. */}
     };
     try{
-      const result=await (message.type==='KEEPIT_DRIVE_PREPARE'?prepare(message.includeFiles,progress):run(message.nonce,progress,message.confirmed));
+      let result;
+      if(grant){
+        await grant.validate();
+        const state=await KeepitSyncScope.inspect();
+        if(state.status!=='bound'||state.accountId!==grant.accountId||state.datasetId!==grant.datasetId||state.datasetEpoch!==grant.datasetEpoch)fail('driveConsent');
+        const plan=await prepare(message.includeFiles,progress);
+        if(plan.requiresConsent)fail('driveConsent');
+        await grant.validate();
+        result=await run(plan.nonce,progress,false);
+      }else result=await (message.type==='KEEPIT_DRIVE_PREPARE'?prepare(message.includeFiles,progress):run(message.nonce,progress,message.confirmed));
       await log('ok');return {ok:true,...result,metrics};
     }catch(error){await log(error.authCode||error.code||'driveFailed');return {ok:false,error:error.authCode||error.code||'driveFailed'};}
-    finally{clearInterval(timer);metrics=null;diagnostic=null;busy=false;}
+    finally{clearInterval(timer);if(grant)proposal=null;automaticGuard=null;metrics=null;diagnostic=null;busy=false;}
   }
-  globalThis.KeepitDriveSync=Object.freeze({handle});
+  globalThis.KeepitDriveSync=Object.freeze({handle,automatic:grant=>execute({type:'KEEPIT_DRIVE_RUN',includeFiles:grant.includeFiles},grant)});
 })();

@@ -1,17 +1,21 @@
-// Real Drive controls on the existing Settings card; no timer or automatic synchronization.
+// Real Drive controls and opt-in automatic-sync status on the existing Settings card.
 (() => {
   'use strict';
   function create(hooks){
     const $=id=>document.getElementById(id),modal=$('settingsDriveDemoDialog');
     const t=(key,vars={})=>LHN_LANGUAGES.t(key,vars,document.documentElement.lang);
-    let connected=false,email='',busy=false,includeFiles=false,filesTouched=false,status='driveReady',vars={},finishConsent=null,revision=0,progress=null,progressRequest=null,progressSequence=0;
+    let connected=false,email='',busy=false,includeFiles=false,filesTouched=false,status='driveReady',vars={},finishConsent=null,revision=0,progress=null,progressRequest=null,progressSequence=0,auto={enabled:false,mode:'off'},autoBusy=false;
     const text=(id,value)=>{const el=$(id);el.removeAttribute('data-i18n');el.textContent=value;};
     function render(){
       text('settingsDriveAccountName',connected?email:t('settingsDriveDisconnected'));
       text('settingsDriveAccountHelp',t(connected?'driveConnectedHelp':'driveConnectHelp'));
       const label=$('settingsDriveSync').querySelector('span');label.removeAttribute('data-i18n');label.textContent=t(busy?'driveWorking':connected?'driveSyncNow':'driveConnect');
       $('settingsDriveSync').disabled=busy;$('settingsDriveDisconnect').hidden=!connected;$('settingsDriveDisconnect').disabled=busy;
-      $('settingsDriveAuto').disabled=true;$('settingsDriveAuto').checked=false;
+      $('settingsDriveAuto').disabled=busy||autoBusy||(!connected&&!auto.enabled);$('settingsDriveAuto').checked=auto.enabled===true;
+      const autoHelp=auto.mode==='paused'?t('driveAutoPaused',{reason:t(auto.error==='driveNeedsReview'?'driveAutoReview':LHN_LANGUAGES.MESSAGES.en[auto.error]?auto.error:'driveFailed',{code:auto.error||''})}):t(auto.mode==='running'?'driveAutoRunning':auto.mode==='retry'?'driveAutoRetry':auto.enabled?'driveAutoEnabled':'driveAutoHelp');
+      const autoHelpNode=document.querySelector('[data-i18n="driveAutoHelp"], #settingsDriveAutoHelp');
+      if(autoHelpNode){autoHelpNode.id='settingsDriveAutoHelp';autoHelpNode.removeAttribute('data-i18n');autoHelpNode.textContent=autoHelp;}
+      if(!busy&&auto.enabled&&auto.completedAt&&['driveConnectedHelp','driveAutoDone'].includes(status)){status='driveAutoDone';vars={date:new Date(auto.completedAt).toLocaleString(document.documentElement.lang)};}
       $('settingsDriveFiles').disabled=busy;$('settingsDriveFiles').checked=includeFiles;
       const track=$('settingsDriveProgress'),fill=$('settingsDriveProgressFill');
       track.hidden=!progress;track.classList.toggle('is-indeterminate',!!progress&&!progress.total);
@@ -46,6 +50,7 @@
       try{
         const result=await send('KEEPIT_AUTH_DRIVE_STATUS');if(stamp!==revision)return;
         connected=!!result.connected;email=result.email||'';
+        const automatic=await send('KEEPIT_DRIVE_AUTO_STATUS');if(stamp!==revision)return;auto={enabled:false,mode:'off',...automatic};
         if(connected&&['driveReady','scope-signed-out'].includes(status)){status='driveConnectedHelp';vars={};}
         if(!connected&&!busy){status=result.reason==='scope-signed-out'?'scope-signed-out':'driveReady';vars={};}
         render();
@@ -101,6 +106,17 @@
       try{if(await consent('settingsDriveDemoDisconnect',[t('driveDisconnectHelp')],'settingsDriveDemoDisconnect')){await send('KEEPIT_AUTH_DRIVE_DISCONNECT');connected=false;email='';status='driveReady';vars={};}}
       catch(e){error(e);}finally{busy=false;render();}
     };
+    $('settingsDriveAuto').onchange=async()=>{
+      if(autoBusy||busy)return;revision++;const enabled=$('settingsDriveAuto').checked;autoBusy=true;render();
+      try{auto=await send('KEEPIT_DRIVE_AUTO_SET',{enabled});}
+      catch(e){error(e);hooks.toast?.(t(e.code||'driveFailed',{code:e.code||''}));}
+      finally{autoBusy=false;render();}
+    };
+    browser.storage.onChanged.addListener((changes,area)=>{
+      if(area!=='local')return;
+      if(changes.keepitDriveAutoStateV1){auto={...auto,...changes.keepitDriveAutoStateV1.newValue};render();}
+      if(changes.keepitDriveAutoV1){auto={...auto,enabled:changes.keepitDriveAutoV1.newValue?.enabled===true};render();}
+    });
     $('settingsDriveFiles').onchange=async()=>{
       filesTouched=true;includeFiles=$('settingsDriveFiles').checked;
       try{await browser.storage.local.set({keepitDriveIncludeFiles:includeFiles});}catch(e){includeFiles=false;error(e);}render();

@@ -9,7 +9,7 @@
 | [Ask AI](modules/ask-ai.md) | AI panel ChatGPT/Gemini/Claude: providers, panel, script trong trang AI, background service | Sửa AI panel, chọn provider, route/mapping, prompt/Send hoặc Alt+X/Hỏi AI. |
 | [Background](modules/background.md) | Service worker, runtime router, IndexedDB annotations, usage, TTS | Sửa router message, annotation storage, usage hoặc TTS. |
 | [Content](modules/content.md) | Tương tác trang: highlight, note, Sidebar trang, selection, restore | Sửa luồng website, DOM observer, sidebar trang hoặc annotation UI. |
-| [Drive thủ công](drive-sync.md) | Tab Đồng bộ695 dưới Tài khoản; owner-filter694/log693; delta692/checkpoint/dependency, OAuth691 | Sửa Connect/Sync now/account check/transport. |
+| [Drive sync](drive-sync.md) | Auto opt-in698: alarms/batching/backoff/pause; owner-filter694/log693, delta692, OAuth691 | Sửa Connect/Sync now/account check/transport. |
 | [Nhận vào thư viện](sync-library.md) | receiveMany692 batch/checkpoint forwarding; causal repair Word/import conflict cũ, waiting/exact-import/thumbnail, family saga/DB6; caller Drive riêng | Sửa mapping/receive/retry/anti-echo giữa replica và kho nguồn. |
 | [Nhận gói/merge thử nghiệm](sync-inbox.md) | Replica IDB/ledger692 durable, causal conflict/recovery; deferred binary opt-in, không live apply | Sửa incoming schema/merge/history/retry trong hai kho giả lập. |
 | [Portable batch/ACK](sync-batch.md) | Allowlisted source snapshots, binary dependencies, durable offer/hash và ACKrevision680; không transport | Sửa serializer/source snapshot/receipt hoặc nối transport tương lai. |
@@ -36,7 +36,7 @@ Tên file là đường dẫn từ gốc repo. "(nền)" = chạy trong service 
 
 | Muốn sửa | Mở file |
 |---|---|
-| Kết nối/đồng bộ Drive thủ công | `js/background/drive-sync.js`, `js/dashboard/drive-sync.js`, `js/background/auth.js`; [contract](drive-sync.md) |
+| Kết nối/đồng bộ Drive thủ công | `js/background/drive-sync.js`, `drive-auto-sync.js`, `js/dashboard/drive-sync.js`, `js/background/auth.js`; [contract](drive-sync.md) |
 | Nhận vào kho nguồn, family Trash/Undo và chống echo | `js/background/sync-library.js`, `sync-sources.js`, `js/core/sync-native.js`; [contract](sync-library.md) |
 | Nhận gói, conflict và recovery ở replica riêng | `js/background/sync-inbox.js`, `js/core/sync-merge.js`, `js/core/sync-payload.js`; [contract](sync-inbox.md) |
 | Gói portable và xác nhận đúng revision | `js/core/sync-payload.js`, `js/background/sync-batch.js`, `js/core/local-outbox.js`; [contract](sync-batch.md) |

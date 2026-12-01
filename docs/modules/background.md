@@ -2,16 +2,17 @@
 
 ## 1. Mục đích và phạm vi
 
-Background điều phối runtime messages, annotations, usage, TTS, cache, YouTube, Dashboard và Auth. AI panel thuộc [Ask AI](ask-ai.md). Sync683 nhận theo nhóm tài liệu qua coordinator hiện có; chưa production caller/UI/Drive.
+Background điều phối runtime messages, annotations, usage, TTS, cache, YouTube, Dashboard và Auth. AI panel thuộc [Ask AI](ask-ai.md). Drive698 dùng transport thủ công và scheduler auto opt-in, nhận theo nhóm tài liệu qua coordinator hiện có.
 
 ## 2. File chính và điểm vào
 
 | File | Điểm vào/symbol | Vai trò |
 |---|---|---|
 | `js/background/background.js`, `manifest.json` | Router/importScripts/background.scripts | Entry Chromium/Firefox, listeners, startup, TTS. |
+| `js/background/drive-auto-sync.js`, `drive-sync.js` | `KeepitDriveAuto`, `KeepitDriveSync` | [Alarms/opt-in/batching/backoff và transport dùng chung](../drive-sync.md). |
 | `js/background/auth.js` | `LHN_AUTH` | PKCE/session/identity; [Auth](../google-auth-test.md). |
 | `js/background/annotations.js` | `LHN_ANNOTATIONS` | IDB annotations/review/import/export/notify. |
-| `js/background/sync-library.js`, `sync-sources.js` | `KeepitSyncLibrary`, `KeepitSyncSources` | Adapter nguồn683; [contract](../sync-library.md), chưa UI/caller/mạng. |
+| `js/background/sync-library.js`, `sync-sources.js` | `KeepitSyncLibrary`, `KeepitSyncSources` | Adapter nguồn683; [contract](../sync-library.md), caller là transport Drive. |
 | `js/background/sync-inbox.js` | `KeepitSyncInbox.open` | Replica riêng681; [contract](../sync-inbox.md). |
 | `js/background/sync-batch.js`, `sync-scope.js` | `KeepitSyncBatch`, `KeepitSyncScope` | [Snapshot/offer/ACK](../sync-batch.md) và [unbound scope/CAS/context](../sync-scope.md). |
 | `js/background/storage-data.js` | `LHN_STORAGE_DATA` | Intent/replay học/yêu thích; [contract](storage-data.md). |
