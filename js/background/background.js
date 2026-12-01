@@ -421,7 +421,7 @@ LHN_MESSAGING.onMessage.addListener(async (message, sender) => {
     if (result?.ok && ["KEEPIT_AUTH_SIGN_OUT", "KEEPIT_AUTH_DRIVE_DISCONNECT"].includes(message.type)) await KeepitDriveAuto.stop().catch(() => {});
     return result;
   }
-  if (["KEEPIT_DRIVE_AUTO_STATUS", "KEEPIT_DRIVE_AUTO_SET", "KEEPIT_DRIVE_DIRTY"].includes(message.type)) return KeepitDriveAuto.handle(message, sender);
+  if (["KEEPIT_DRIVE_AUTO_STATUS", "KEEPIT_DRIVE_AUTO_SET", "KEEPIT_DRIVE_DIRTY", "KEEPIT_DRIVE_FOREGROUND"].includes(message.type)) return KeepitDriveAuto.handle(message, sender);
   if (typeof message.type === "string" && message.type.startsWith("KEEPIT_DRIVE_")) return KeepitDriveSync.handle(message, sender);
   if (message.type === "KEEPIT_LOCAL_DATA") return LHN_STORAGE_DATA.handle(message, sender);
   if (message.type === "KEEPIT_DOCUMENT_LIFECYCLE") return LHN_DOCUMENT_LIFECYCLE.handle(message, sender);

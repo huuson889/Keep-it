@@ -6,6 +6,9 @@
   const fail=code=>{throw Object.assign(new Error(code),{code});};
   const alive=ctx=>{if(!LHN_AUTH.isIdentityCurrent(ctx)||ctx.expiresAt<=Date.now())fail('incoming-stale-context');};
   const scope=ctx=>({accountId:ctx.accountId,datasetId:ctx.datasetId,datasetEpoch:ctx.datasetEpoch});
+  // Blob bytes are immutable. Identity-only memoization cannot hide a replacement file.
+  const blobHashes=new WeakMap();
+  function blobHash(blob){let hash=blobHashes.get(blob);if(!hash){hash=blob.arrayBuffer().then(bytes=>P.digest(bytes));blobHashes.set(blob,hash);hash.catch(()=>blobHashes.delete(blob));}return hash;}
   const request=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
   const open=name=>new Promise((resolve,reject)=>{const r=indexedDB.open(name);let blocked=false;r.onerror=()=>reject(r.error);r.onblocked=()=>{blocked=true;reject(new Error('incoming-source-blocked'));};r.onsuccess=()=>{if(blocked)r.result.close();else resolve(r.result);};});
   function all(db,names){return new Promise((resolve,reject)=>{
@@ -39,7 +42,7 @@
           if(state.accountId!==null)fail('incoming-source-bound-elsewhere');
           const parentId=state.parentId||value?.documentAnchor?.documentId||value?.documentId||null;
           let record=P.project(type,id,value,{deleted:value===undefined,parentId,source:state.source});let blob;
-          if(type==='document'&&value!==undefined){blob=maps.files.get(id)?.blob;if(!(blob instanceof Blob)||blob.size>64*1024*1024)fail('incoming-source-file');record.data.file={sha256:await P.digest(await blob.arrayBuffer()),bytes:blob.size,mime:/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(blob.type)?blob.type:'application/octet-stream'};}
+          if(type==='document'&&value!==undefined){blob=maps.files.get(id)?.blob;if(!(blob instanceof Blob)||blob.size>64*1024*1024)fail('incoming-source-file');record.data.file={sha256:await blobHash(blob),bytes:blob.size,mime:/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(blob.type)?blob.type:'application/octet-stream'};}
           record=P.validate(structuredClone(record));const row={group,store,id,value,state,checkpoint,record,blob};checkCheckpoint(row);
           const key=token([type,record.entityId]);if(byPortable.has(key))fail('incoming-portable-alias');
           byPortable.set(key,row);byNative.set(token([group,type,id]),row);rows.push(row);
@@ -111,7 +114,7 @@
             }
             if(record.parentId&&(!parent||parent.deletedAt||row.value?._keepitDocumentTrash))fail('incoming-parent-lifecycle');
           }
-          if(changed&&record.entityType==='document'&&record.operation==='upsert'&&(!(blob instanceof Blob)||blob.size!==record.data.file.bytes||await P.digest(await blob.arrayBuffer())!==record.data.file.sha256))fail('incoming-binary');
+          if(changed&&record.entityType==='document'&&record.operation==='upsert'&&(!(blob instanceof Blob)||blob.size!==record.data.file.bytes||await blobHash(blob)!==record.data.file.sha256))fail('incoming-binary');
           const next=changed?N.value(record,row.value,row.record,parent):row.value,entry=entryFor(row,record,heads,changed);
           if(row.group==='learning'){
             const key=row.store,before=storage[key],value=N.replaceStorage(key,before,row.id,next);
@@ -166,7 +169,7 @@
           let file=null;
           if(parentRecord.operation==='upsert'){
             const descriptor=parentRecord.data.file,blob=files.get(descriptor.sha256);
-            if(!(blob instanceof Blob)||blob.size!==descriptor.bytes||await P.digest(await blob.arrayBuffer())!==descriptor.sha256)fail('incoming-binary');
+            if(!(blob instanceof Blob)||blob.size!==descriptor.bytes||await blobHash(blob)!==descriptor.sha256)fail('incoming-binary');
             file={id,blob:new Blob([blob],{type:descriptor.mime})};
           }
           const journalRow=p=>({id:p.row.id,store:p.row.store,before:p.row.value,next:p.next,entry:p.entry});

@@ -2,7 +2,7 @@
 
 ## 1. Mục đích và phạm vi
 
-Background điều phối runtime messages, annotations, usage, TTS, cache, YouTube, Dashboard và Auth. AI panel thuộc [Ask AI](ask-ai.md). Drive698 dùng transport thủ công và scheduler auto opt-in, nhận theo nhóm tài liệu qua coordinator hiện có.
+Background điều phối runtime messages, annotations, usage, TTS, cache, YouTube, Dashboard và Auth. AI panel thuộc [Ask AI](ask-ai.md). Drive700 dùng transport thủ công và scheduler auto opt-in, nhận theo nhóm tài liệu qua coordinator hiện có.
 
 ## 2. File chính và điểm vào
 
@@ -10,7 +10,7 @@ Background điều phối runtime messages, annotations, usage, TTS, cache, YouT
 |---|---|---|
 | `js/background/background.js`, `manifest.json` | Router/importScripts/background.scripts | Entry Chromium/Firefox, listeners, startup, TTS. |
 | `js/background/drive-auto-sync.js`, `drive-sync.js` | `KeepitDriveAuto`, `KeepitDriveSync` | [Alarms/opt-in/batching/backoff và transport dùng chung](../drive-sync.md). |
-| `js/background/auth.js` | `LHN_AUTH` | PKCE/session/identity; [Auth](../google-auth-test.md). |
+| `js/background/auth.js` | `LHN_AUTH` | PKCE/session/identity/offline Drive refresh qua Edge Function riêng; [triển khai](../supabase/DRIVE_REFRESH.md), [Auth](../google-auth-test.md). |
 | `js/background/annotations.js` | `LHN_ANNOTATIONS` | IDB annotations/review/import/export/notify. |
 | `js/background/sync-library.js`, `sync-sources.js` | `KeepitSyncLibrary`, `KeepitSyncSources` | Adapter nguồn683; [contract](../sync-library.md), caller là transport Drive. |
 | `js/background/sync-inbox.js` | `KeepitSyncInbox.open` | Replica riêng681; [contract](../sync-inbox.md). |

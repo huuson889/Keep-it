@@ -2,12 +2,12 @@
 (() => {
   'use strict';
   const CONFIG='keepitDriveAutoV1',STATE='keepitDriveAutoStateV1',POLL='keepit-drive-auto-poll-v1',DUE='keepit-drive-auto-due-v1';
-  const QUIET=30000,MAX_WAIT=120000,PERIOD=300000;
+  const QUIET=30000,MAX_WAIT=120000,PERIOD=300000,FOREGROUND=60000,UPLOAD_GAP=120000;
   let queue=Promise.resolve(),flight=null,generation=0;
   const fail=code=>{throw Object.assign(new Error(code),{code});};
   const serial=task=>{const next=queue.catch(()=>{}).then(task);queue=next;return next;};
   const valid=c=>c?.schema===1&&c.enabled===true&&typeof c.accountId==='string'&&typeof c.datasetId==='string'&&c.datasetEpoch===1;
-  const blank=()=>({mode:'off',failures:0,sequence:0,dirtyAt:0,nextAt:0,completedAt:0,error:null});
+  const blank=()=>({mode:'off',failures:0,sequence:0,dirtyAt:0,nextAt:0,completedAt:0,lastAttemptAt:0,lastUploadAt:0,error:null});
   async function read(){const v=await browser.storage.local.get([CONFIG,STATE,'keepitDriveIncludeFiles']);return {config:v[CONFIG],state:{...blank(),...v[STATE]},includeFiles:v.keepitDriveIncludeFiles===true};}
   async function save(state){await browser.storage.local.set({[STATE]:state});}
   async function clear(){await browser.alarms.clear(DUE);await browser.alarms.clear(POLL);}
@@ -41,10 +41,19 @@
       const {config,state}=await read();if(!valid(config)||state.mode==='paused')return;
       const now=Date.now(),dirtyAt=state.dirtyAt||now;
       // Backoff is a lower bound; local editing must not bypass a rate/network retry.
-      const nextAt=Math.max(state.mode==='retry'?state.nextAt:0,Math.min(now+QUIET,dirtyAt+MAX_WAIT));
+      const nextAt=Math.max(state.mode==='retry'?state.nextAt:0,state.lastUploadAt?state.lastUploadAt+UPLOAD_GAP:0,Math.min(now+QUIET,dirtyAt+MAX_WAIT));
       const next={...state,mode:flight?'running':state.mode==='retry'?'retry':'scheduled',sequence:state.sequence+1,dirtyAt,nextAt};
       await save(next);await arm(next);
     });
+  }
+  async function foreground(){
+    const ready=await serial(async()=>{
+      const {config,state}=await read(),now=Date.now();
+      if(!valid(config)||state.mode!=='scheduled'||state.dirtyAt||!state.completedAt||flight||now-Math.max(state.completedAt,state.lastAttemptAt)<FOREGROUND)return false;
+      // Only accelerate clean polling; never bypass edit batching, retry or a pause.
+      await save({...state,nextAt:now});return true;
+    });
+    if(ready)await run();
   }
   async function restore(){
     return serial(async()=>{
@@ -60,7 +69,7 @@
       const start=await serial(async()=>{
         const data=await read();if(!valid(data.config)||data.state.mode==='paused')return null;
         if(data.state.nextAt>Date.now()){await arm(data.state);return null;}
-        const stamp=generation;await save({...data.state,mode:'running',nextAt:0});return {...data,stamp};
+        const stamp=generation;await save({...data.state,mode:'running',nextAt:0,lastAttemptAt:Date.now()});return {...data,stamp};
       });
       if(!start)return;
       const current=()=>start.stamp===generation;
@@ -82,7 +91,7 @@
         const more=state.sequence!==start.state.sequence,now=Date.now();let next;
         if(result.ok){
           const review=!!(result.conflicts||result.blocked);
-          next={...state,mode:review?'paused':'scheduled',error:review?'driveNeedsReview':null,failures:0,completedAt:result.completedAt,waiting:result.waiting||0,dirtyAt:more?now:0,nextAt:review?0:now+(more?QUIET:PERIOD)};
+          next={...state,mode:review?'paused':'scheduled',error:review?'driveNeedsReview':null,failures:0,completedAt:result.completedAt,waiting:result.waiting||0,lastUploadAt:result.uploaded?now:state.lastUploadAt,dirtyAt:more?now:0,nextAt:review?0:more?Math.max(now+QUIET,(result.uploaded?now:state.lastUploadAt)+UPLOAD_GAP):now+PERIOD};
         }else if(['driveNetwork','driveRate','driveBusy'].includes(result.error)){
           const failures=result.error==='driveBusy'?state.failures:Math.min(state.failures+1,10);
           const delay=result.error==='driveBusy'?60000:Math.min(3600000,60000*2**Math.min(failures-1,6));
@@ -94,12 +103,13 @@
     flight=task;try{return await task;}finally{if(flight===task)flight=null;}
   }
   async function handle(message,sender){
-    if(!['KEEPIT_DRIVE_AUTO_STATUS','KEEPIT_DRIVE_AUTO_SET','KEEPIT_DRIVE_DIRTY'].includes(message?.type))return;
+    if(!['KEEPIT_DRIVE_AUTO_STATUS','KEEPIT_DRIVE_AUTO_SET','KEEPIT_DRIVE_DIRTY','KEEPIT_DRIVE_FOREGROUND'].includes(message?.type))return;
     const page=sender?.url?.split(/[?#]/,1)[0];
     const own=sender?.id===browser.runtime.id&&['pages/dashboard.html','pages/documents.html'].some(path=>page===browser.runtime.getURL(path));
-    if(!own||(message.type!=='KEEPIT_DRIVE_DIRTY'&&page!==browser.runtime.getURL('pages/dashboard.html')))return {ok:false,error:'authForbidden'};
+    if(!own||(!['KEEPIT_DRIVE_DIRTY','KEEPIT_DRIVE_FOREGROUND'].includes(message.type)&&page!==browser.runtime.getURL('pages/dashboard.html')))return {ok:false,error:'authForbidden'};
     try{
       if(message.type==='KEEPIT_DRIVE_AUTO_STATUS')return {ok:true,...publicState(await serial(read))};
+      if(message.type==='KEEPIT_DRIVE_FOREGROUND'){await foreground();return {ok:true};}
       if(message.type==='KEEPIT_DRIVE_DIRTY'){await dirty();return {ok:true};}
       return await setEnabled(message.enabled);
     }catch(error){return {ok:false,error:error.authCode||error.code||'driveFailed'};}
@@ -112,7 +122,7 @@
     else if(changes.keepitDriveIncludeFiles)void dirty().catch(()=>{});
   });
   browser.runtime.onStartup?.addListener(()=>void restore().catch(()=>{}));
-  globalThis.KeepitDriveAuto=Object.freeze({handle,dirty,restore,run,stop:()=>setEnabled(false)});
+  globalThis.KeepitDriveAuto=Object.freeze({handle,dirty,foreground,restore,run,stop:()=>setEnabled(false)});
   // Reconstruct missing alarms after every worker load; never start network work here.
   void restore().catch(()=>{});
 })();

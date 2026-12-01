@@ -2,7 +2,7 @@
 
 ## 1. Mục đích và phạm vi
 
-Shared giữ UI/helper dùng nhiều bề mặt: selection toolbar, touch selection bridge, sheet behaviour, theme, font, search, favicon và thumbnail. Reader/Notes/AI chỉ dùng component chung, không dựng lại phiên bản riêng khi áp dụng demo vào app. Context tệp ở [documents](../documents.md).
+Helper chung: selection, sheets, theme, font, search, favicon, thumbnail; Reader/Notes/AI tái dùng, không tạo bản riêng. Context tệp: [documents](../documents.md). `drive-activity.js` chỉ trên Dashboard/Documents đúng origin gửi FOREGROUND khi visible/focused, rate-limit60s phía trang; scheduler quyết định opt-in/network.
 
 ## 2. File chính và điểm vào
 
@@ -43,4 +43,4 @@ Shared giữ UI/helper dùng nhiều bề mặt: selection toolbar, touch select
 
 ## 5. Kiểm tra và xác minh
 
-Syntax/dependency refs và guard; Chromium thật kiểm toolbar/styles, touch bridge, Notes/AI sheets, native Reader và source isolation. Sau thay đổi helper phải thử web và homepage, không chỉ Documents. Cảm ứng/UA mô phỏng không thay Firefox hoặc Edge Android thật; các QA cũ chưa xác nhận giữ trong `PROJECT.md`.
+Kiểm syntax/refs/guard; Chromium thật kiểm toolbar, touch, sheets, Reader/source isolation trên web/homepage/Documents. Mô phỏng không thay Firefox/Edge Android thật; QA chưa xác nhận giữ trong `PROJECT.md`.

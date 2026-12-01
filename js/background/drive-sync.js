@@ -185,13 +185,13 @@
       const order=ordered(entries),packets=order.filter(e=>downloaded.has(e.hash)).map(e=>select(downloaded.get(e.hash).out.packet,downloaded.get(e.hash).out.blobs,plan.includeFiles));
       alive(access);
       if(plan.binding){step('binding');await KeepitSyncScope.confirmBinding(plan.binding);context=await KeepitSyncScope.capture();library=await KeepitSyncLibrary.open(context);}
+      step(packets.length?'receiving':'exporting');progress(packets.length?'merging':'preparing',0,packets.length);
+      const all=await library.exchange(packets,context);alive(access);
       if(packets.length){
-        step('receiving');progress('merging',0,packets.length);await library.receiveMany(packets,context);progress('merging',packets.length,packets.length);
-        step('checkpoint');
+        progress('merging',packets.length,packets.length);step('checkpoint');
         for(const {row,out}of downloaded.values()){alive(access);if(tag(row))await library.rememberDrive(checkpoint(row,out,plan.includeFiles),context);}
       }
-      step('exporting');progress('preparing');alive(access);
-      const all=await library.export(context);step('delta');const out=await delta(all,entries,plan.includeFiles);
+      step('delta');progress('preparing');const out=await delta(all,entries,plan.includeFiles);
       let uploaded=false;
       if(out){
         step('encoding');const blob=await encode(out),hash=await digest(blob);

@@ -4,7 +4,7 @@
   const KEY = 'sb_publishable_76Ao67snoLxIvvarO5PNqA_2nK3QRbV';
   const DB = 'KeepitAuth', STORE = 'credentials';
   let identityEpoch = crypto.randomUUID(), identityBlocked = false, driveGeneration = 0;
-  let generation = 0, loginFlight = null, refreshFlight = null, writeQueue = Promise.resolve(), popupFlow = null;
+  let generation = 0, loginFlight = null, refreshFlight = null, driveRefreshFlight = null, writeQueue = Promise.resolve(), popupFlow = null;
   const fail = code => Object.assign(new Error(code), { authCode:code });
   function transaction(mode, operation) {
     return new Promise((resolve, reject) => {
@@ -159,7 +159,7 @@
       const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
       if (epoch !== generation || flow.settled) throw fail('authCancelled');
       const url = new URL(BASE + '/auth/v1/authorize');
-      for (const [key,value] of Object.entries({ provider:'google', redirect_to:redirect, code_challenge:challenge, code_challenge_method:'s256', scopes:'openid email profile https://www.googleapis.com/auth/drive.appdata', prompt:driveIdentity ? 'consent select_account' : 'select_account' })) url.searchParams.set(key,value);
+      for (const [key,value] of Object.entries({ provider:'google', redirect_to:redirect, code_challenge:challenge, code_challenge_method:'s256', scopes:'openid email profile https://www.googleapis.com/auth/drive.appdata', access_type:'offline', prompt:driveIdentity ? 'consent select_account' : 'select_account' })) url.searchParams.set(key,value);
       await browser.tabs.update(flow.tabId, { url:url.href });
       const callbackURL = await returned;
       const result = await completeLogin(callbackURL, redirect, verifier, epoch, driveIdentity, driveStamp);
@@ -199,7 +199,7 @@
       // this neither binds a library nor downloads/uploads its packets.
       const files = await checked('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&pageSize=1&fields=files(id)');
       if (!Array.isArray(files?.files)) throw fail('drivePermission');
-      return { token:data.provider_token, accountId:session.profile.id, email:session.profile.email, expires:Date.now()+3000000 };
+      return { token:data.provider_token, accountId:session.profile.id, email:session.profile.email, expires:Date.now()+3000000, ...(typeof data.provider_refresh_token==='string'&&data.provider_refresh_token?{refresh:data.provider_refresh_token}:{}) };
     } catch (error) { throw error.authCode ? error : fail('driveNetwork'); }
     finally { clearTimeout(timer); }
   }
@@ -210,6 +210,12 @@
     const session = await verifiedSession(data);
     if (driveIdentity && (driveIdentity.driveStamp !== driveGeneration || !isIdentityCurrent(driveIdentity) || session.profile.id !== driveIdentity.accountId || !data.provider_token)) throw fail('driveAccount');
     const value = await verifiedDrive(data, session);
+    if (!value.refresh) {
+      // Google often omits refresh_token on a repeat login. Preserve only the
+      // already-verified same-account grant; never inherit across users/disconnect.
+      const prior=await transaction('readonly',store=>store.get('drive'));
+      if(prior?.accountId===value.accountId&&prior.email===value.email&&typeof prior.refresh==='string'&&prior.refresh)value.refresh=prior.refresh;
+    }
     if (epoch !== generation || driveStamp !== driveGeneration) throw fail('authCancelled');
     if (driveIdentity) {
       await saveDrive(value, driveIdentity);
@@ -284,9 +290,44 @@
     if (!who) throw fail('scope-signed-out');
     const value = await transaction('readonly', store => store.get('drive'));
     if (!isIdentityCurrent(who) || stamp !== driveGeneration) throw fail('authCancelled');
-    if (!value || value.expires <= Date.now()) throw fail('driveExpired');
+    if (!value) throw fail('driveExpired');
     if (value.accountId !== who.accountId) throw fail('driveAccount');
-    return { ...value, identity:who, stamp };
+    if (value.expires <= Date.now()+120000 && value.refresh) {
+      if (!driveRefreshFlight || driveRefreshFlight.stamp!==stamp || driveRefreshFlight.epoch!==who.sessionEpoch) {
+        const task=refreshDrive(value,who,stamp);
+        const flight={stamp,epoch:who.sessionEpoch,task};driveRefreshFlight=flight;
+        task.finally(()=>{if(driveRefreshFlight===flight)driveRefreshFlight=null;}).catch(()=>{});
+      }
+      return driveRefreshFlight.task;
+    }
+    if (value.expires <= Date.now()) throw fail('driveExpired');
+    const {refresh,...access}=value;
+    return { ...access, identity:who, stamp };
+  }
+  async function refreshDrive(value,who,stamp) {
+    const expected={...who,driveStamp:stamp};
+    const current=()=>{if(stamp!==driveGeneration||!isIdentityCurrent(who))throw fail('authCancelled');};
+    const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),20000);
+    try {
+      const session=await read();current();
+      if(session?.profile?.id!==who.accountId)throw fail('driveAccount');
+      // Same-project authenticated relay; no Google client secret in this bundle.
+      const response=await fetch(BASE+'/functions/v1/drive-token-refresh',{
+        method:'POST',credentials:'omit',cache:'no-store',redirect:'error',signal:abort.signal,
+        headers:{apikey:KEY,'Content-Type':'application/json',Authorization:'Bearer '+session.access},
+        body:JSON.stringify({refresh_token:value.refresh})
+      });
+      current();
+      if(!response.ok)throw fail([400,401,403,404].includes(response.status)?'driveExpired':'driveNetwork');
+      const data=await response.json();
+      if(typeof data?.access_token!=='string'||!data.access_token||!Number.isFinite(data.expires_in)||data.expires_in<300||data.expires_in>86400)throw fail('drivePermission');
+      const fresh=await verifiedDrive({provider_token:data.access_token,provider_refresh_token:typeof data.refresh_token==='string'&&data.refresh_token?data.refresh_token:value.refresh},session);
+      // Conservative real lifetime, never an artificial extension of the old token.
+      fresh.expires=Date.now()+Math.min(3000000,(data.expires_in-120)*1000);
+      current();await saveDrive(fresh,expected);current();
+      const {refresh,...access}=fresh;return {...access,identity:who,stamp};
+    } catch(error) {current();throw error.authCode?error:fail('driveNetwork');}
+    finally {clearTimeout(timer);}
   }
   async function forgetDrive(access) {
     if (!isDriveCurrent(access)) return;

@@ -87,7 +87,7 @@
         <h2>Privacy Policy</h2>
 
         <h3>1. Summary</h3>
-        <p>Keepit is local-first for learning data, not authentication. Google and the configured Supabase project process your basic account identity and authentication traffic when you sign in. Sign-in requests OpenID/email/profile, not Google Drive access; it does not upload notes, documents or preferences. Other enabled features may contact translation, AI, speech, font and media providers. This draft is not an exhaustive production service inventory.</p>
+        <p>Keepit is local-first for learning data, not authentication. Google and the configured Supabase project process your basic account identity and authentication traffic when you sign in. Sign-in requests OpenID/email/profile and Keepit's private Drive appDataFolder, not ordinary Drive files; signing in alone does not upload notes, documents or preferences. Other enabled features may contact translation, AI, speech, font and media providers. This draft is not an exhaustive production service inventory.</p>
 
         <h3>2. What stays on your device</h3>
         <p>Local learning data is stored in this extension’s browser storage and IndexedDB databases:</p>
@@ -98,12 +98,13 @@
           <li>notes, highlights, saved words and study progress;</li>
           <li>dictation and listening results, and the counters shown on the dashboard.</li>
         </ul>
-        <p><strong>Authentication storage:</strong> Supabase access/refresh credentials and a minimal profile are stored in a separate extension-origin IndexedDB database. They are not included in local backup exports. Google provider access/refresh tokens are discarded. The hidden email/password submit path is not connected and clears submitted passwords rather than saving them.</p>
+        <p><strong>Authentication storage:</strong> Supabase access/refresh credentials and a minimal profile are stored in a separate extension-origin IndexedDB database. They are not included in local backup exports. Google access and available offline refresh credentials are stored separately in the same background-only credential database and removed on disconnect/sign-out. When the supplied same-project authenticated Supabase Edge Function is deployed, refresh credentials and the Supabase Bearer credential travel to it over HTTPS to renew real Google access. The supplied function stores/logs no tokens and keeps the Google client secret on the server. Revoked/missing grants or missing deployment still require reconnect. The hidden email/password submit path is not connected and clears submitted passwords rather than saving them.</p>
 
         <h3>3. What leaves your device</h3>
         <ul>
           <li><strong>Translation:</strong> the text you select, plus the source and target language, is sent to a translation provider (for example Google Translate, MyMemory or a Lingva instance) so it can return a translation.</li>
           <li><strong>Ask AI:</strong> the page context or text you attach, and your prompt, are handed to the AI service you open it in.</li>
+          <li><strong>Drive sync:</strong> Manual sync or separately enabled automatic sync sends selected learning data directly to Keepit’s private Drive folder. Originals default off; metadata, notes, OCR and history still transfer. Automatic sends batch30–120seconds; visible focused app checks about every minute, background about every5minutes. Immutable old/deleted/conflicting packets remain without automatic cleanup. Credentials/settings/cache/drafts are excluded; missing originals stay pending. No app-level E2EE. Disconnect does not erase packets.</li>
           <li><strong>Google sign-in:</strong> Google and the Keepit Supabase project handle basic identity (user ID, email, name and Google-supplied profile metadata), authentication requests and standard connection metadata. Signing in does not upload your notes or document library.</li>
         </ul>
 
@@ -120,6 +121,7 @@
           <li><strong>storage, unlimitedStorage</strong> — to keep your account, notes, documents and settings locally.</li>
           <li><strong>activeTab, tabs, scripting</strong> — to translate, highlight and read the page you are on, when you ask.</li>
           <li><strong>identity, webNavigation</strong> — to derive the current extension callback URL and recognize the owned login popup’s top-frame return navigation. Authentication does not store general navigation history.</li>
+          <li><strong>alarms</strong> — durable scheduling for explicitly enabled automatic Drive sync, with retry/backoff and no background OAuth.</li>
           <li><strong>contextMenus</strong> — for right-click actions such as translating a selection.</li>
           <li><strong>sidePanel, offscreen</strong> — for the AI side panel and for audio playback of dictation and reading.</li>
           <li><strong>declarativeNetRequest</strong> — to adjust request headers needed by the translation and reading features.</li>

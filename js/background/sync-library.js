@@ -51,7 +51,7 @@
         for(const row of sources.rows)if(row.record.entityType==='document'&&row.record.entityId===descriptor.sha256&&row.blob&&row.record.data?.file?.sha256===descriptor.sha256){hydrated.push({sha256:descriptor.sha256,blob:row.blob});break;}
       }
       if(hydrated.length)await replica.receive(pending.packet,hydrated,ctx);
-      let state=await replica.state(ctx),out=await replica.export(ctx);
+      let state=await replica.state(ctx),out=hydrated.length?await replica.export(ctx):pending;
       const files=new Map(out.blobs.map(b=>[b.sha256,b.blob])),blocked=[],applied=[],waiting=[];
       let reconciled=false;
       for(const item of state.entities){
@@ -104,6 +104,13 @@
     const api={
       driveState:ctx=>replica.driveState(structuredClone(ctx)),
       rememberDrive:(entry,ctx)=>replica.rememberDrive(entry,structuredClone(ctx)),
+      // One source snapshot/lock boundary for a full transport exchange, including no-op polls.
+      exchange:(packets,ctx)=>{const input=structuredClone(packets);return locked(ctx,async(active,sources)=>{
+        await capture(active,sources);
+        for(const out of input)await replica.receive(out.packet,out.blobs,active);
+        const result=await apply(active,sources);
+        return {...await replica.export(active),...result};
+      });},
       receiveMany:(packets,ctx)=>{const input=structuredClone(packets);return locked(ctx,async(active,sources)=>{
         await capture(active,sources);
         for(const out of input)await replica.receive(out.packet,out.blobs,active);
