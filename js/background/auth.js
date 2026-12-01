@@ -399,8 +399,18 @@
   }
   function notify() { browser.runtime.sendMessage({ type:'KEEPIT_AUTH_CHANGED' }).catch(() => {}); }
   async function handle(message, sender) {
-    if (!['KEEPIT_AUTH_STATUS','KEEPIT_AUTH_GOOGLE','KEEPIT_AUTH_SIGN_OUT','KEEPIT_AUTH_FOCUS','KEEPIT_AUTH_DRIVE_CONNECT','KEEPIT_AUTH_DRIVE_STATUS','KEEPIT_AUTH_DRIVE_DISCONNECT'].includes(message?.type)) return;
-    if (sender?.id !== browser.runtime.id || typeof sender.url !== 'string' || sender.url.split(/[?#]/, 1)[0] !== browser.runtime.getURL('pages/dashboard.html')) return { ok:false, error:'authForbidden' };
+    if (!['KEEPIT_AUTH_PROFILE_VIEW','KEEPIT_AUTH_STATUS','KEEPIT_AUTH_GOOGLE','KEEPIT_AUTH_SIGN_OUT','KEEPIT_AUTH_FOCUS','KEEPIT_AUTH_DRIVE_CONNECT','KEEPIT_AUTH_DRIVE_STATUS','KEEPIT_AUTH_DRIVE_DISCONNECT'].includes(message?.type)) return;
+    const page = typeof sender?.url === 'string' ? sender.url.split(/[?#]/, 1)[0] : '';
+    const dashboard = page === browser.runtime.getURL('pages/dashboard.html');
+    const home = page === browser.runtime.getURL('pages/home.html');
+    if (sender?.id !== browser.runtime.id || (!dashboard && !(home && ['KEEPIT_AUTH_STATUS','KEEPIT_AUTH_SIGN_OUT'].includes(message.type)) && !(message.type === 'KEEPIT_AUTH_PROFILE_VIEW' && (/^https?:\/\//.test(page) || page.startsWith(browser.runtime.getURL('pages/')))))) return { ok:false, error:'authForbidden' };
+    if (message.type === 'KEEPIT_AUTH_PROFILE_VIEW') {
+      try {
+        const identity = await localIdentity(), session = identity ? await read() : null;
+        const p = session?.profile;
+        return { ok:true, profile:p?.id === identity?.accountId && isIdentityCurrent(identity) ? { displayName:p.displayName, username:p.username } : null };
+      } catch { return { ok:false, error:'authStorage' }; }
+    }
     try {
       let value;
       if (message.type === 'KEEPIT_AUTH_DRIVE_STATUS') {

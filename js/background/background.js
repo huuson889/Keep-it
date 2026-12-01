@@ -232,10 +232,10 @@ async function fetchTtsAudio(message) {
   finally { if (ttsAudioRequests.get(key) === request) ttsAudioRequests.delete(key); }
 }
 // v3.5.281: favorites = Keepit bar "Yêu thích" (YouTube) → Highlights & Notes, quick filter "Yêu thích" (hearted videos)
-async function openDashboard(openSettings = false, openAccount = false, settingsTab = "account", favorites = false) {
+async function openDashboard(openSettings = false, openAccount = false, settingsTab = "account", favorites = false, settingsShortcut = false) {
   const dashboardUrl = browser.runtime.getURL("pages/dashboard.html");
   const favoritesUrl = `${dashboardUrl}?openFavorites=1`;
-  const settingsUrl = `${dashboardUrl}?openSettings=1${openAccount ? "&openAccount=1" : ""}${settingsTab !== "account" ? `&openSettingsTab=${encodeURIComponent(settingsTab)}` : ""}`;
+  const settingsUrl = `${dashboardUrl}?openSettings=1${openAccount ? "&openAccount=1" : ""}${settingsTab !== "account" || settingsShortcut ? `&openSettingsTab=${encodeURIComponent(settingsTab)}` : ""}`;
   const [tabs, activeTabs] = await Promise.all([
     browser.tabs.query({}),
     browser.tabs.query({ active: true, currentWindow: true })
@@ -250,7 +250,7 @@ async function openDashboard(openSettings = false, openAccount = false, settings
     await browser.windows.update(existing.windowId, { focused: true });
   }
   if (openSettings) {
-    try { await browser.tabs.sendMessage(existing.id, { type: settingsTab === "bilingualReader" ? "OPEN_DASHBOARD_BILINGUAL_SETTINGS" : openAccount ? "OPEN_DASHBOARD_ACCOUNT" : "OPEN_DASHBOARD_SETTINGS" }); }
+    try { await browser.tabs.sendMessage(existing.id, { type: settingsTab === "bilingualReader" ? "OPEN_DASHBOARD_BILINGUAL_SETTINGS" : openAccount ? "OPEN_DASHBOARD_ACCOUNT" : "OPEN_DASHBOARD_SETTINGS", settingsTab, settingsShortcut }); }
     catch { return browser.tabs.update(existing.id, { url: settingsUrl, active: true }); }
   }
   if (favorites) {
@@ -469,7 +469,10 @@ LHN_MESSAGING.onMessage.addListener(async (message, sender) => {
     const pdfUrl = typeof message.pdfUrl === "string" ? pdfTabSource(message.pdfUrl) : "";
     return openDashboardDocuments(Number.isInteger(message.sourceTabId) ? message.sourceTabId : null, pdfUrl, message.fileAccessDenied === true);
   }
-  if (message.type === "OPEN_DASHBOARD_SETTINGS") return openDashboard(true);
+  if (message.type === "OPEN_DASHBOARD_SETTINGS") {
+    const direct = ["account","appearance","shortcuts","backup","about"].includes(message.settingsTab);
+    return openDashboard(true, false, direct ? message.settingsTab : "account", false, direct);
+  }
   if (message.type === "OPEN_DASHBOARD_ACCOUNT") return openDashboard(true, true);
   if (message.type === "OPEN_DASHBOARD_FAVORITES") return openDashboard(false, false, "account", true);
   if (message.type === "YT_SPA_NAV") return ytSpaNav(message.path, sender);

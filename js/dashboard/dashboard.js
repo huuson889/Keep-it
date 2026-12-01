@@ -554,29 +554,12 @@ function applyMenuPlanBadge() {
 function renderProfileMenu() {
   applyMenuPlanBadge();
   const menuAvatar = $("profileMenuAvatar"), accountHost = $("profileMenuAccountHost"), menuIdentity = $("profileMenuIdentity"), signOutButton = $("profileMenuSignOut");
-  const menuToggleName = $("profileMenuToggleName"), menuToggleEmail = $("profileMenuToggleEmail"), popoverName = $("profilePopoverName"), popoverEmail = $("profilePopoverEmail"), popoverStatus = $("profilePopoverStatus"), menuToggleAvatar = $("profileMenuToggleAvatar"), profileMenuPlan = $("profileMenuPlan"), syncMenuItem = $("profileMenuSyncItem"), helpMenuItem = $("profileMenuHelpItem"), logoutMenuItem = $("profileMenuLogoutAction"), guestLoginItem = $("profileMenuGuestLogin");
+  const menuToggleName = $("profileMenuToggleName"), menuToggleEmail = $("profileMenuToggleEmail");
   const activeEmail = String(demoProfile?.email || "").trim();
   const activeName = demoProfile ? profileDisplayName(demoProfile) : t("profileGuest");
   if (menuToggleName) menuToggleName.textContent = activeName;
-  if (popoverName) popoverName.textContent = activeName;
-  for (const emailNode of [menuToggleEmail, popoverEmail]) {
-    if (!emailNode) continue;
-    emailNode.textContent = activeEmail;
-    emailNode.hidden = !demoProfile || !activeEmail;
-  }
-  for (const avatarNode of [menuToggleAvatar, $("dashboardHeaderProfileAvatar")]) {
-    if (!avatarNode) continue;
-    avatarNode.classList.toggle("profile-avatar-guest", !demoProfile);
-    avatarNode.innerHTML = demoProfile
-      ? profilePictureMarkup(demoProfile, escapeHtml(String(activeName).slice(0, 1).toLocaleUpperCase()))
-      : '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>';
-  }
-  if (profileMenuPlan) profileMenuPlan.hidden = false;
-  $("profileMenu").querySelector(".dashboard-avatar-identity").classList.toggle("is-guest", !demoProfile);
-  if (popoverStatus) { popoverStatus.textContent = t("profileSignInToSync"); popoverStatus.hidden = Boolean(demoProfile); }
-  for (const item of [syncMenuItem, helpMenuItem]) if (item) item.hidden = !demoProfile;
-  if (logoutMenuItem) logoutMenuItem.hidden = !demoProfile;
-  if (guestLoginItem) guestLoginItem.hidden = Boolean(demoProfile);
+  if (menuToggleEmail) { menuToggleEmail.textContent = activeEmail; menuToggleEmail.hidden = !activeEmail; }
+  LHN_PROFILE_MENU.render(document, demoProfile, t);
   const guestAvatar = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>';
   if (menuAvatar) {
     menuAvatar.classList.toggle("profile-avatar-guest", !demoProfile);
@@ -3659,11 +3642,6 @@ function setDashboardView(view) {
 }
 // v3.5.542: icon menu trái lấy từ nguồn chung js/shared/icons.js (nạp trước responsive-nav.js)
 globalThis.LHN_ICONS?.applyIcons?.();
-// Both avatar triggers reuse #profileMenu; its icons take their markup from Settings.
-for (const slot of $("profileMenu").querySelectorAll("[data-settings-menu-icon]")) {
-  const source = document.querySelector(`.settings-window-nav [data-settings-tab="${slot.dataset.settingsMenuIcon}"]`);
-  slot.replaceChildren(...Array.from(source.querySelectorAll(":scope > svg"), svg => svg.cloneNode(true)));
-}
 // v3.5.542: thanh Keepit (js/content/keepit-bar.js) mở tab qua đây
 globalThis.LHN_DASHBOARD_VIEW = setDashboardView;
 dashboardSidebar.querySelectorAll("[data-dashboard-view]").forEach(link => link.addEventListener("click", event => { event.preventDefault(); setDashboardView(link.dataset.dashboardView); }));
@@ -3883,11 +3861,11 @@ $("profileMenu").addEventListener("click", async event => {
   else if (action === "settings") openDashboardSettings(lastDashboardSettingsTab);
   else if (action === "appearance") openDashboardSettings("appearance");
   else if (action === "shortcuts") openDashboardSettings("shortcuts");
+  else if (action === "backup") openDashboardSettings("backup");
   else if (action === "about") openDashboardSettings("about");
   else if (action === "login") { closeMenus(); openProfileAuth("login"); }
   else if (action === "logout") await signOutDemoProfile();
 });
-$("profileMenuSyncItem").addEventListener("click", event => { event.preventDefault(); closeMenus(); openDashboardSettings("backup"); toast(t("driveManualHelp")); });
 $("profileMenuAccountHost").addEventListener("click", e => { if (e.target.closest("#profileMenuSignIn")) { closeMenus(); openProfileAuth("login"); } });
 $("profileOpenSettings").addEventListener("click", openDashboardSettings);
 $("settingsAccountState").addEventListener("click", async event => {
@@ -4515,8 +4493,12 @@ LHN_MESSAGING.onMessage.addListener(message => {
   if (message?.type === "KEEPIT_AUTH_CHANGED") { if (!googleAuthBusy) void refreshSignedInProfile(); return; }
   if (message?.type === "OPEN_DASHBOARD_DOCUMENTS") { setDashboardView("documents"); return; }
   if (message?.type === "OPEN_DASHBOARD_FAVORITES") { openFavoriteVideos(); return; }
-  if (message?.type === "OPEN_DASHBOARD_SETTINGS") { openDashboardSettings(); return; }
-  if (message?.type === "OPEN_DASHBOARD_ACCOUNT") { openDashboardSettings(); if (!demoProfile) openProfileAuth(); return; }
+  if (message?.type === "OPEN_DASHBOARD_SETTINGS") {
+    const shortcut = message.settingsShortcut && ["account","appearance","shortcuts","backup","about"].includes(message.settingsTab) && $("profileMenu").querySelector(`[data-profile-menu-action="${message.settingsTab}"]`);
+    if (shortcut) shortcut.click(); else openDashboardSettings(DASHBOARD_SETTINGS_TAB_NAMES.has(message.settingsTab) ? message.settingsTab : "account");
+    return;
+  }
+  if (message?.type === "OPEN_DASHBOARD_ACCOUNT") { $("profileMenu").querySelector('[data-profile-menu-action="account"]').click(); if (!demoProfile) openProfileAuth(); return; }
   if (message?.type === "OPEN_DASHBOARD_BILINGUAL_SETTINGS") { openDashboardSettings("bilingualReader"); return; }
   if (message?.type !== "ANNOTATIONS_CHANGED") return;
   if (message.change?.origin === DASHBOARD_INSTANCE_ID) return;

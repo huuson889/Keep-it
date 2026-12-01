@@ -319,15 +319,12 @@
 
     // ---------- plan badge on the profile card: Free (shield) · Pro (bolt) · Ultra (crown) ----------
     const PLAN = (() => {
-      const shield = $("settingsProfilePlan")?.querySelector("svg")?.outerHTML || "";
-      const bolt = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.2 2.3a.6.6 0 0 1 1.05.5L12.9 10h6.3a.6.6 0 0 1 .46.98l-8.86 10.7a.6.6 0 0 1-1.05-.5L11.1 14H4.8a.6.6 0 0 1-.46-.98z"/></svg>';
-      const crown = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.6 7.4a.8.8 0 0 1 1.26-.83l4.3 3.3 3.15-5.3a.8.8 0 0 1 1.38 0l3.15 5.3 4.3-3.3a.8.8 0 0 1 1.26.83l-2.1 10.1a1.2 1.2 0 0 1-1.18.95H5.88a1.2 1.2 0 0 1-1.18-.95z"/></svg>';
-      const PLANS = { free:["usagePlanFree", shield], trial:["usagePlanTrial", bolt], keyA:["usagePlanKeyA", bolt], keyB:["usagePlanKeyB", crown] };
       const current = { id: "free" };
       function set(id) {
-        id = PLANS[id] ? id : "free";
+        const badge = LHN_PROFILE_MENU.plan(id,t);
+        id = badge.id;
         current.id = id;
-        const [key, svg] = PLANS[id];
+        const {key,svg} = badge;
         const label = escapeHtml(t(key));
         const b = $("settingsProfilePlan");
         if (b) { b.dataset.plan = id; const card = b.closest(".settings-window-profile"); if (card) card.dataset.plan = id;

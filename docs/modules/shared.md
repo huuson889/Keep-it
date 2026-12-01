@@ -17,9 +17,15 @@ Helper chung: selection, sheets, theme, font, search, favicon, thumbnail; Reader
 | [`search.js`](../../js/shared/search.js) | `LHN_INDEX_SEARCH`, `LHN_SEARCH` | Index/ranking/debounce/highlight. |
 | [`site-icons.js`](../../js/shared/site-icons.js), [`site-brands.js`](../../js/shared/site-brands.js) | `LHN_SITE_ICONS`, `LHN_SITE_BRANDS` | Favicon origin/cache và icon nhãn hiệu/fallback. |
 | [`thumbnails.js`](../../js/shared/thumbnails.js) | `LHN_THUMBNAILS` | Thumbnail URL an toàn, load/fallback dùng chung. |
+| [`profile-menu.js`](../../js/shared/profile-menu.js), [`profile-menu.css`](../../css/shared/profile-menu.css) | `LHN_PROFILE_MENU` | Một markup, avatar, plan badge và CSS cho menu Dashboard/Trang chủ; Home attach/dispose, Dashboard giữ controller hiện có. |
 | [`auth-popup.js`](../../js/shared/auth-popup.js) | `LHN_AUTH_POPUP` | Popup/sheet đăng nhập chuẩn. |
 
 ## 3. Luồng chính
+
+- 716: Dashboard thay hai mount bằng `markup()/trigger()` trước dashboard.js; Home dùng cùng hàm trong ShadowRoot, stylesheet cục bộ dùng chung. `render(root,profile,t)` giữ một danh sách mục, identity, guest/signed visibility; plan() chỉ vẽ badge theo USAGE_STATUS, không quyết định entitlement. Registry icons.profile giữ nguyên cả keys/gesture SVG. Dashboard controller/settings/sync/plan vẫn là nguồn hành động.
+- Home status/logout chỉ từ URL extension chính xác, không gọi Google/Drive connect. Status không hook afterLogin; logout dùng Auth thật và scheduler.stop hiện có. Các mục mở Dashboard Settings allowlist account/appearance/shortcuts/backup/about, cùng tab mới/cũ; Login mở luồng Account thật. Mở menu chỉ đọc trạng thái, không Sync/opt-in. Refresh có revision/dispose và listener cleanup khi đổi ngôn ngữ/theme; Escape/outside/resize/scroll/blur đóng.
+- Thanh Thêm chỉ lấy KEEPIT_AUTH_PROFILE_VIEW: tên/username từ session còn hạn, không email/accountID/token; mở/visible đọc lại, không refresh mạng và không ghi storage. Avatar initial/data-image dùng chung helper; text escape, ảnh chỉ data:image allowlist. Thiếu ảnh dùng chữ đầu như Dashboard.
+
 
 1. Consumers nạp helper trước khi gọi. Selection toolbar có guard nạp lại; web nạp sớm cho bridge của Keepit bar, Documents nạp cùng module. Preview chỉ dựng markup, không cài bridge.
 2. `build({actions,style,logoAction,t})` chỉ dựng tính năng bật, gắn `data-kp-slot`. Style là dữ liệu; CSS không đọc số dạng. Logo action tắt thì chuyển sang tool bật đầu tiên.
