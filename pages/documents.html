@@ -158,12 +158,12 @@
 </aside></div></div>
 </div>
 <div class="dropAll" id="dropAll"><div><span class="dzIcon" style="display:grid;place-items:center"><svg class="i" style="width:30px;height:30px" viewbox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m17 8-5-5-5 5"></path><path d="M12 3v12"></path></svg></span><span data-doc-label="drop">Thả tệp để mở bằng Keepit</span><small><span data-doc-label="private">PDF · Word · PowerPoint · JPG, PNG, WebP — mở trên máy, không tải lên</span></small></div></div>
-<div class="modalWrap" id="openWrap"><div class="modal">
+<dialog class="profile-auth-dialog document-open-dialog" id="openWrap" aria-labelledby="oName" aria-describedby="oSteps"><form method="dialog"><div class="document-opening-content">
 <div class="mHead"><span class="fIco" id="oIco"></span><div><b id="oName"></b><small id="oMeta"></small></div></div>
 <ol class="steps" id="oSteps"></ol>
 <div class="track"><div class="fill" id="oFill" style="width:0;transition:width .3s"></div></div>
-<div class="mFoot"><span class="priv"><svg class="i" viewbox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"></path><path d="m9 12 2 2 4-4"></path></svg><span data-doc-label="private">Đọc trên máy, không tải lên</span></span><button class="btnG" id="oCancel"><span data-doc-label="cancel">Hủy</span></button></div>
-</div></div>
+<div class="mFoot"><span class="priv"><svg class="i" viewbox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"></path><path d="m9 12 2 2 4-4"></path></svg><span data-doc-label="private">Đọc trên máy, không tải lên</span></span><button class="profile-google-button" id="oCancel" type="button"><span data-doc-label="cancel">Hủy</span></button></div>
+</div></form></dialog>
 <div class="modalWrap" id="pwWrap" style="z-index:89"><div class="modal">
 <h4><span data-doc-label="passwordTitle">Tệp có mật khẩu</span></h4><p><b id="pwName"></b><span data-doc-label="passwordHint"></span></p>
 <input autocomplete="off" class="pwIn" data-doc-placeholder="password" id="pwIn" placeholder="Mật khẩu" type="password"/>

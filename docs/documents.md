@@ -2,6 +2,8 @@
 
 ## Phạm vi
 
+708: popup mởtệp #openWrap dùng native .profile-auth-dialog/form cùng CSS định vị Login, portal chính node lên hostDashboard nếu đúng dashboardDocumentsFrame (standalone tựhost). Desktop tâmviewport/mobile sheet do LoginCSS, không dùng iframe100vh/dashvp. Fieldrefs còn sống khi adopt, progress/name/size/icon/cancel không clone. Snapshot/restore overflowx/y+priority của root/body/scroller, sharedsheet dragfalse/focuspreventScroll/returnnode/cleanup khi close/cancel/pagehide. Password/error suspend native để controls iframe không inert; passwordOK resume, cancel khôngresume. Renderer/store/fingerprint/dedupe giữ; Restore dùng chung hostselector, consentflow685khôngđổi. QAHTTP geometry so Login/sángtối/scroll/resize; nativeảnh/OSdrop/Office thật còn mở (PROJECT).
+
 Tài liệu dùng bố cục demo v13 nhưng phải gọi module app có sẵn cho Reader, chọn chữ, Ghi chú và AI; không mang bản mô phỏng vào ứng dụng. Hỗ trợ PDF/DOCX/PPTX/JPG/PNG/WebP, không sửa file gốc. OCR cục bộ Tesseract được mô tả bên dưới; chưa hỗ trợ XFA, sửa form PDF hoặc hiệu ứng Office nâng cao.
 
 686: `importFiles` kiểm hash/metadata trước importNote.start/progress popup; file trùng đi thẳng opener không prepare/save hoặc hiện #openWrap. Check cancel sau lookup; file mới giữ progress. Không sửa CSS/hostdialog/luồng Restore685. Baseline685 nháy do progress iframe hiện trước Restore, không phải hostdialog chạy sai animation.
