@@ -27,7 +27,7 @@
 | [Word class](modules/word-class.md) | Loại từ trên trang: mô hình POS trên máy (Transformers.js), ☰ Loại từ / Loại từ đoạn, Alt+G / Alt+J, Cài đặt → Loại từ | Sửa nhãn loại từ, mô hình, tải/xóa mô hình hoặc cách bọc từ. |
 | [Video](modules/video.md) | YouTube caption source, transcript, cache và timing | Sửa track selection, caption parsing, transcript cache hoặc cue/playback sync. |
 | [Nhật ký cũ](changelog/v3.5.md) | Lịch sử thay đổi đã chuyển khỏi `PROJECT.md`: [v3.5.x](changelog/v3.5.md), [v3.4.x và cũ hơn](changelog/v3.4-va-cu-hon.md) | Chỉ khi cần tra lý do/lịch sử của một version cũ. |
-| [Google Auth test](google-auth-test.md) | Phạm vi Google/Supabase Auth665, kết quả mock và checklist trên extension thật | Khi thử đăng nhập Google, callback, lưu phiên hoặc đăng xuất. |
+| [Google Auth test](google-auth-test.md) | Auth709 safe login/localhost diagnostics, kết quả mock và checklist extension thật | Khi thử đăng nhập Google, callback, lưu phiên hoặc đăng xuất. |
 | [Supabase](supabase/SUPABASE_SYNC.md) | [Drive refresh deploy](supabase/DRIVE_REFRESH.md) + SQL cloud tương lai (không phải transport Drive) | Khi làm đồng bộ cloud. |
 
 ## Sửa nhanh: muốn sửa → mở file

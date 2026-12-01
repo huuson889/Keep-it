@@ -34,6 +34,25 @@
     try { return browser.runtime.getManifest().version; } catch { return null; }
   }
 
+  function safeAuthDiagnostic(value) {
+    if (!value || typeof value !== "object") return null;
+    const stages = ["start", "popup", "authorize", "navigation", "callback", "exchange", "user", "drive", "persist", "complete"];
+    const outcomes = ["pending", "observed", "ok", "authUnsupported", "authRedirect", "authPopup", "authTimeout", "authCancelled", "authFailed", "authNetwork", "authExpired", "authStorage", "scope-signed-out", "driveBusy", "driveAccount", "drivePermission", "driveExpired", "driveNetwork"];
+    if (!stages.includes(value.stage)) return null;
+    const clean = { operation:"login", stage:value.stage, outcome:outcomes.includes(value.outcome) ? value.outcome : "other" };
+    // Public installation ID only; never accept a supplied URL, even from stored log data.
+    if (typeof value.extensionId === "string" && /^[a-p]{32}$/.test(value.extensionId)) {
+      clean.extensionId = value.extensionId;
+      clean.expectedRedirect = `https://${value.extensionId}.chromiumapp.org/`;
+    }
+    if (["edge", "chrome", "firefox", "other"].includes(value.browserFamily)) clean.browserFamily = value.browserFamily;
+    if (["google", "supabase", "expected-callback", "other-callback", "localhost", "other"].includes(value.target)) clean.target = value.target;
+    for (const key of ["mobile", "reconnect", "redirectMatchesId", "navigationFailed", "hasRefreshToken"])
+      if (typeof value[key] === "boolean") clean[key] = value[key];
+    if (Number.isSafeInteger(value.httpStatus) && value.httpStatus >= 100 && value.httpStatus <= 599) clean.httpStatus = value.httpStatus;
+    return clean;
+  }
+
   function safeDiagnostic(value) {
     if (!value || typeof value !== "object") return null;
     const operations = ["prepare", "run", "refresh"];
@@ -61,14 +80,19 @@
   function safeEntry(entry) {
     const allowedComponents = new Set(["background", "content", "dashboard", "popup"]);
     const allowedSeverities = new Set(["error", "warning", "info"]);
-    const allowedCodes = new Set(["translation.mymemory", "translation.google", "translation", "speech", "storage", "notes", "app.error", "app.warning", "sync.drive"]);
+    const allowedCodes = new Set(["translation.mymemory", "translation.google", "translation", "speech", "storage", "notes", "app.error", "app.warning", "sync.drive", "auth.google"]);
     if (!entry || !allowedComponents.has(entry.component) || !allowedSeverities.has(entry.severity) || !allowedCodes.has(entry.code)) return null;
-    if (entry.severity === "info" && entry.code !== "sync.drive") return null;
+    if (entry.severity === "info" && !["sync.drive", "auth.google"].includes(entry.code)) return null;
     const timestamp = typeof entry.timestamp === "string" && Number.isFinite(Date.parse(entry.timestamp)) ? new Date(entry.timestamp).toISOString() : new Date().toISOString();
     const clean = { timestamp, component: entry.component, severity: entry.severity, code: entry.code };
     if (typeof entry.appVersion === "string" && /^\d{1,5}(?:\.\d{1,5}){1,3}$/.test(entry.appVersion)) clean.appVersion = entry.appVersion;
     if (entry.code === "sync.drive") {
       const diagnostic = safeDiagnostic(entry.diagnostic);
+      if (!diagnostic) return null;
+      clean.diagnostic = diagnostic;
+    }
+    if (entry.code === "auth.google") {
+      const diagnostic = safeAuthDiagnostic(entry.diagnostic);
       if (!diagnostic) return null;
       clean.diagnostic = diagnostic;
     }

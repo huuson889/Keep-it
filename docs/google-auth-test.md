@@ -1,6 +1,14 @@
-# Google Auth673 — test handoff
+# Google Auth — diagnostics709 và test handoff
 
 The user confirmed real Google login and persistence after Dashboard reload on666 after correcting the Google provider secret in Supabase. Build668 keeps667’s fixed identity and replaces launchWebAuthFlow with a requested520×680 browser popup and owned-tab callback interception; it needs on-device acceptance. Existing Account/auth HTML and CSS are reused. The popup starts as about:blank before crypto/network, then opens Supabase→Google; it is not an embedded Google page or a separate hosted login website. On671 email/password/register UI and handlers remain in source but are hidden/inert; a directly dispatched old submit still reports not connected; Drive simulation is disabled. Account remote edit/delete controls are disabled rather than falsely saving a local-only change.
+
+## Xuất log đăng nhập trên Edge/Chrome (709)
+- Update709 cùng extensionID, không uninstall/reset. Thử đăng nhập Google; nếu về localhost/hỏng thì đóng cửa sổ Google rồi về **Cài đặt → Giới thiệu → Xuất log**, gửiJSON mới. Log cũ698 chỉsync không chẩn đoán loginlầnmới.
+- `code:auth.google`, `diagnostic.operation:login`; stage start/popup/authorize/navigation/callback/exchange/user/drive/persist/complete; outcome pending/observed/ok hoặc autherrorenum. Mốc callback nhận được thể hiện `navigation.target:expected-callback`, lỗi/chờcallback thể hiện terminalstagecallback. HTTPstatus chỉ khi requestauth lỗi có status.
+- `extensionId` côngkhai32letter và `expectedRedirect` tựderive để đốichiếu URLallowlist; `redirectMatchesId` chỉ kiểm shapeAPI cục bộ, **không** chứngminh Supabase đã allow. `browserFamily` enum theoUA, mobile/reconnect/hasRefreshToken/navigationFailed booleans. Không lấy giátrị token. target google/supabase/expected-callback/other-callback/localhost/other; không lưu host/query/hash/path của trangquan sát. localhost quan sát không chứngminh chínhxác cấu hìnhserver sai ởđâu.
+- Trace chỉ tablogin/topframe/currentflow; dedupe mỗi target+failed, không logging tabkhác hay statuspoll. Khôngchờ logwrite trước OAuth; loglỗi không đổi response. Append/export sanitizelại, format2/ring200/no-clear. Không rawURL/code/PKCE/token/email/accountID/body/errorstack; expectedRedirect là URLcôngkhai duy nhất được dựng từ IDvalid, không tin URLtrongentryđầuvào.
+- Nếu Edge chuyển sang cửa sổ/tab bên ngoài flow được quản lý, extension có thể chỉ ghi tới authorize/chờcallback; thiếu targetlocalhost không chứngminh không có redirect. Không mở rộng theo dõi tabkhác để lách giới hạn này.
+- Chưa nghiệmthu709 Google/EdgeAndroid thật. Không đổi SupabaseSiteURL/RedirectURLs/Googlecallback hay bypassPKCE dựa vào ảnh; dùng logmới đốichiếu trước.
 
 ## Verification performed
 - 673:456 production Background VM/fake IndexedDB/mock assertions PASS. Verified window close requested immediately after verified session without UI ACK, no completion ticket or1500ms timer, no premature close while /user is pending; retained callback672, PKCE/session, cancel/retry/logout/duplicate/focus-defense and geometry regressions.

@@ -6,6 +6,33 @@
   let identityEpoch = crypto.randomUUID(), identityBlocked = false, driveGeneration = 0;
   let generation = 0, loginFlight = null, refreshFlight = null, driveRefreshFlight = null, writeQueue = Promise.resolve(), popupFlow = null;
   const fail = code => Object.assign(new Error(code), { authCode:code });
+  // Fire-and-forget diagnostics must never delay/alter OAuth or expose a raw URL/error.
+  function logLogin(stage, outcome, extra = {}) {
+    try {
+      const agent = globalThis.navigator?.userAgent || '';
+      const diagnostic = { operation:'login', stage, outcome, extensionId:browser.runtime.id,
+        browserFamily:/Edg(?:e|A|iOS)?\//.test(agent)?'edge':/Firefox\//.test(agent)?'firefox':/Chrome\//.test(agent)?'chrome':'other',
+        mobile:/Android|Mobile|iPhone|iPad/.test(agent), ...extra };
+      Promise.resolve(globalThis.LHN_ERROR_LOGGER?.append({component:'background', severity:['pending','observed','ok'].includes(outcome)?'info':'error', code:'auth.google', diagnostic})).catch(()=>{});
+    } catch {}
+  }
+  function loginStage(flow, stage) { flow.stage=stage;logLogin(stage,'pending',{reconnect:flow.reconnect}); }
+  function traceLoginNavigation(details) {
+    const flow=popupFlow;
+    if(!flow||flow.settled||flow.callbackCaptured||flow.epoch!==generation||details.tabId!==flow.tabId||details.frameId!==0)return;
+    let url;try{url=new URL(details.url);}catch{return;}
+    let target;
+    if(url.protocol==='https:'&&url.hostname===flow.host)target='expected-callback';
+    else if(['localhost','127.0.0.1','[::1]'].includes(url.hostname))target='localhost';
+    else if(url.hostname==='accounts.google.com')target='google';
+    else if(url.origin===BASE)target='supabase';
+    else if(url.hostname.endsWith('.chromiumapp.org'))target='other-callback';
+    else if(['http:','https:'].includes(url.protocol))target='other';
+    else return;
+    const navigationFailed=typeof details.error==='string',key=target+':'+navigationFailed;
+    if(flow.observed.has(key))return;flow.observed.add(key);
+    logLogin('navigation','observed',{target,navigationFailed,reconnect:flow.reconnect});
+  }
   function transaction(mode, operation) {
     return new Promise((resolve, reject) => {
       const open = indexedDB.open(DB, 1);
@@ -52,8 +79,9 @@
     const meta = user.user_metadata || {};
     return { id:user.id, email:user.email, username:user.email.split('@')[0], displayName:String(meta.full_name || meta.name || user.email.split('@')[0]).slice(0, 200), provider:'google' };
   }
-  async function verifiedSession(data) {
+  async function verifiedSession(data, flow) {
     if (!data?.access_token || !data.refresh_token || (!Number.isFinite(Number(data.expires_in)) || Number(data.expires_in) <= 0)) throw fail('authFailed');
+    if(flow)loginStage(flow,'user');
     const user = await request('user', undefined, data.access_token);
     // Supabase and Google credentials remain separate records; only verified Drive access is retained.
     return { access:data.access_token, refresh:data.refresh_token, expires:Date.now() + Number(data.expires_in) * 1000, profile:profile(user) };
@@ -93,6 +121,7 @@
   }
   // Register synchronously: only the owned login tab's top-frame callback is consumed.
   if (browser.webNavigation) {
+    for(const event of [browser.webNavigation.onBeforeNavigate,browser.webNavigation.onCommitted,browser.webNavigation.onErrorOccurred])event.addListener(traceLoginNavigation);
     const filter = { url:[{ hostSuffix:'.chromiumapp.org' }] };
     browser.webNavigation.onBeforeNavigate.addListener(popupNavigation, filter);
     browser.webNavigation.onCommitted.addListener(popupNavigation, filter);
@@ -100,7 +129,7 @@
     browser.webNavigation.onErrorOccurred.addListener(popupNavigation, filter);
   }
   browser.tabs?.onUpdated?.addListener((tabId, change) => {
-    if (change.url) popupNavigation({ tabId, frameId:0, url:change.url });
+    if (change.url) {const details={tabId,frameId:0,url:change.url};traceLoginNavigation(details);popupNavigation(details);}
   });
   browser.tabs?.onRemoved?.addListener(tabId => {
     if (popupFlow?.tabId === tabId) popupFlow.finish(fail('authCancelled'));
@@ -109,15 +138,18 @@
     if (popupFlow?.windowId === windowId) popupFlow.finish(fail('authCancelled'));
   });
   async function login(parentWindowId, driveIdentity = null) {
-    if (!browser.identity?.getRedirectURL || !browser.windows?.create || !browser.windows?.get || !browser.windows?.remove || !browser.tabs?.update || !browser.webNavigation) throw fail('authUnsupported');
+    logLogin('start','pending',{reconnect:!!driveIdentity});
+    if (!browser.identity?.getRedirectURL || !browser.windows?.create || !browser.windows?.get || !browser.windows?.remove || !browser.tabs?.update || !browser.webNavigation) {logLogin('start','authUnsupported');throw fail('authUnsupported');}
     const epoch = generation, driveStamp = driveGeneration;
     const redirect = browser.identity.getRedirectURL();
     // Supabase still independently requires this exact URL in Redirect URLs.
-    if (!/^[a-p]{32}$/.test(browser.runtime.id) || redirect !== `https://${browser.runtime.id}.chromiumapp.org/`) throw fail('authRedirect');
+    const redirectMatchesId=/^[a-p]{32}$/.test(browser.runtime.id)&&redirect===`https://${browser.runtime.id}.chromiumapp.org/`;
+    logLogin('start',redirectMatchesId?'ok':'authRedirect',{redirectMatchesId,reconnect:!!driveIdentity});
+    if(!redirectMatchesId)throw fail('authRedirect');
     let resolve, reject;
     const returned = new Promise((yes, no) => { resolve = yes; reject = no; });
     returned.catch(() => {});
-    const flow = { epoch, redirect, host:new URL(redirect).hostname, settled:false,
+    const flow = { epoch, redirect, host:new URL(redirect).hostname, settled:false, stage:'popup', reconnect:!!driveIdentity, observed:new Set(),
       finish(error, url) {
         if (flow.settled) return;
         flow.settled = true;
@@ -146,6 +178,7 @@
         options.left = Math.round(parent.left + (parent.width - options.width) / 2);
         options.top = Math.round(parent.top + (parent.height - options.height) / 2);
       }
+      loginStage(flow,'popup');
       const window = await browser.windows.create(options);
       flow.windowId = window?.id; flow.tabId = window?.tabs?.[0]?.id;
       windowReady();
@@ -160,12 +193,15 @@
       if (epoch !== generation || flow.settled) throw fail('authCancelled');
       const url = new URL(BASE + '/auth/v1/authorize');
       for (const [key,value] of Object.entries({ provider:'google', redirect_to:redirect, code_challenge:challenge, code_challenge_method:'s256', scopes:'openid email profile https://www.googleapis.com/auth/drive.appdata', access_type:'offline', prompt:'consent select_account' })) url.searchParams.set(key,value);
+      loginStage(flow,'authorize');
       await browser.tabs.update(flow.tabId, { url:url.href });
+      flow.stage='callback';
       const callbackURL = await returned;
-      const result = await completeLogin(callbackURL, redirect, verifier, epoch, driveIdentity, driveStamp);
+      const result = await completeLogin(callbackURL, redirect, verifier, epoch, driveIdentity, driveStamp, flow);
       if (epoch !== generation) throw fail('authCancelled');
+      logLogin('complete','ok',{reconnect:flow.reconnect});
       return result;
-    } catch (error) { throw error.authCode ? error : fail('authPopup'); }
+    } catch (error) { const failure=error.authCode?error:fail('authPopup');logLogin(flow.stage,failure.authCode,{reconnect:flow.reconnect,httpStatus:error.status});throw failure; }
     finally {
       clearTimeout(timeout); clearInterval(keepAlive);
       windowReady();
@@ -203,12 +239,14 @@
     } catch (error) { throw error.authCode ? error : fail('driveNetwork'); }
     finally { clearTimeout(timer); }
   }
-  async function completeLogin(returned, redirect, verifier, epoch, driveIdentity, driveStamp) {
+  async function completeLogin(returned, redirect, verifier, epoch, driveIdentity, driveStamp, flow) {
     if (epoch !== generation) throw fail('authCancelled');
     const code = callbackCode(returned, redirect);
+    loginStage(flow,'exchange');
     const data = await request('token?grant_type=pkce', { auth_code:code, code_verifier:verifier });
-    const session = await verifiedSession(data);
+    const session = await verifiedSession(data, flow);
     if (driveIdentity && (driveIdentity.driveStamp !== driveGeneration || !isIdentityCurrent(driveIdentity) || session.profile.id !== driveIdentity.accountId || !data.provider_token)) throw fail('driveAccount');
+    loginStage(flow,'drive');
     const value = await verifiedDrive(data, session);
     if (!value.refresh) {
       // Google often omits refresh_token on a repeat login. Preserve only the
@@ -216,6 +254,8 @@
       const prior=await transaction('readonly',store=>store.get('drive'));
       if(prior?.accountId===value.accountId&&prior.email===value.email&&typeof prior.refresh==='string'&&prior.refresh)value.refresh=prior.refresh;
     }
+    logLogin('drive','ok',{reconnect:flow.reconnect,hasRefreshToken:!!value.refresh});
+    loginStage(flow,'persist');
     if (epoch !== generation || driveStamp !== driveGeneration) throw fail('authCancelled');
     if (driveIdentity) {
       await saveDrive(value, driveIdentity);
