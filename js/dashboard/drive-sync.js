@@ -5,7 +5,7 @@
     const $=id=>document.getElementById(id),modal=$('settingsDriveDemoDialog');
     const t=(key,vars={})=>LHN_LANGUAGES.t(key,vars,document.documentElement.lang);
     let connected=false,email='',busy=false,includeFiles=false,filesTouched=false,status='driveReady',vars={},finishConsent=null,revision=0,progress=null,progressRequest=null,progressSequence=0,auto={enabled:false,mode:'off'},autoBusy=false,autoRequested=null,manualAt=0,autoNoticeAt=0,autoRevision=0;
-    let loginRevision=0,loginCurrent=null,policy={active:false,syncData:true,syncOriginals:true};
+    let loginRevision=0,loginCurrent=null,policyRevision=0,policy={active:false,syncData:true,syncOriginals:true};
     const idleWaiters=[];
     const idle=()=>busy||autoBusy?new Promise(resolve=>idleWaiters.push(resolve)):Promise.resolve();
     const settled=()=>{if(!busy&&!autoBusy)for(const resolve of idleWaiters.splice(0))resolve();};
@@ -70,18 +70,24 @@
       if(['driveExpired','driveAccount','drivePermission','scope-signed-out','authExpired'].includes(code)){connected=false;email='';}
       render();
     }
+    function updatePolicy(rights){
+      ++policyRevision;
+      const valid=rights?.ok&&typeof rights.active==='boolean'&&(!rights.active||(typeof rights.accountId==='string'&&!!rights.accountId&&rights.accountId===hooks.profile?.()?.id&&typeof rights.syncData==='boolean'&&typeof rights.syncOriginals==='boolean'));
+      policy=valid?rights:{active:true,syncData:false,syncOriginals:false};
+      render();
+    }
     async function refresh(){
       if(busy||autoBusy)return;
-      const stamp=++revision;
+      const stamp=++revision,policyStamp=policyRevision;
       try{
-        const rights=await send('KEEPIT_POLICY_STATUS');if(stamp!==revision)return;policy=rights;
+        const rights=await send('KEEPIT_POLICY_STATUS');if(stamp!==revision)return;if(policyStamp===policyRevision)updatePolicy(rights);
         const result=await send('KEEPIT_AUTH_DRIVE_STATUS');if(stamp!==revision)return;
         connected=!!result.connected;email=result.email||'';
         const autoStamp=autoRevision,automatic=await send('KEEPIT_DRIVE_AUTO_STATUS');if(stamp!==revision)return;if(autoStamp===autoRevision)auto={enabled:false,mode:'off',...automatic};
         if(connected&&['driveReady','scope-signed-out'].includes(status)){status='driveConnectedHelp';vars={};}
         if(!connected&&!busy){status=Object.hasOwn(LHN_LANGUAGES.MESSAGES.en,result.reason)?result.reason:'driveReady';vars={};}
         render();
-      }catch(e){if(stamp===revision&&!busy){policy={active:true,syncData:false,syncOriginals:false};error(e);}}
+      }catch(e){if(stamp===revision&&!busy){if(policyStamp===policyRevision)updatePolicy(null);error(e);}}
     }
     function consent(title,paragraphs,accept){
       if(finishConsent)finishConsent(false);
@@ -207,7 +213,7 @@
     addEventListener('pagehide',()=>{cancelLoginDefaults();finishConsent?.(false);});
     void browser.storage.local.get('keepitDriveIncludeFiles').then(value=>{if(!filesTouched)includeFiles=value.keepitDriveIncludeFiles===true;render();}).catch(()=>{});
     render();void refresh();
-    return {sync(){render();void refresh();},runFromMenu:execute,afterLogin,cancelLoginDefaults};
+    return {updatePolicy,sync(){render();void refresh();},runFromMenu:execute,afterLogin,cancelLoginDefaults};
   }
   globalThis.KeepitDriveControls=Object.freeze({create});
 })();

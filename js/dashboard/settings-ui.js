@@ -799,6 +799,7 @@
   globalThis.LHN_SETTINGS_PREVIEWS = Object.freeze({
     init(kit) { dictionary(); ai = askAI(); wc = wordClass(kit); drivePreview = drive(kit.drive); },
     sync() { dictRender?.(); ai?.sync(); wc?.sync(); drivePreview?.sync(); },
+    updateDrivePolicy:rights=>drivePreview?.updatePolicy?.(rights),
     authenticated:(profile,provider)=>drivePreview?.authenticated(profile,provider),
     afterLogin:profileId=>drivePreview?.afterLogin?.(profileId), cancelLoginDefaults:()=>drivePreview?.cancelLoginDefaults?.(),
     googleDemo:()=>drivePreview?.google(), signOutDemo:()=>drivePreview?.signOut(), syncDemo:()=>drivePreview?.runFromMenu(),

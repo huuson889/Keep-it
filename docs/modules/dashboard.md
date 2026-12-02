@@ -120,3 +120,7 @@ QA660:204 A/B checks against original656 Account markup/style/geometry at1512/39
 ### Quyền thực thi727
 - Settings hiển thị policy active/pending/unavailable và số used+held ngày/thángUTC, budget quà toàn kỳ riêng với catalog. Sync controls728 khóa và làm mờ cả Auto/originals trên Free kể cả đã ON, không đổi preference; Pro vẫn cho tắt originalsON cũ để không kẹt data-only; afterLogin chỉ defaults phần gói cho phép, refresh không ép ON.
 - OCR từng trang và đợt vùng cùng trang, PDF exporter giữ chỗ/chốt trước output qua `LHN_QUOTA`; quota denial/network dừng batch không xóa kết quả cũ. Popup/export lifecycle giữ nguyên. AI scoring vẫn ghi chưa triển khai. Nghiệm thu hosted/native còn mở.
+
+### Quyền công tắc theo badge729
+- Account refresh (poll30s khi Settings/menu mở, visibility và Làm mới gói/claim) cập nhật badge và `LHN_SETTINGS_PREVIEWS.updateDrivePolicy` từ cùng snapshot account đã xác minh/matchprofile, kết hợp readiness từ server. Không dùng text/icon badge để cấp quyền, không tự bật preferenceOFF.
+- Facade chuyển tới DriveControls.updatePolicy: kiểm account/shape, lỗi khóa. Revision policy riêng ngăn refreshDrive đang đợi ghi đè snapshot upgrade/downgrade mới; busy vẫn khóa, connection/auto-status refresh không bị hủy chỉ vì badge update. Không đổi backend hay lịch polling.
