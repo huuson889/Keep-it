@@ -109,3 +109,8 @@ QA650:122/122HTTPactualDashboard/Home/Keepitbar/API/protocol/topframeshim,5size 
 QA659:492 native Dashboard HTTP+APIfixture checks across1512/390 × light/dark × vi/en/ko;11 extra guest-menu/change-account/cancel/logout-link/files/disconnect checks, runtimeerrors[]. Original form and separate Google profile/Drive grants exercised; geometry after animation, native portrait Backup navigation and purple fill verified. Existing DOCX/Documents17files byte-identical658. No unpacked/CSP/extension screenshots/crop4×/real Google authorization, backup or hardware acceptance.
 
 QA660:204 A/B checks against original656 Account markup/style/geometry at1512/390 × light/dark × vi/en/ko; native profile controls and cancellation, savedprofile preservation.47 regression checks for auth/optionalDrive659 plus avatar import/remove/undo/logout guard, errors[]. Account HTML section and refresh branch byte-identical656;17Documents/DOCX files byte-identical659/658. Viewed native Account over HTTP1280; no unpacked/CSP/extension screenshots/crop4×/OS acceptance.
+
+## Account plan/catalog và quà
+- Settings → Upgrade dùng `USAGE_STATUS`/`ACCOUNT_REFRESH`; hiển thị 10 quota theo đơn vị nhãn và 2 cờ sync, không giả làm bộ đếm đã dùng. Quà textContent, confirm nhận chủ động, disabled trong request/block server, refresh sau claim. Nhãn en/vi/ko và badge Pro/Ultra dùng shared profile menu.
+- Profile đổi thì xóa ngay catalog/quà/thông báo và đặt unknown trước await; revision + account guard ngăn response cũ chạm UI. Refresh khi mở Settings/menu, trở lại tab và30s khi menu/Settings mở. Home đối chiếu accountId của usage với verified profile.
+- QA725 HTTP/VM/SQLWASM không thay native unpacked1512/390 sáng-tối+4×; hosted JWT/claim chưa kiểm.

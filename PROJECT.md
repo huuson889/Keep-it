@@ -1,12 +1,15 @@
 # Keepit - Hồ sơ dự án
 
 ## 1. Trạng thái hiện tại
-- **3.5.724 — Popup lỗi tệp cùng lớp/vị trí và vật liệu Login/xử lý file.** Error chuyển từ iframe modal sang native dialog ở Dashboard host hợp lệ; standalone local. Dùng breakpoint Login sẵn có, không tăng z-index iframe hay breakpoint mới.
-- Lifecycle progress/error chia sẻ adopt/return node, overflow/focus/sheet cleanup; password vẫn local, permission PDF và locale/theme giữ hoạt động. Không đổi import/render/store/Auth/Drive/backend hay yêu cầu triển khai.
-- QA724 **740PASS/0FAIL/errors[]** = error401 + opening290 + restore49, production UI/real IDB trên HTTP với runtime giả lập;1512×900/390×844/844×390 sáng/tối/cuộn, so geometry/material Login và hành vi cleanup. Không gọi QA7231003 là rerun724.
-- Native unpacked1512/390 sáng-tối/4×, PDF/Office/Google/hosted/timing/thiết bị thật chưa nghiệm thu; Giới thiệu→Xuất log. Giữ logout723/account-first722 user đã chấp nhận, không Git/push/cloud/credentials/reset/reinstall.
+- **3.5.725 — Extension nối gói và quà backend hiện có.** Đọc Free/Pro/Ultra, source/expiry, 10 quota catalog và2cờ sync; nhận quà chủ động qua SQL001–003 đã cài. Không migration/Edge/web Admin mới, không hosted write bởi agent.
+- Bearer chỉ background/private IDB; fixed RPC, sender allowlist, cache RAM30s, account/session fences, server-relative expiry. Dashboard/Home badge dùng account match; lỗi signed-in hiện chưa xác định, không giả Free hay paid. Prototype local key không còn cấp quyền.
+- **Chưa bật usage enforcement hoặc sync gating/toggle changes.** Giữ Auth account-first722/logout723, Drive/grant/defaults/callback và dữ liệu hiện có. Catalog không phải số đã dùng; translation/TTS vẫn hoạt động.
+- QA725:20logic +8production-provider↔SQLWASM +38Dashboard HTTP +111Authdesktop +111Authmobile =288PASS/0FAIL/errors[]. Các suite hiện hành được chạy lại, không cộng QA724. ZIP kiểm CRC/manifest/fullbytes; native unpacked1512/390 sáng-tối+4× và hosted authenticated RPC/claim chưa nghiệm thu.
 
 ## 2. Việc đang mở / Tiếp theo (sửa đè)
+### Account/catalog — nghiệm thu và bước kế tiếp
+- Cài đè725 trên cùng extension ID, kiểm tài khoản thật: admin cấp/thu hồi→Làm mới gói, quà→confirm nhận/queue/hết hạn, logout/switch/offline. Native1512/390 sáng-tối+4× và hosted JWT chưa kiểm; không gọi HTTP là native proof. SQL003 đã có, không yêu cầu cài lại.
+- Chính sách chuyển tiếp sync và enforcement dịch/TTS/AI còn mở; cần server reservation/commit/accounting, không dùng bộ đếm local hay bật chặn đồng bộ ngầm. Chi tiết Auth/Drive/native còn mở giữ bên dưới.
 ### OCR / Documents — nghiệm thu thực
 - Viewer676/678 và Restore685/686 đã được user chấp nhận; cần regression unpacked lỗi660 sidebar/popup/cuộn/scan, CSP/worker/model/permission,1512/390 sáng-tối/crop4×. HTTP không thay nghiệm thu.
 - Profile/tệpPDFxoay–khóa–lớn–hỏng/Office phức tạp/clipboard/anchors/dịch–TTS–AI/picker–OSdrop;632drag/658DOCX đã được xác nhận phạm vi cũ. Chi tiết còn mở: `docs/pending-notes.md`.
@@ -153,7 +156,7 @@ Keepit - Test/
 │   └── popup.html                 # Popup toolbar
 ├── js/
 │   ├── core/                      # defaults, browser-polyfill, config, languages, messaging, settings, cache, shortcuts, local-outbox
-│   ├── background/                # background.js (entry, router; nạp ask-ai/service.js), annotations, usage-limits
+│   ├── background/                # background.js (entry, router; nạp ask-ai/service.js), annotations, account catalog/gifts (usage-limits)
 │   ├── ask-ai/                    # AI panel ChatGPT/Gemini/Claude (Grok ẩn)
 │   │   ├── providers.js           # Registry + selector/URL theo AI, panelRoute/planPanelNavigation, pickSelectedProvider
 │   │   ├── service.js             # Background AI: panel lifecycle, provider, mapping, link, Alt+X, DNR 9002
@@ -283,6 +286,12 @@ Các mũi tên qua `core/messaging` là runtime messages. Settings giao diện �
 `watchDashboardDocumentDropUi` trong dashboard.js chỉ observe trạng thái gốc, clone nội dung sang bản sao trình bày inert/pointer-events:none và đo header/sidebar/viewport. Không adopt/move/drop target gốc và không nhận drag/drop/FileList. documents.js cùng toàn bộ renderer/store/HTML/i18n giữ nguyên byte630. CSS chỉ ẩn paint gốc khi có mirror, giữ node/event path; trong fullscreen hiển thị gốc. Không đưa pipeline xử lý tệp631 vào bản632. Baseline/audit chi tiết ngoài app: `/home/user/qa-keepit-632/baseline630.json`.
 
 ## 5. Nhật ký
+
+**2026-11-26 | v3.5.725 | Arena sửa:**
+
+- Tóm tắt: theo user «ok làm», nối extension với RPC account/claim của backend Admin001–003 hiện có. Auth background fixed route + verified status/private bearer/15s/no-store/omit/no redirect/error allowlist; controller sanitize10quota+sync+source+expiry+gifts+gift_block, cacheRAM30s và identity/session fences/singleflight. Bỏ local trial/key entitlement authority; translate/googleTts compatibility unmetered/quotaEnforcedfalse. Không thay Auth/Drive success/callback/grant/connection/default714, sync toggles/gating hay server usage enforcement.
+- UI: Settings Upgrade dùng gói/catalog thật, source/expiry, refresh, explicitconfirmclaim/noauto/no doubleclaim/serverblock; textContent tránh giftmarkup, thông báo honest chưa enforcement. Badge sharedpro/ultra/unknown, Home đối chiếuaccountId; Dashboard clearoldaccount trước request và revisionguard. i18nen/vi/ko, reuseSettingsrows/material/sẵn breakpoint. File: auth.js,usage-limits.js,background.js,dashboard.js,profile-menu.js,languages.js,pages/dashboard.html,css/dashboard/settings.css,css/shared/profile-menu.css,manifest725 vàdocs.
+- Kiểm tra:20NodeVM productioncontroller +8productioncontroller↔actualSQL001–003/PGlite (Free/Pro/revoke/gift/claimretry/switch/expiry) +38ChromiumHTTP realDashboard/Auth/IDB với syntheticRPC +111Authaccount-firstdesktop +111mobile =288PASS0FAIL/errors[]. UI1512/390 sáng-tối kiểm DOM/overflow; manualHTTP390 xem catalog, không phải nativeảnh. Đã sửa one-shotguest→login badge, staleaccount catalog, unknownfallback, mutablecache return, claimidentitythrow vàfuturestart parser. Oldauth691 suite dừng1PASS2FAIL vì expectation accountsuccess đợiDrive đã bỏ từ722; dùng current split-auth111×2 xác minh contract hiện tại, không sửa production để khớp testcũ. SQLtest lầnđầu bị OS kill khi idleAdminpreview giữRAM; stoppreview và rerun thànhcông. QAviewroute TDZtestonly sửa rồi rerun. Syntax/ZIPCRC/manifest/fullsource-vendor bytes ghi ở QA releasevalidation. Không hosted authenticatedRPC/claim/nativeMV3/1512-390ảnh4×; cần user nghiệmthu, không coi mockHTTP haySQLWASM là hostedproof. Không Git/push/reset/reinstall/SQLdeploy/secrets hay thêmdemo.
 
 **2026-11-26 | v3.5.724 | Arena sửa:**
 
@@ -459,10 +468,4 @@ Nhật ký cũ: `docs/changelog/ocr-clean-base-history.md`.
 - Tóm tắt: chỉ ba thay đổi UI sidebar user đánh dấu: reuse nguyên SVG/path icon Sync now cho tab Đồng bộ; move nguyên button Documents xuống cuối Tools sau Reader; xóa group/header Data và nối nguyên Reset/About sau Notifications trong General. Không đổi tên tab/panel, đủ19tabs, không động nội dung trang, label translations, CSS, JS/controller, sync/auth/log/DB/permissions/key hoặc data. Không tự thêm feature khác.
 - File: pages/dashboard.html,manifest696; README/PROJECT/history và docs/ui-layout sửa đúng4→3groups. Chuyển nguyên văn666 sang archive giữ30mục. Dùng chung QA gọn, không source-copy/screenshot tích lũy. Không Git/push/account operations.
 - Kiểm tra:507PASS0FAIL=372Settings sidebar fullDashboard HTTP1512/390×app light-dark×en/vi/ko,61auth-About/74diagnostic. Đúng3groups/19tabs, Documents lastTools/afterReader, General reset/about, Sync SVG bằng nút Sync now, geometry/nav width/active/heading, Documents/Reset/About mở panel cũ/mobile back, export log và controls giữ, no unintended OAuth/sync, runtime errors thu rỗng. Actual production HTTP IDB/WebLocks; runtime/provider/Drive tổng hợp. Toàn JS/CSS/languages byte-identical695, manifest onlyversion và exactHTML transform/ZIPCRC/fullbytes kiểm riêng. Chưa native unpacked/Google/MV3/Firefox/screenshots/crop4×; không lưu ảnh QA hay gọi user screenshot695 là nghiệm thu696.
-
-**2026-11-26 | v3.5.695 | Arena sửa:**
-
-- Tóm tắt: user chốt đổi tab Sao lưu thành Đồng bộ, đặt ngay dưới Tài khoản. Chuyển đúng button existing backup sang Account group sau account/trước upgrade; đổi label và panel heading qua settingsSyncTab en/vi/ko. Giữ tên backup nội bộ để mọi deep link/profile menu/Drive controller/export/import vẫn nguyên. Không thêm Drive summary ở Account, không đổi icon/CSS/material/layout hoặc API. User đã xác nhận694 OK hai profiles và yêu cầu giữ diagnostics; export log còn nguyên, ring200/export không clear.
-- File: pages/dashboard.html,js/core/languages.js (1key mới×3),manifest695; README/INDEX/drive-sync/PROJECT/history. Chuyển nguyên văn665 sang archive giữ30mục. Không backend/auth/sync/permissions/key/DB đổi. Dùng lại QA gọn, không chép source/screenshot; user đã yêu cầu xóa hết uploads, Word fixture không khôi phục lặng lẽ. Không Git/push/account operations.
-- Kiểm tra:495PASS0FAIL=192fullDashboard Settings-nav1512/390×app light-dark×en/vi/ko,15i18n oldkeys/backup giữ nguyên+newkey,61auth-About export,37benchmark,116incremental,74diagnostic. Geometry account→Sync cùng group/cạnh nhau, localized heading/active state/mobile detail/back/Account navigation/no automatic OAuth/sync, Drive+local buttons và About log vẫn có, runtime errors thu rỗng. HTTP runtime/provider/REST giả lập, IDB/WebLocks production; không assistant native unpacked screenshots/crop4×/Google/MV3/Firefox. Không lưu ảnh QA.1changedJSsyntax/manifest/ZIPCRC/fullsource-vendor bytes và source diff chỉ đúng reorder/label kiểm riêng; không gọi1586tests694 là mới chạy695.
 

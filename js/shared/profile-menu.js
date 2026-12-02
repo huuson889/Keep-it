@@ -8,6 +8,7 @@
   // Shared badge presentation only; existing USAGE_STATUS decides entitlement and plan.
   function plan(id,t) {
     const plans = {free:["usagePlanFree",'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L4 5v6c0 5.55 3.84 10.74 8 12 4.16-1.26 8-6.45 8-12V5l-8-3zm0 2.18l6 2.25v4.57c0 4.54-3.2 8.91-6 10.08-2.8-1.17-6-5.54-6-10.08V6.43l6-2.25z" fill="currentColor"></path></svg>'],trial:["usagePlanTrial",'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.2 2.3a.6.6 0 0 1 1.05.5L12.9 10h6.3a.6.6 0 0 1 .46.98l-8.86 10.7a.6.6 0 0 1-1.05-.5L11.1 14H4.8a.6.6 0 0 1-.46-.98z"/></svg>'],keyA:["usagePlanKeyA",'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.2 2.3a.6.6 0 0 1 1.05.5L12.9 10h6.3a.6.6 0 0 1 .46.98l-8.86 10.7a.6.6 0 0 1-1.05-.5L11.1 14H4.8a.6.6 0 0 1-.46-.98z"/></svg>'],keyB:["usagePlanKeyB",'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.6 7.4a.8.8 0 0 1 1.26-.83l4.3 3.3 3.15-5.3a.8.8 0 0 1 1.38 0l3.15 5.3 4.3-3.3a.8.8 0 0 1 1.26.83l-2.1 10.1a1.2 1.2 0 0 1-1.18.95H5.88a1.2 1.2 0 0 1-1.18-.95z"/></svg>']};
+    plans.pro=plans.keyA;plans.ultra=plans.keyB;plans.unknown=["accountUnknown",plans.free[1]];
     id = Object.hasOwn(plans,id) ? id : "free"; const [key,svg] = plans[id];
     return {id,key,svg,html:svg+`<span data-i18n="${key}">${escape(t(key))}</span>`};
   }
@@ -45,9 +46,10 @@
     const menu = root.querySelector("#profileMenu"), button = root.querySelector("#dashboardHeaderProfileToggle");
     let revision = 0, disposed = false;
     const close = (focus = false) => { menu.hidden = true; button.setAttribute("aria-expanded", "false"); if (focus) button.focus(); };
+    const badgeFor=id=>{const badge=plan(id,t),el=root.querySelector("#profileMenuPlan");el.dataset.plan=badge.id;el.innerHTML=badge.html;};
     async function refresh() {
       const stamp = ++revision;
-      try { const [r,usage] = await Promise.all([LHN_MESSAGING.sendMessage({type:"KEEPIT_AUTH_STATUS"}),LHN_MESSAGING.sendMessage({type:"USAGE_STATUS"}).catch(()=>null)]); if (!disposed && stamp === revision && r?.ok) { render(root,r.profile,t); const badge=plan(r.profile ? (usage?.trialActive ? "trial" : usage?.planId) : "free",t),el=root.querySelector("#profileMenuPlan"); el.dataset.plan=badge.id;el.innerHTML=badge.html; } } catch { /* retain last verified UI while offline */ }
+      try { const [r,usage] = await Promise.all([LHN_MESSAGING.sendMessage({type:"KEEPIT_AUTH_STATUS"}),LHN_MESSAGING.sendMessage({type:"USAGE_STATUS"}).catch(()=>null)]); if (!disposed && stamp === revision && r?.ok) { render(root,r.profile,t); const badge=plan(r.profile ? (usage?.state==='ready'&&usage.accountId===r.profile.id ? usage.planId : "unknown") : "free",t),el=root.querySelector("#profileMenuPlan"); el.dataset.plan=badge.id;el.innerHTML=badge.html; } } catch { if(!disposed&&stamp===revision)badgeFor("unknown"); }
     }
     button.addEventListener("click", event => {
       event.stopPropagation(); const open = menu.hidden; close(); if (!open) return;
@@ -64,7 +66,7 @@
       event.preventDefault(); close();
       if (action === "logout") {
         ++revision;
-        try { const r = await LHN_MESSAGING.sendMessage({type:"KEEPIT_AUTH_SIGN_OUT"}); if (disposed) return; if (r?.ok) { render(root,null,t); notify(t(r.revoked === false ? "authSignedOutLocal" : "kpSignedOut")); } else notify(t(r?.error || "authFailed")); } catch { if (!disposed) notify(t("authNetwork")); }
+        try { const r = await LHN_MESSAGING.sendMessage({type:"KEEPIT_AUTH_SIGN_OUT"}); if (disposed) return; if (r?.ok) { render(root,null,t); badgeFor("free"); notify(t(r.revoked === false ? "authSignedOutLocal" : "kpSignedOut")); } else notify(t(r?.error || "authFailed")); } catch { if (!disposed) notify(t("authNetwork")); }
       } else if (action === "login") void LHN_MESSAGING.sendMessage({type:"OPEN_DASHBOARD_ACCOUNT"});
       else void LHN_MESSAGING.sendMessage({type:"OPEN_DASHBOARD_SETTINGS",settingsTab:action});
     });
@@ -76,7 +78,7 @@
       if (!path.includes(button) && !path.includes(menu)) close();
     };
     const key = event => { if (event.key === "Escape" && !menu.hidden) { event.preventDefault(); close(true); } };
-    const changed = message => { if (message?.type === "KEEPIT_AUTH_CHANGED") void refresh(); };
+    const changed = message => { if (message?.type === "KEEPIT_AUTH_CHANGED") { badgeFor("unknown");void refresh(); } };
     const visible = () => { if (document.visibilityState === "visible") void refresh(); };
     document.addEventListener("pointerdown",outside); root.addEventListener("pointerdown",outside); root.addEventListener("keydown",key); window.addEventListener("resize",close); window.addEventListener("scroll",close,{passive:true}); window.addEventListener("blur",close); document.addEventListener("visibilitychange",visible);
     LHN_MESSAGING.onMessage.addListener(changed);

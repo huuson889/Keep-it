@@ -17,7 +17,7 @@ Background điều phối runtime messages, annotations, usage, TTS, cache, YouT
 | `js/background/sync-batch.js`, `sync-scope.js` | `KeepitSyncBatch`, `KeepitSyncScope` | [Snapshot/offer/ACK](../sync-batch.md) và [unbound scope/CAS/context](../sync-scope.md). |
 | `js/background/storage-data.js` | `LHN_STORAGE_DATA` | Intent/replay học/yêu thích; [contract](storage-data.md). |
 | `js/background/document-lifecycle.js`, `js/dashboard/documents-store.js` | Lifecycle coordinator | Cross-DB saga local/incoming683, DB6 protocol fence; [library](../sync-library.md). |
-| `js/background/usage-limits.js` | `LHN_USAGE_LIMITS.create` | Trial/key. |
+| `js/background/usage-limits.js` | `LHN_USAGE_LIMITS.create` | Account RPC catalog/cache/session fences/explicit gift claim; no usage enforcement. |
 | `js/ask-ai/service.js` | `handleAskAIMessage` | AI message dispatch. |
 
 ## 3. Luồng chính
@@ -29,6 +29,9 @@ Background điều phối runtime messages, annotations, usage, TTS, cache, YouT
 5. Sync prepare/ACK và isolated receive chỉ được gọi rõ ràng qua API; chưa runtime route/scheduler/caller production hoặc upload; library API682 có live apply khi gọi rõ ràng.
 
 ## 4. Hợp đồng và quy tắc cần giữ
+
+- Account725: `USAGE_STATUS`/`ACCOUNT_REFRESH` chỉ Home/Dashboard cùng extension; `ACCOUNT_CLAIM_GIFT` chỉ Dashboard. Auth giữ bearer trong credential IDB, fixed RPC `keepit_v1_account` và `keepit_v1_claim_gift`, POST omit/no-store/no-redirect/15s, mapping lỗi có allowlist. Không mở RPC tùy ý hay truyền credentials ra UI.
+- `usage-limits` đọc 10 quota, sync flags, source/expiry/pending gift và block từ SQL001–003 hiện có. Kiểm schema/server-relative expiry; cache chỉ RAM30s và phân account/session epoch. Logout/switch/late reply không phục hồi quyền cũ. Unknown khi lỗi, không suy thành Free cho signed-in. Consume translate/googleTts vẫn cho phép và trả `quotaEnforced:false`; local key prototype không còn cấp quyền. Không sửa sync gating, toggle/defaults hay usage server.
 
 - Lifecycle sender exact bundled Dashboard/Documents + extensionID, không content. Shared WebLock/transaction pending guard; journal prepare→annotations→finish/replay, không atomic xuyên DB. Child ownership marker riêng; chặn sửa/restore/purge child dưới parenttrash. Undo TTL6s, timer best-effort+lazy cleanup. Thiếu WebLocks thì cross-DB fail closed.
 - Outbox source+marker cùng transaction từng DB, không copy payload. Storage owner allowlisted học/yêu thích, sender đúng Dashboard/content topframeHTTP(S); durable intent/source/catalog/completion, divergent candidates giữ lại. Settings không journal. Xem contracts thay vì coi pending là đã sync.

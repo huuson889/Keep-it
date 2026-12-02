@@ -7,7 +7,7 @@
 | [Quy tắc code](code-rules.md) | Tìm file, cây thư mục, nhãn i18n, màu theme, cấm khối vá `/* v3.5.xxx */`/`legacy`, cách tách file | Thêm/sửa file, nhãn, màu, hoặc tách file. |
 | [Nguyên tắc giao diện](ui-layout.md) | Bố cục dọc/ngang, chạm/chuột, dồn nút vào ☰, kiểu menu/popup cho mọi module | Sửa giao diện, bố cục, responsive, thanh Keepit, menu/sheet, popup dịch/từ điển, Overlay, Reader hoặc Dashboard. |
 | [Ask AI](modules/ask-ai.md) | AI panel ChatGPT/Gemini/Claude: providers, panel, script trong trang AI, background service | Sửa AI panel, chọn provider, route/mapping, prompt/Send hoặc Alt+X/Hỏi AI. |
-| [Background](modules/background.md) | Service worker, runtime router, IndexedDB annotations, usage, TTS | Sửa router message, annotation storage, usage hoặc TTS. |
+| [Background](modules/background.md) | Service worker, runtime router, IndexedDB annotations, account catalog/gifts, TTS | Sửa router message, annotation storage, usage hoặc TTS. |
 | [Content](modules/content.md) | Tương tác trang: highlight, note, Sidebar/read-failure715, selection, sync refresh/restore | Sửa luồng website, DOM observer, sidebar trang hoặc annotation UI. |
 | [Drive sync](drive-sync.md) | Drive714: successful-login Auto+originals setup; bounded review/conflict diagnostics; offline-consent/refresh/access recovery; originals drain/setup/resume, toggle tức thì, không hỏi lại; foreground30s/background2min, owner/delta/consent | Sửa Connect/Sync now/account check/transport. |
 | [Nhận vào thư viện](sync-library.md) | receiveMany692 batch/checkpoint forwarding; source-lock715 final export, latest-reading713/causal repair Word-import, waiting/exact-import/thumbnail, family saga/DB6; caller Drive riêng | Sửa mapping/receive/retry/anti-echo giữa replica và kho nguồn. |

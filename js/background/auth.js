@@ -468,6 +468,32 @@
     if (session?.access) { try { await request('logout?scope=local', {}, session.access); } catch { revoked = false; } }
     return { profile:null, revoked };
   }
+  // Background-only account RPC: credentials never cross runtime messaging or enter storage.local.
+  async function accountRequest(operation, offer) {
+    if (!['account','claim'].includes(operation)) throw fail('authForbidden');
+    if (operation === 'claim' && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(offer || '')) throw fail('accountGiftUnavailable');
+    await status();
+    const who = await localIdentity();
+    if (!who) throw fail('accountSignIn');
+    const session = await read();
+    if (!isIdentityCurrent(who) || session?.profile?.id !== who.accountId) throw fail('authCancelled');
+    const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 15000);
+    try {
+      const response = await fetch(BASE + '/rest/v1/rpc/' + (operation === 'account' ? 'keepit_v1_account' : 'keepit_v1_claim_gift'), {
+        method:'POST',credentials:'omit',cache:'no-store',redirect:'error',signal:abort.signal,
+        headers:{apikey:KEY,'Content-Type':'application/json',Authorization:'Bearer ' + session.access},
+        body:JSON.stringify(operation === 'account' ? {} : {p_offer:offer})
+      });
+      const data = await response.json().catch(() => null);
+      if (!isIdentityCurrent(who)) throw fail('authCancelled');
+      if (!response.ok) {
+        const known = {gift_unavailable:'accountGiftUnavailable',not_found:'accountGiftUnavailable',claimed_within_90_days:'accountGiftCooldown',email_unverified:'accountVerifiedRequired',verified_login_required:'accountVerifiedRequired',ultra_unlimited:'accountGiftUnlimited'};
+        throw fail(known[data?.message] || 'accountUnavailable');
+      }
+      return {identity:who,data};
+    } catch (error) { if (error.authCode) throw error;throw fail('accountUnavailable'); }
+    finally { clearTimeout(timer); }
+  }
   // Background-only identity view. Never returns credentials or performs network refresh.
   async function localIdentity() {
     const pending = writeQueue, stamp = identityEpoch;
@@ -651,5 +677,5 @@
       return { ok:true, ...value };
     } catch (error) { return { ok:false, error:error.authCode || 'authFailed', ...(error.authCode === 'authRedirect' ? { redirect:browser.identity.getRedirectURL() } : {}) }; }
   }
-  globalThis.LHN_AUTH = Object.freeze({ handle, localIdentity, isIdentityCurrent, driveAccess, isDriveCurrent, forgetDrive });
+  globalThis.LHN_AUTH = Object.freeze({ handle, accountRequest, accountIdentity:async()=>{await status();return localIdentity();}, localIdentity, isIdentityCurrent, driveAccess, isDriveCurrent, forgetDrive });
 })();

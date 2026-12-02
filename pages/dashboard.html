@@ -729,38 +729,13 @@
                 <div class="upgrade-plan-title"><h3 data-i18n="usageCurrentSubscription">Current Subscription</h3><span id="upgradePlanBadge" class="upgrade-plan-badge">—</span></div>
                 <p id="usagePlanStatus" class="upgrade-plan-subtext">—</p>
               </div>
-              <button id="upgradeActivateCta" class="upgrade-cta" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"></path><path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z"></path></svg><span data-i18n="upgradeToPro">Upgrade to Pro</span></button>
+              <button id="accountRefresh" class="upgrade-cta" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"></path><path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z"></path></svg><span data-i18n="accountRefresh">Refresh plan</span></button>
             </div>
           </section>
 
-          <section class="upgrade-section">
-            <div class="upgrade-section-heading"><h3 data-i18n="usageStatusHeading">Usage &amp; Key Status</h3><span id="upgradeKeyStatus" class="upgrade-key-status"></span></div>
-            <div class="upgrade-usage-grid">
-              <article class="upgrade-usage-card">
-                <div class="upgrade-usage-meta"><strong data-i18n="usageTranslate">Translate Today</strong><span id="usageTranslateCount">—</span></div>
-                <div class="upgrade-progress-track"><div id="usageTranslateBar" class="upgrade-progress-bar upgrade-progress-translate"></div></div>
-                <p data-i18n="usageCountCaption">Requests made today</p>
-              </article>
-              <article class="upgrade-usage-card">
-                <div class="upgrade-usage-meta"><strong data-i18n="usageGoogleTts">Google TTS Today</strong><span id="usageGoogleTtsCount">—</span></div>
-                <div class="upgrade-progress-track"><div id="usageGoogleTtsBar" class="upgrade-progress-bar upgrade-progress-tts"></div></div>
-                <p data-i18n="usageCountCaption">Requests made today</p>
-              </article>
-            </div>
-          </section>
+          <section class="upgrade-section"><div class="upgrade-section-heading"><h3 data-i18n="accountCatalog">Plan limits</h3></div><p data-i18n="accountNoEnforcement">Catalog only. Server usage enforcement is not enabled yet.</p><div id="accountQuotaList"></div></section>
+          <section class="upgrade-section"><div class="upgrade-section-heading"><h3 data-i18n="accountGifts">Your gifts</h3></div><div id="accountGiftList"></div><p id="accountStatusMessage" role="status" aria-live="polite"></p></section>
 
-          <section class="upgrade-section upgrade-activate-section">
-            <div class="upgrade-key-card">
-              <div class="upgrade-key-heading"><h3 data-i18n="activateKeyHeading">Activate Key</h3><p data-i18n="usageKeyHelp">Enter a valid license key below to unlock additional usage.</p></div>
-              <form id="usageKeyForm" class="upgrade-key-form">
-                <input id="usageKeyInput" type="text" autocomplete="off" spellcheck="false" placeholder="123-456789-123-AAAA" aria-label="License key">
-                <button id="usageKeyActivate" type="submit" class="upgrade-key-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3"></path><rect x="4" y="10" width="16" height="11" rx="2"></rect><path d="M12 14v3"></path></svg><span data-i18n="activateKey">Activate</span></button>
-              </form>
-              <p id="usageKeyMessage" class="upgrade-key-message" role="status" aria-live="polite"></p>
-            </div>
-          </section>
-
-          <aside class="upgrade-local-notice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10.3 3.9-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3.1l-8-14a2 2 0 0 0-3.4 0Z"></path><path d="M12 9v4m0 4h.01"></path></svg><span data-i18n="localKeyDisclaimer">Local key checks are temporary and can be forged. Keys bundled in this add-on are not secure secrets.</span></aside>
         </section>
         <section class="settings-panel-page" data-settings-panel="reset" hidden="">
           <div class="settings-panel-heading"><h2 data-i18n="resetTab">Reset</h2><p data-i18n="kpTabHelpReset">Return all settings to default; highlights and notes are kept.</p></div>

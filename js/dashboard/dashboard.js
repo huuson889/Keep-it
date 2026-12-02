@@ -378,27 +378,29 @@ function renderSettingsExtras() {
   globalThis.LHN_SETTINGS_PREVIEWS?.sync();
   SETTINGS_KIT.reset.sync();
 }
-async function refreshUsageLimitSettings() {
+let usageSettingsRevision=0;
+async function refreshUsageLimitSettings(force=false) {
+  const revision=++usageSettingsRevision,profileId=demoProfile?.id||null;
   try {
-    const status = await LHN_MESSAGING.sendMessage({ type:"USAGE_STATUS" });
-    if (!status) return;
-    const planKey = ({ trial:"usagePlanTrial", free:"usagePlanFree", keyA:"usagePlanKeyA", keyB:"usagePlanKeyB" })[status.planId] || "usagePlanFree";
-    const limitLabel = status.dailyLimit === null ? t("usageUnlimited") : t("usageDailyLimit", { count:status.dailyLimit });
-    $("upgradePlanBadge").textContent = t(status.trialActive ? "usagePlanTrial" : planKey);
-    SETTINGS_KIT.plan.set(demoProfile ? (status.trialActive ? "trial" : status.planId) : "free");
-    $("usagePlanStatus").textContent = status.trialActive
-      ? `${t("usageTrialUntil", { date:new Date(status.trialEndsAt).toLocaleDateString(currentLang) })}${status.keyActive ? ` · ${t("usageKeyAfterTrial", { plan:t(planKey) })}` : ""}`
-      : status.keyActive ? t("usageKeyWithLimit", { plan:t(planKey), limit:limitLabel }) : t("usageFreeWithLimit", { limit:limitLabel });
-    $("upgradeKeyStatus").textContent = status.keyActive ? `${t(planKey)} · ${t("usageActive")}` : status.trialActive ? t("usageTrialActive") : t("usageNoActiveKey");
-    for (const [service, id, barId] of [["translate", "usageTranslateCount", "usageTranslateBar"], ["googleTts", "usageGoogleTtsCount", "usageGoogleTtsBar"]]) {
-      const used = status.usage[service], percent = status.dailyLimit === null ? null : Math.min(100, Math.round(used / status.dailyLimit * 100));
-      $(id).textContent = status.dailyLimit === null
-        ? t("usageCountUnlimited", { count:used })
-        : t("usageCountLimit", { used, limit:status.dailyLimit, percent });
-      $(barId).style.width = `${percent ?? 0}%`;
-    }
-  } catch (error) { console.warn("Could not read local usage status", error); }
+    const status=await LHN_MESSAGING.sendMessage({type:force?'ACCOUNT_REFRESH':'USAGE_STATUS'});
+    if(revision!==usageSettingsRevision||profileId!==(demoProfile?.id||null))return;
+    const ready=status?.state==='ready'&&status.accountId===profileId&&!!profileId;
+    const plan=ready?status.planId:profileId?'unknown':'free';
+    SETTINGS_KIT.plan.set(plan);
+    $('upgradePlanBadge').textContent=t(({pro:'usagePlanKeyA',ultra:'usagePlanKeyB',free:'usagePlanFree'})[plan]||'accountUnavailable');
+    $('accountRefresh').disabled=!profileId;
+    const list=$('accountQuotaList'),gifts=$('accountGiftList');list.replaceChildren();gifts.replaceChildren();
+    if(!ready){$('usagePlanStatus').textContent=t(profileId?'accountUnavailable':'accountSignIn');return;}
+    const e=status.entitlement,expiry=e.endsAt?new Date(e.endsAt).toLocaleString(currentLang):t('accountNoExpiry');
+    $('usagePlanStatus').textContent=t('accountPlanInfo',{source:t('accountSource_'+e.source),expiry});
+    const limits=[['pdf_day','accountQuotaPdf'],['ocr_pages_day','accountQuotaOcr'],['translate_day','accountQuotaTranslateDay'],['translate_month','accountQuotaTranslateMonth'],['tts_day','accountQuotaTtsDay'],['tts_month','accountQuotaTtsMonth'],['lessons_day','accountQuotaLessons'],['lesson_max_minutes','accountQuotaLessonMax'],['ai_minutes_day','accountQuotaAiDay'],['ai_minutes_month','accountQuotaAiMonth']];
+    for(const [key,label] of limits){const row=document.createElement('div');row.className='settings-account-row';const name=document.createElement('span'),value=document.createElement('strong');name.textContent=t(label);value.textContent=e.quotas[key]===null?t('usageUnlimited'):new Intl.NumberFormat(currentLang).format(e.quotas[key]);row.append(name,value);list.append(row);}
+    for(const [key,label]of [['syncData','accountSyncData'],['syncOriginals','accountSyncOriginals']]){const row=document.createElement('div');row.className='settings-account-row';const name=document.createElement('span'),value=document.createElement('strong');name.textContent=t(label);value.textContent=t(e[key]?'accountAllowed':'accountNotAllowed');row.append(name,value);list.append(row);}
+    if(!status.pendingGifts.length){const text=document.createElement('p');text.textContent=t('accountNoGifts');gifts.append(text);}
+    for(const gift of status.pendingGifts){const row=document.createElement('div');row.className='settings-account-row';const copy=document.createElement('span'),name=document.createElement('strong'),detail=document.createElement('small'),claim=document.createElement('button');name.textContent=gift.name;detail.textContent=t('accountGiftInfo',{days:gift.days,date:new Date(gift.claimBy).toLocaleString(currentLang)});copy.append(name,detail);claim.type='button';claim.className='settings-action-button settings-account-primary';claim.textContent=t('accountClaimGift');claim.disabled=!!status.giftBlock;if(status.giftBlock)detail.textContent+=' · '+t(status.giftBlock);claim.onclick=async()=>{if(claim.disabled)return;if(!confirm(t('accountGiftConfirm',{name:gift.name})))return;claim.disabled=true;try{const result=await LHN_MESSAGING.sendMessage({type:'ACCOUNT_CLAIM_GIFT',offer:gift.id});if(profileId!==(demoProfile?.id||null))return;$('accountStatusMessage').textContent=t(result?.ok?(result.queued?'accountGiftQueued':'accountGiftReceived'):result?.error||'accountUnavailable');await refreshUsageLimitSettings(true);}catch{if(profileId===(demoProfile?.id||null))$('accountStatusMessage').textContent=t('accountUnavailable');}finally{if(claim.isConnected)claim.disabled=false;}};row.append(copy,claim);gifts.append(row);}
+  } catch {if(revision===usageSettingsRevision&&profileId===(demoProfile?.id||null)){$('usagePlanStatus').textContent=t('accountUnavailable');$('accountQuotaList').replaceChildren();$('accountGiftList').replaceChildren();$('upgradePlanBadge').textContent=t(profileId?'accountUnavailable':'usagePlanFree');SETTINGS_KIT.plan.set(profileId?'unknown':'free');}}
 }
+
 function normalizeDisabledWebsite(value) {
   const raw = String(value || "").trim();
   if (!raw) return "";
@@ -545,11 +547,17 @@ async function restoreAddonSettings() {
   }
 }
 function applyMenuPlanBadge() {
-  // Chưa đăng nhập thì luôn là gói Miễn phí; đã đăng nhập mới áp lại gói đã biết
-  try { if (demoProfile) SETTINGS_KIT.plan.apply(); else SETTINGS_KIT.plan.set("free"); } catch {}
-  if (applyMenuPlanBadge.fetched) return;
-  applyMenuPlanBadge.fetched = true;
-  try { Promise.resolve(refreshUsageLimitSettings()).catch(() => {}); } catch {}
+  const accountId=demoProfile?.id||null;
+  if(applyMenuPlanBadge.accountId!==accountId){
+    applyMenuPlanBadge.accountId=accountId;
+    ++usageSettingsRevision;
+    $('upgradePlanBadge').textContent=t(accountId?'accountUnknown':'usagePlanFree');
+    SETTINGS_KIT.plan.set(accountId?'unknown':'free');
+    $('accountQuotaList').replaceChildren();$('accountGiftList').replaceChildren();
+    $('accountStatusMessage').textContent='';
+    $('usagePlanStatus').textContent=t(accountId?'accountUnavailable':'accountSignIn');
+  } else SETTINGS_KIT.plan.apply();
+  void refreshUsageLimitSettings();
 }
 function renderProfileMenu() {
   applyMenuPlanBadge();
@@ -4085,26 +4093,10 @@ $("resetPronunciationRules").addEventListener("click", () => {
   SETTINGS_KIT.undo.show(() => saveDashboardSettings({ customPronunciationDictionary:before }));
 });
 SETTINGS_KIT.reset.part("speech", { isDefault:pronunciationIsDefault, save:() => dashboardSettings.customPronunciationDictionary, restore:dictionary => saveDashboardSettings({ customPronunciationDictionary:dictionary }), initial:defaultPronunciationDictionary });
-$("upgradeActivateCta").addEventListener("click", () => {
-  $("usageKeyInput").scrollIntoView({ behavior:"smooth", block:"center" });
-  $("usageKeyInput").focus({ preventScroll:true });
-});
-$("usageKeyForm").addEventListener("submit", async event => {
-  event.preventDefault();
-  const button = $("usageKeyActivate"), message = $("usageKeyMessage");
-  button.disabled = true;
-  setDisabledTooltip(button, button, t("disabledActivatingKey"));
-  try {
-    const result = await LHN_MESSAGING.sendMessage({ type:"USAGE_ACTIVATE_KEY", key:$("usageKeyInput").value });
-    if (!result?.activated) { message.textContent = t("usageKeyInvalid"); return; }
-    $("usageKeyInput").value = "";
-    message.textContent = t("usageKeyActivated");
-    await refreshUsageLimitSettings();
-  } catch (error) {
-    message.textContent = t("usageKeyActivationFailed");
-    console.warn("Could not activate local test key", error);
-  } finally { button.disabled = false; setDisabledTooltip(button, button, ""); }
-});
+$('accountRefresh').addEventListener('click',async()=>{const button=$('accountRefresh');button.disabled=true;try{await refreshUsageLimitSettings(true);}finally{button.disabled=!demoProfile;}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&demoProfile)void refreshUsageLimitSettings();});
+setInterval(()=>{if(document.visibilityState==='visible'&&demoProfile&&($('dashboardSettingsDialog')?.open||!$('profileMenu')?.hidden))void refreshUsageLimitSettings();},30000);
+
 setupWebsiteList({ formId:"settingsDisabledWebsiteForm", inputId:"settingsDisabledWebsiteInput", listId:"settingsDisabledWebsiteList", attribute:"disabled-site-action",
   get:() => Array.isArray(dashboardSettings.disabledWebsites) ? dashboardSettings.disabledWebsites : [], set:updateDisabledWebsites, setEditing:site => { editingDisabledWebsite = site; }, render:renderDisabledWebsiteList });
 setupWebsiteList({ formId:"barHiddenWebForm", inputId:"barHiddenWebInput", listId:"barHiddenWebList", attribute:"bar-site-action",

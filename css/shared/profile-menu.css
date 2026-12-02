@@ -51,5 +51,5 @@
 
 #profileMenu .kp-gest-label{display:none}
 @media (pointer:coarse){#profileMenu .kp-keys-label{display:none}#profileMenu .kp-gest-label{display:revert}}
-#profileMenu .kp-plan-badge[data-plan="trial"],#profileMenu .kp-plan-badge[data-plan="keyA"]{background:linear-gradient(135deg,#f59e0b,#b45309);color:#fff;border-color:transparent}
-#profileMenu .kp-plan-badge[data-plan="keyB"]{background:linear-gradient(135deg,#8b5cf6,#5b21b6);color:#fff;border-color:transparent}
+#profileMenu .kp-plan-badge[data-plan="trial"],#profileMenu .kp-plan-badge:is([data-plan="keyA"],[data-plan="pro"]){background:linear-gradient(135deg,#f59e0b,#b45309);color:#fff;border-color:transparent}
+#profileMenu .kp-plan-badge:is([data-plan="keyB"],[data-plan="ultra"]){background:linear-gradient(135deg,#8b5cf6,#5b21b6);color:#fff;border-color:transparent}

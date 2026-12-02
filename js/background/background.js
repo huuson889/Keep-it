@@ -133,7 +133,7 @@ browser.runtime.onInstalled.addListener(async details => {
     await cleanupAskAIStorage();
   } catch (error) { console.warn("Could not clean expired or legacy Ask AI data", error); }
   try { await USAGE_LIMITS.initialize(); }
-  catch (error) { console.warn("Could not initialize local usage trial", error); }
+  catch (error) { console.warn("Could not initialize account status", error); }
   try { await ensureAIProviderFrameRule(true); }
   catch (error) { console.warn("Could not configure the AI-provider iframe header rule", error); }
   await ensureAskAIContextMenu();
@@ -456,7 +456,7 @@ LHN_MESSAGING.onMessage.addListener(async (message, sender) => {
       return { ok:true, json:await response.json() };
     } catch (error) { return { ok:false, error:String(error?.message || error) }; }
   }
-  if (message.type === "USAGE_STATUS") return USAGE_LIMITS.status();
+  if (["USAGE_STATUS","ACCOUNT_REFRESH","ACCOUNT_CLAIM_GIFT"].includes(message.type)) return USAGE_LIMITS.handle(message,sender);
   if (message.type === "USAGE_ACTIVATE_KEY") return USAGE_LIMITS.activate(message.key);
   if (message.type === "USAGE_CONSUME") return USAGE_LIMITS.consume(message.service);
   if (message.type === "FETCH_TTS_AUDIO") return fetchTtsAudio(message);
