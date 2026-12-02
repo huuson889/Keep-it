@@ -78,7 +78,7 @@
       if (!path.includes(button) && !path.includes(menu)) close();
     };
     const key = event => { if (event.key === "Escape" && !menu.hidden) { event.preventDefault(); close(true); } };
-    const changed = message => { if (message?.type === "KEEPIT_AUTH_CHANGED") { badgeFor("unknown");void refresh(); } };
+    const changed = (message,sender) => { if (message?.type === "KEEPIT_AUTH_CHANGED") { badgeFor("unknown");void refresh(); } else if(message?.type==='KEEPIT_PLAN_CHANGED'&&sender?.id===browser.runtime.id&&(!sender.url||sender.url===browser.runtime.getURL('js/background/background.js'))){void refresh();} };
     const visible = () => { clearTimeout(refreshTimer);refreshTimer=null;if (document.visibilityState === "visible") void refresh(); };
     document.addEventListener("pointerdown",outside); root.addEventListener("pointerdown",outside); root.addEventListener("keydown",key); window.addEventListener("resize",close); window.addEventListener("scroll",close,{passive:true}); window.addEventListener("blur",close); document.addEventListener("visibilitychange",visible);
     LHN_MESSAGING.onMessage.addListener(changed);

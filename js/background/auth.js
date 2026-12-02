@@ -511,7 +511,7 @@
       if(who?!isIdentityCurrent(who):stamp!==identityEpoch)throw fail('authCancelled');
       if(!response.ok){
         if(operation==='policy'&&data?.code==='PGRST202')return {identity:who,data:{version:0,active:false}};
-        const errors={usage_not_ready:'usageNotReady',usage_daily_limit:'usageQuotaDaily',usage_monthly_limit:'usageMonthlyLimit',usage_gift_limit:'usageGiftLimit',usage_lesson_length:'usageLessonLength',usage_expired:'usageExpired',usage_in_progress:'usageBusy',usage_idempotency:'usageInvalid',usage_invalid:'usageInvalid',usage_already_completed:'usageExpired',usage_provider:'usageProvider',verified_login_required:'usageSignIn'};
+        const errors={usage_not_ready:'usageNotReady',usage_daily_limit:'usageQuotaDaily',usage_monthly_limit:'usageMonthlyLimit',usage_gift_limit:'usageGiftLimit',usage_lesson_length:'usageLessonLength',usage_expired:'usageExpired',usage_in_progress:'usageBusy',usage_rate_limit:'usageRateLimit',usage_idempotency:'usageInvalid',usage_invalid:'usageInvalid',usage_already_completed:'usageExpired',usage_provider:'usageProvider',verified_login_required:'usageSignIn'};
         throw fail(errors[data?.error||data?.message]||'usageUnavailable');
       }
       return {identity:who,data};

@@ -4546,7 +4546,11 @@ function scrollToFavoriteVideos(smooth, tries = 0) {
   const y = dashboardScroller.scrollTop + target.getBoundingClientRect().top - box.top;
   dashboardScroller.scrollTo({ top: Math.max(0, y - cover - 12), behavior: smooth ? "smooth" : "auto" });
 }
-LHN_MESSAGING.onMessage.addListener(message => {
+LHN_MESSAGING.onMessage.addListener((message,sender) => {
+  if(message?.type==='KEEPIT_PLAN_CHANGED'){
+    if(sender?.id===browser.runtime.id&&(!sender.url||sender.url===browser.runtime.getURL('js/background/background.js'))&&message.accountId===demoProfile?.id)void refreshUsageLimitSettings();
+    return;
+  }
   if (message?.type === "KEEPIT_AUTH_CHANGED") { if (!googleAuthBusy) void refreshSignedInProfile(); return; }
   if (message?.type === "OPEN_DASHBOARD_DOCUMENTS") { setDashboardView("documents"); return; }
   if (message?.type === "OPEN_DASHBOARD_FAVORITES") { openFavoriteVideos(); return; }

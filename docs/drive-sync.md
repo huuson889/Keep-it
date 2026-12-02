@@ -6,7 +6,7 @@
 
 720 bật [vault grant Supabase](supabase/DRIVE_CONNECTION.md) sau user xác nhận SQL/secrets/Edge/JWT OFF; chưa independently nghiệm thu backend/Google thật. Edge giữ refresh mã hóa theo verified Google sub/owner; client chỉ access ngắn hạn, logout giữ grant, disconnect xóa/revoke. Không đổi PREPARE/RUN, scope/owner/library/Auto714 hay payload.
 
-Settings→Đồng bộ dưới Tài khoản dùng Google/Supabase+Drive REST. Manual giữ nguyên; 714 mỗi Google login thành công bật Auto+originals, kể cả trước OFF; vẫn giữ backend owner/merge guards. Tệp gốc OFF vẫn truyền metadata, OCR đã lưu, notes/highlights, progress/lifecycle/web/favorites/learning; chỉ bỏ binary. Thiếu original giữ cả family chờ, không tạo Blob giả/orphan. Settings/auth/cache/drafts/auto-config/cache ảnh local; thumbnail URL portable.
+Settings→Đồng bộ dưới Tài khoản dùng Google/Supabase+Drive REST. Manual giữ nguyên; 714/731 mỗi Google login thành công chỉ bật defaults mà gói cho phép, kể cả trước OFF; vẫn giữ backend owner/merge guards. Tệp gốc OFF vẫn truyền metadata, OCR đã lưu, notes/highlights, progress/lifecycle/web/favorites/learning; chỉ bỏ binary. Thiếu original giữ cả family chờ, không tạo Blob giả/orphan. Settings/auth/cache/drafts/auto-config/cache ảnh local; thumbnail URL portable.
 
 ## 2. Điểm vào
 
@@ -61,3 +61,6 @@ QA: production modules/IDB/WebLocks hai HTTPpeers+mockOAuth/REST/relay/alarms, s
 
 ### Kiểm quyền khi pause730
 Auto đã enabled nhưng pause vì usageSyncData/usageSyncOriginals/usageSignIn chỉ retryeligibility theo foreground sau cooldown5phút `rightsCheckAt` trong STATE hiệncó, không alarm mới. Giữ generation/configfence và OFF. Đây chỉ giảm retry khi đang bị chặn; actual transfer vẫn fresh server rights tại các boundary cũ, không đổi lịch sync dữliệu/tokens/DriveRPC.
+
+### Reconcile theo snapshot731
+Accountsnapshot đãverified ở worker gọi applyPlan trước trảbadge: Free thật sự lưuAutoOFF và originalsOFF/clearalarms; Pro lưuoriginalsOFF, giữdataAutoONnếuđãbật, nếupauseusageSyncOriginals thì tựscheduledataonly. Generation fence ngăn flight/completioncũ bật lại. Upgrade không khôi phục ON cũ; explicituserenable/login được phép vẫn đi guards/setEnabled/setup cũ. UIkhôngcòn exceptionProđượctắtoriginalsON, luônOFF/disabledtheogói và không hỏi usertắt. Không xóa consent/connection/notes/originals/packets; không chạmconfig của accountkhác hay clearsettings khi accountRPCfailed. Đây vẫn clientenforcement trên Driveuser, không phảiDRM.

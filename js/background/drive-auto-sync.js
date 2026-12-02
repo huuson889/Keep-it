@@ -12,6 +12,27 @@
   async function save(state){await browser.storage.local.set({[STATE]:state});}
   async function clear(){await browser.alarms.clear(DUE);await browser.alarms.clear(POLL);}
   async function arm(state){await browser.alarms.create(POLL,{periodInMinutes:PERIOD/60000});if(state.nextAt)await browser.alarms.create(DUE,{when:Math.max(Date.now()+1000,state.nextAt)});else await browser.alarms.clear(DUE);}
+  // Called only with a validated server account snapshot. Restrictive writes do
+  // not await the scheduler queue: eligibility itself can be waiting on account().
+  async function applyPlan(rights,isCurrent){
+    if(typeof isCurrent!=='function'||!isCurrent()||typeof rights?.accountId!=='string'||typeof rights.syncData!=='boolean'||typeof rights.syncOriginals!=='boolean')return;
+    const data=await read();if(!isCurrent())return;
+    // Never let an old account response alter another account's scheduler.
+    if(valid(data.config)&&data.config.accountId!==rights.accountId)return;
+    const updates={};
+    if((!rights.syncData||!rights.syncOriginals)&&data.includeFiles)updates.keepitDriveIncludeFiles=false;
+    if(rights.syncData&&!rights.syncOriginals&&valid(data.config)&&data.state.mode==='paused'&&data.state.error==='usageSyncOriginals'){
+      updates[STATE]={...data.state,mode:'scheduled',error:null,rightsCheckAt:0,nextAt:Date.now()+QUIET};
+    }
+    if(!rights.syncData&&valid(data.config)){
+      updates[CONFIG]={schema:1,enabled:false};
+      updates[STATE]={...blank(),completedAt:data.state.completedAt};
+    }
+    if(!Object.keys(updates).length)return;
+    generation++;await browser.storage.local.set(updates);
+    if(updates[CONFIG]&&!valid((await read()).config))await clear();
+    else if(updates[STATE]&&isCurrent())await arm(updates[STATE]);
+  }
   async function eligibility(config,includeFiles){
     await globalThis.KeepitEntitlements?.sync(includeFiles);
     const access=await LHN_AUTH.driveAccess(),scope=await KeepitSyncScope.inspect();
@@ -151,7 +172,7 @@
     else if(changes.keepitDriveIncludeFiles)void dirty().catch(()=>{});
   });
   browser.runtime.onStartup?.addListener(()=>void restore().catch(()=>{}));
-  globalThis.KeepitDriveAuto=Object.freeze({handle,dirty,foreground,restore,run,recoverAccess,stop:()=>setEnabled(false)});
+  globalThis.KeepitDriveAuto=Object.freeze({handle,dirty,foreground,restore,run,recoverAccess,applyPlan,stop:()=>setEnabled(false)});
   // Reconstruct missing alarms after every worker load; never start network work here.
   void restore().catch(()=>{});
 })();

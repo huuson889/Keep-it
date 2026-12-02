@@ -118,7 +118,7 @@ QA660:204 A/B checks against original656 Account markup/style/geometry at1512/39
 - Badge chân sidebar phải nhận cả tên gói backend `pro/ultra` và alias cũ `keyA/keyB`: gradient/chữ/shadow cùng profile menu, avatar outline/glow sáng-tối giữ nguyên. CSS sửa selector gốc tại dashboard.css; không đổi backend để chữa lỗi hiển thị.
 
 ### Quyền thực thi727
-- Settings hiển thị policy active/pending/unavailable và số used+held ngày/thángUTC, budget quà toàn kỳ riêng với catalog. Sync controls728 khóa và làm mờ cả Auto/originals trên Free kể cả đã ON, không đổi preference; Pro vẫn cho tắt originalsON cũ để không kẹt data-only; afterLogin chỉ defaults phần gói cho phép, refresh không ép ON.
+- Settings hiển thị policy active/pending/unavailable và số used+held ngày/thángUTC, budget quà toàn kỳ riêng với catalog. Từ731 Free autoOFF/khóa cảhai, Pro originalsOFF/khóa không escapehatch; background persistOFF trước publishsnapshot; data-only tự khảdụng; afterLogin chỉ defaults phần gói cho phép, refresh không ép ON.
 - OCR từng trang và đợt vùng cùng trang, PDF exporter giữ chỗ/chốt trước output qua `LHN_QUOTA`; quota denial/network dừng batch không xóa kết quả cũ. Popup/export lifecycle giữ nguyên. AI scoring vẫn ghi chưa triển khai. Nghiệm thu hosted/native còn mở.
 
 ### Quyền công tắc theo badge729
@@ -128,3 +128,8 @@ QA660:204 A/B checks against original656 Account markup/style/geometry at1512/39
 ### Giảm gọi server730
 - Cùngpage refresh singleflight có accountId/force/includeUsage, đổi account hay mởUpgrade trong khi requestcũ chờ thì followup đúng context. Không interval30s badge: setTimeout theo refreshAfterMs tối đa5phút khi account surface mở, hoặc knownexpiry mộtlần ngay cả Dashboardkhông mởSettings; hidden/offline/pagehide dừngtimer. Mởlại/online đọccache trước.
 - Snapshot chung badge/DriveUI729 giữ nguyên; accountchange xóa timer/snapshot cũ. Quota totals chỉ tải khi Upgrade đang hiển thị; không tải từ Sync/sidebar/badge. Home menu cũng hủy timer khi đóng/hidden/dispose, chỉ đặt lại khi mở. Không Realtime/push/schema/key mới. CacheRAM có thể mất khi workerrestart nên không cam kết mọi lần mở trong5phút đều khôngRPC; actualquota/sync luôn online.
+
+### Công tắc theo gói731
+Khởi tạo policyunknown locked; checked chỉ true khi quyền cho phép và settingON. Cùng snapshot729/730: FreeAuto+FilesOFF/disabled, ProFilesOFF/disabled, Ultraenable nhưng không restoreONcũ. Backgroundreconcile persistOFF trước statusready, storageevents cập nhậtUI, samepolicyrevision fence oldrefresh giữ. ManualPREPARE truyền originals theo quyền hiệu lực, không nhắc user tắt. Thay nhãn en/vi/ko cho đúng tự tắt/theogói, không sửa layout/CSS. Snapshotunavailable khóa tạm không ghiFree giả.
+
+Khi verifiedentitlement thayđổi (kểcả freshcheck do actualSync), worker phát `KEEPIT_PLAN_CHANGED` accountIdonly sau persist/cache, không awaitlistener. Dashboard/Home chỉ nhận ownsender/backgroundURL rồi rereadcache; Dashboard đối chiếu accountId, samepageflight coalesce. Không gửi quyền qua event làm authority, không tăng poll/serverRealtime; unchangedfreshsnapshot không phát lại. Không đợi event khi publish để tránh vòng accountflight→UIflight.

@@ -40,7 +40,14 @@
           const result=await api.accountRequest('account');
           if (!api.isIdentityCurrent(who)||!api.isIdentityCurrent(result.identity)||result.identity.accountId!==who.accountId) return empty('unavailable','authCancelled');
           const parsed=parse(result.data),value={...parsed,identity:result.identity,fetched:now()};
-          cached=value;failed=null;return view(value);
+          await globalThis.KeepitDriveAuto?.applyPlan?.({accountId:who.accountId,syncData:value.entitlement.syncData,syncOriginals:value.entitlement.syncOriginals},()=>api.isIdentityCurrent(who));
+          if(!api.isIdentityCurrent(who))return empty('unavailable','authCancelled');
+          const changed=!valid(cached,who)||JSON.stringify(cached.entitlement)!==JSON.stringify(value.entitlement);
+          cached=value;failed=null;
+          // Local extension notification, not a server subscription. Do not await:
+          // listeners read this cache and may already be awaiting the current flight.
+          if(changed)try{Promise.resolve(browser.runtime.sendMessage?.({type:'KEEPIT_PLAN_CHANGED',accountId:who.accountId})).catch(()=>{});}catch{}
+          return view(value);
         } catch {if(api.isIdentityCurrent(who)){cached=null;failed={identity:who,at:now(),until:now()+RETRY_TTL};}return {...empty('unavailable','accountUnavailable'),accountId:api.isIdentityCurrent(who)?who.accountId:null,refreshAfterMs:RETRY_TTL};}
         finally {if(flight===holder)flight=null;}
       })();

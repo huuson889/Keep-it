@@ -5,7 +5,7 @@
     const $=id=>document.getElementById(id),modal=$('settingsDriveDemoDialog');
     const t=(key,vars={})=>LHN_LANGUAGES.t(key,vars,document.documentElement.lang);
     let connected=false,email='',busy=false,includeFiles=false,filesTouched=false,status='driveReady',vars={},finishConsent=null,revision=0,progress=null,progressRequest=null,progressSequence=0,auto={enabled:false,mode:'off'},autoBusy=false,autoRequested=null,manualAt=0,autoNoticeAt=0,autoRevision=0;
-    let loginRevision=0,loginCurrent=null,policyRevision=0,policy={active:false,syncData:true,syncOriginals:true};
+    let loginRevision=0,loginCurrent=null,policyRevision=0,policy={active:true,syncData:false,syncOriginals:false};
     const idleWaiters=[];
     const idle=()=>busy||autoBusy?new Promise(resolve=>idleWaiters.push(resolve)):Promise.resolve();
     const settled=()=>{if(!busy&&!autoBusy)for(const resolve of idleWaiters.splice(0))resolve();};
@@ -14,9 +14,11 @@
     const toneFor=key=>['driveDone','driveAutoDone'].includes(key)?'ok':['driveNeedsReview','driveWaitingOriginals','driveConsent','driveBusy','driveRate'].includes(key)?'warn':['driveReady','driveConnectedHelp','driveCancelled','scope-signed-out'].includes(key)?'neutral':'error';
     function visibleStatus(){
       const local={key:status,values:vars,tone:toneFor(status)},completed=Number(auto.completedAt)||0;
+      if(policy.active&&!policy.syncData)return {key:'usageSyncData',tone:'neutral'};
+      if(policy.active&&!policy.syncOriginals&&['usageSyncOriginals'].includes(status))return {key:'driveConnectedHelp',tone:'neutral'};
       if(busy||progress||autoBusy)return {key:'driveWorking',tone:'busy'};
       if(auto.enabled&&auto.mode==='running')return {key:'driveAutoRunning',tone:'busy'};
-      if(auto.enabled&&['retry','paused'].includes(auto.mode)&&autoNoticeAt>=manualAt){
+      if(auto.enabled&&['retry','paused'].includes(auto.mode)&&autoNoticeAt>=manualAt&&!(auto.error==='usageSyncOriginals'&&policy.active&&!policy.syncOriginals)){
         if(auto.mode==='retry')return {key:'driveAutoRetryStatus',tone:'warn'};
         const key=auto.error==='driveNeedsReview'?'driveAutoReview':LHN_LANGUAGES.MESSAGES.en[auto.error]?auto.error:'driveFailed';
         return {key:'driveAutoPausedStatus',values:{reason:t(key,{code:auto.error||''})},tone:toneFor(auto.error)==='neutral'?'warn':toneFor(auto.error)};
@@ -34,11 +36,11 @@
       text('settingsDriveAccountHelp',t(connected?'driveConnectedHelp':'driveConnectHelp'));
       const label=$('settingsDriveSync').querySelector('span');label.removeAttribute('data-i18n');label.textContent=t(busy?'driveWorking':connected?'driveSyncNow':'driveConnect');
       $('settingsDriveSync').disabled=busy||autoBusy||(policy.active&&!policy.syncData);$('settingsDriveDisconnect').hidden=!connected;$('settingsDriveDisconnect').disabled=busy||autoBusy;
-      $('settingsDriveAuto').disabled=busy||autoBusy||(!connected&&!auto.enabled)||(policy.active&&!policy.syncData);$('settingsDriveAuto').checked=autoRequested===null?auto.enabled===true:autoRequested;
+      $('settingsDriveAuto').disabled=busy||autoBusy||(!connected&&!auto.enabled)||(policy.active&&!policy.syncData);$('settingsDriveAuto').checked=(!policy.active||policy.syncData)&&(autoRequested===null?auto.enabled===true:autoRequested);
       const autoHelp=auto.mode==='paused'?t('driveAutoPaused',{reason:t(auto.error==='driveNeedsReview'?'driveAutoReview':LHN_LANGUAGES.MESSAGES.en[auto.error]?auto.error:'driveFailed',{code:auto.error||''})}):t(auto.mode==='running'?'driveAutoRunning':auto.mode==='retry'?'driveAutoRetry':auto.enabled?'driveAutoEnabled':'driveAutoHelp');
       const autoHelpNode=document.querySelector('[data-i18n="driveAutoHelp"], #settingsDriveAutoHelp');
       if(autoHelpNode){autoHelpNode.id='settingsDriveAutoHelp';autoHelpNode.removeAttribute('data-i18n');autoHelpNode.textContent=autoHelp;}
-      $('settingsDriveFiles').disabled=busy||autoBusy||(policy.active&&(!policy.syncData||(!policy.syncOriginals&&!includeFiles)));$('settingsDriveFiles').checked=includeFiles;
+      $('settingsDriveFiles').disabled=busy||autoBusy||(policy.active&&(!policy.syncData||!policy.syncOriginals));$('settingsDriveFiles').checked=(!policy.active||(policy.syncData&&policy.syncOriginals))&&includeFiles;
       for(const id of ['settingsDriveAuto','settingsDriveFiles'])$(id).closest('.settings-preference-row').classList.toggle('is-disabled',$(id).disabled);
       const track=$('settingsDriveProgress'),fill=$('settingsDriveProgressFill');
       track.hidden=!progress;track.classList.toggle('is-indeterminate',!!progress&&!progress.total);
@@ -74,6 +76,10 @@
       ++policyRevision;
       const valid=rights?.ok&&typeof rights.active==='boolean'&&(!rights.active||(typeof rights.accountId==='string'&&!!rights.accountId&&rights.accountId===hooks.profile?.()?.id&&typeof rights.syncData==='boolean'&&typeof rights.syncOriginals==='boolean'));
       policy=valid?rights:{active:true,syncData:false,syncOriginals:false};
+      if(valid&&policy.active){
+        if(!policy.syncData||!policy.syncOriginals){filesTouched=true;includeFiles=false;}
+        if(!policy.syncData){auto={...auto,enabled:false};autoRequested=null;}
+      }
       render();
     }
     async function refresh(){
@@ -122,7 +128,7 @@
           return;
         }
         status='drivePreparing';vars={};render();
-        const plan=await send('KEEPIT_DRIVE_PREPARE',{includeFiles});
+        const plan=await send('KEEPIT_DRIVE_PREPARE',{includeFiles:includeFiles&&(!policy.active||policy.syncOriginals)});
         if(!current())return;
         // Sync now / enabling automatic sync is the user's approval of this setup.
         // Keep PREPARE/RUN nonce, identity and dataset checks; do not ask again.
@@ -167,7 +173,7 @@
         connected=true;email=access.email||'';
         const initial=await execute(current);if(!current()||!initial||initial.conflicts||initial.blocked)return;
         await setAutomatic(true);
-      }catch(e){if(current()){if(!saved)includeFiles=previous;error(e);}}
+      }catch(e){if(current()){if(!saved)includeFiles=previous&&(!policy.active||(policy.syncData&&policy.syncOriginals));error(e);}}
       finally{
         if(loginCurrent===current)loginCurrent=null;
         autoRequested=null;autoBusy=false;render();settled();void refresh();
@@ -200,7 +206,7 @@
         if(resume)await setAutomatic(false,true);
         await browser.storage.local.set({keepitDriveIncludeFiles:includeFiles});saved=true;
         if(resume)await setAutomatic(true);
-      }catch(e){if(!saved)includeFiles=previous;error(e);}
+      }catch(e){if(!saved)includeFiles=previous&&(!policy.active||(policy.syncData&&policy.syncOriginals));error(e);}
       finally{autoRequested=null;autoBusy=false;render();settled();}
     };
     LHN_MESSAGING.onMessage.addListener((message,sender)=>{
