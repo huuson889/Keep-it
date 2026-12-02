@@ -383,12 +383,18 @@ async function refreshUsageLimitSettings(force=false) {
   const revision=++usageSettingsRevision,profileId=demoProfile?.id||null;
   try {
     const status=await LHN_MESSAGING.sendMessage({type:force?'ACCOUNT_REFRESH':'USAGE_STATUS'});
+    const policy=await LHN_MESSAGING.sendMessage({type:'KEEPIT_POLICY_STATUS'}).catch(()=>({ok:false}));
+    const totals=policy?.ok&&policy.active?await LHN_MESSAGING.sendMessage({type:'KEEPIT_USAGE_STATUS'}).catch(()=>null):null;
     if(revision!==usageSettingsRevision||profileId!==(demoProfile?.id||null))return;
     const ready=status?.state==='ready'&&status.accountId===profileId&&!!profileId;
     const plan=ready?status.planId:profileId?'unknown':'free';
     SETTINGS_KIT.plan.set(plan);
     $('upgradePlanBadge').textContent=t(({pro:'usagePlanKeyA',ultra:'usagePlanKeyB',free:'usagePlanFree'})[plan]||'accountUnavailable');
     $('accountRefresh').disabled=!profileId;
+    $('accountEnforcementStatus').textContent=t(policy?.ok?(policy.active?'usagePolicyActive':'usagePolicyPending'):'usageUnavailable');
+    const totalsHost=$('accountUsageTotals');totalsHost.replaceChildren();if(totals?.ok&&profileId){const heading=document.createElement('h4');heading.textContent=t('usageTotals');totalsHost.append(heading);for(const [action,label]of [['pdf','accountQuotaPdf'],['ocr','accountQuotaOcr'],['translate','accountQuotaTranslateDay'],['tts','accountQuotaTtsDay'],['dictation','usageDictation'],['shadowing','usageShadowing'],['ai','accountQuotaAiDay']]){const row=document.createElement('p'),v=totals.usage?.[action]||{day:0,month:0};row.textContent=t(label)+': '+(action==='ai'?v.day/60:v.day)+' / '+(action==='ai'?v.month/60:v.month);totalsHost.append(row);}}
+    if(totals?.ok&&totals.gift_budget){const title=document.createElement('h4');title.textContent=t('usageGiftBudget');totalsHost.append(title);for(const [action,budget,label]of [['translate','translate','usageServiceTranslate'],['tts','tts','usageServiceTts'],['ai','ai_minutes','usageServiceAi']]){const row=document.createElement('p'),units=action==='ai'?60:1,limit=totals.gift_budget.limits?.[budget]||0,used=(totals.gift_budget.used?.[action]||0)/units;row.textContent=t(label)+': '+Math.max(0,limit-used)+' / '+limit;totalsHost.append(row);}}
+    const disclaimer=document.querySelector('[data-i18n=accountNoEnforcement]');if(disclaimer)disclaimer.hidden=policy?.ok&&policy.active===true;
     const list=$('accountQuotaList'),gifts=$('accountGiftList');list.replaceChildren();gifts.replaceChildren();
     if(!ready){$('usagePlanStatus').textContent=t(profileId?'accountUnavailable':'accountSignIn');return;}
     const e=status.entitlement,expiry=e.endsAt?new Date(e.endsAt).toLocaleString(currentLang):t('accountNoExpiry');
@@ -553,7 +559,7 @@ function applyMenuPlanBadge() {
     ++usageSettingsRevision;
     $('upgradePlanBadge').textContent=t(accountId?'accountUnknown':'usagePlanFree');
     SETTINGS_KIT.plan.set(accountId?'unknown':'free');
-    $('accountQuotaList').replaceChildren();$('accountGiftList').replaceChildren();
+    $('accountQuotaList').replaceChildren();$('accountGiftList').replaceChildren();$('accountUsageTotals').replaceChildren();$('accountEnforcementStatus').textContent='';
     $('accountStatusMessage').textContent='';
     $('usagePlanStatus').textContent=t(accountId?'accountUnavailable':'accountSignIn');
   } else SETTINGS_KIT.plan.apply();

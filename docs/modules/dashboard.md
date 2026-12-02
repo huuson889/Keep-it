@@ -116,3 +116,7 @@ QA660:204 A/B checks against original656 Account markup/style/geometry at1512/39
 - QA725 HTTP/VM/SQLWASM không thay native unpacked1512/390 sáng-tối+4×; hosted JWT/claim chưa kiểm.
 
 - Badge chân sidebar phải nhận cả tên gói backend `pro/ultra` và alias cũ `keyA/keyB`: gradient/chữ/shadow cùng profile menu, avatar outline/glow sáng-tối giữ nguyên. CSS sửa selector gốc tại dashboard.css; không đổi backend để chữa lỗi hiển thị.
+
+### Quyền thực thi727
+- Settings hiển thị policy active/pending/unavailable và số used+held ngày/thángUTC, budget quà toàn kỳ riêng với catalog. Sync controls theo quyền nhưng vẫn cho tắt preference đang ON; afterLogin chỉ defaults phần gói cho phép, refresh không ép ON.
+- OCR từng trang và đợt vùng cùng trang, PDF exporter giữ chỗ/chốt trước output qua `LHN_QUOTA`; quota denial/network dừng batch không xóa kết quả cũ. Popup/export lifecycle giữ nguyên. AI scoring vẫn ghi chưa triển khai. Nghiệm thu hosted/native còn mở.

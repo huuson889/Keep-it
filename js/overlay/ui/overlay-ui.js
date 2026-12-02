@@ -402,7 +402,7 @@ globalThis.LHN_UNIFIED_OVERLAY = (() => {
       fit();
       const k = sizeKey();
       if (k === 's' && isStudy()) { S.tabLand = S.tab; S.tab = 'view'; speakAbort(); B.setActivity(null); setPlaying(false); closePanel(); lastKey = ''; toast(T('phoneLandscapeIsTheater')); }
-      else if (k !== 's' && S.tabLand) { S.tab = S.tabLand; S.tabLand = null; B.setActivity(S.tab === 'speak' ? 'shadowing' : 'dictation'); useSent(); S.t = SENT[S.si[S.tab]].start; seekMedia(S.t); resetStudy(); lastKey = ''; }
+      else if (k !== 's' && S.tabLand) { const tab = S.tabLand; S.tabLand = null; void setTab(tab); lastKey = ''; }
       useSent();
       const flip = ready && $('#player').classList.contains('card') !== ((S.tab === 'view' && curView() !== 'theater' && !!S.mini[k]) || (isStudy() && !S.showVideo)) ? flipFirst() : null; // video ⇄ thanh: chụp vị trí cũ
       ov.dataset.w = wClass(); ov.dataset.h = k === 's' ? 's' : 'n';
@@ -1407,9 +1407,18 @@ globalThis.LHN_UNIFIED_OVERLAY = (() => {
     })();
 
     // ---------- tabs / study ----------
-    function setTab(t) {
+    let admission=0;
+    LHN_MESSAGING.onMessage.addListener(message=>{if(message?.type==='KEEPIT_AUTH_CHANGED'){++admission;S.tabLand=null;if(isStudy()){setPlaying(false);speakAbort();S.tab='view';B.setActivity(null);useSent();lastKey='';apply();}}});
+    async function admitLesson(tab){
+      if(!['speak','write'].includes(tab))return;
+      if(!STUDY.length)loadStudy();if(!STUDY.length)return;
+      const duration=Math.max(1,Math.ceil(STUDY[STUDY.length-1].end-STUDY[0].start)),source=B.state()?.sourceId||location.href;
+      await LHN_QUOTA.run(tab==='speak'?'shadowing':'dictation',duration,source,async()=>true);
+    }
+    async function setTab(t) {
       if (S.tab === t) return;
       if (sizeKey() === 's' && t !== 'view') { toast(T('rotateToPortraitTo')); return; }
+      const ticket=++admission;try{await admitLesson(t);}catch(error){toast(error.message);return;}if(ticket!==admission||ov.hidden||(sizeKey()==='s'&&t!=='view'))return;
       setPlaying(false); speakAbort();
       S.tab = t; closePanel();
       if (isStudy() && !STUDY.length) loadStudy();
@@ -2695,7 +2704,8 @@ globalThis.LHN_UNIFIED_OVERLAY = (() => {
       lastKey = ''; apply();
       if (panelKind) openPanel(panelKind, null, { ...panelOpt, keep: true });
     }
-    function open(opts = {}) {
+    async function open(opts = {}) {
+      loadStudy();const ticket=++admission;try{await admitLesson(opts.tab);}catch(error){opts={...opts,tab:'view'};toast(error.message);}if(ticket!==admission)return;
       ov.hidden = false;
       S.input = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse';
       S.rot = null; S.sess = Date.now(); S.tabLand = null; S.kb = false;
@@ -2729,6 +2739,7 @@ globalThis.LHN_UNIFIED_OVERLAY = (() => {
       themeOut();
     }
     function close() {
+      ++admission;
       if (ov.hidden) return;
       speakAbort(); clearRec();
       if (saveT) saveStudyNow();

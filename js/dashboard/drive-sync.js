@@ -5,7 +5,7 @@
     const $=id=>document.getElementById(id),modal=$('settingsDriveDemoDialog');
     const t=(key,vars={})=>LHN_LANGUAGES.t(key,vars,document.documentElement.lang);
     let connected=false,email='',busy=false,includeFiles=false,filesTouched=false,status='driveReady',vars={},finishConsent=null,revision=0,progress=null,progressRequest=null,progressSequence=0,auto={enabled:false,mode:'off'},autoBusy=false,autoRequested=null,manualAt=0,autoNoticeAt=0,autoRevision=0;
-    let loginRevision=0,loginCurrent=null;
+    let loginRevision=0,loginCurrent=null,policy={active:false,syncData:true,syncOriginals:true};
     const idleWaiters=[];
     const idle=()=>busy||autoBusy?new Promise(resolve=>idleWaiters.push(resolve)):Promise.resolve();
     const settled=()=>{if(!busy&&!autoBusy)for(const resolve of idleWaiters.splice(0))resolve();};
@@ -33,12 +33,12 @@
       text('settingsDriveAccountName',connected?email:t('settingsDriveDisconnected'));
       text('settingsDriveAccountHelp',t(connected?'driveConnectedHelp':'driveConnectHelp'));
       const label=$('settingsDriveSync').querySelector('span');label.removeAttribute('data-i18n');label.textContent=t(busy?'driveWorking':connected?'driveSyncNow':'driveConnect');
-      $('settingsDriveSync').disabled=busy||autoBusy;$('settingsDriveDisconnect').hidden=!connected;$('settingsDriveDisconnect').disabled=busy||autoBusy;
-      $('settingsDriveAuto').disabled=busy||autoBusy||(!connected&&!auto.enabled);$('settingsDriveAuto').checked=autoRequested===null?auto.enabled===true:autoRequested;
+      $('settingsDriveSync').disabled=busy||autoBusy||(policy.active&&!policy.syncData);$('settingsDriveDisconnect').hidden=!connected;$('settingsDriveDisconnect').disabled=busy||autoBusy;
+      $('settingsDriveAuto').disabled=busy||autoBusy||(!connected&&!auto.enabled)||(policy.active&&!policy.syncData&&!auto.enabled);$('settingsDriveAuto').checked=autoRequested===null?auto.enabled===true:autoRequested;
       const autoHelp=auto.mode==='paused'?t('driveAutoPaused',{reason:t(auto.error==='driveNeedsReview'?'driveAutoReview':LHN_LANGUAGES.MESSAGES.en[auto.error]?auto.error:'driveFailed',{code:auto.error||''})}):t(auto.mode==='running'?'driveAutoRunning':auto.mode==='retry'?'driveAutoRetry':auto.enabled?'driveAutoEnabled':'driveAutoHelp');
       const autoHelpNode=document.querySelector('[data-i18n="driveAutoHelp"], #settingsDriveAutoHelp');
       if(autoHelpNode){autoHelpNode.id='settingsDriveAutoHelp';autoHelpNode.removeAttribute('data-i18n');autoHelpNode.textContent=autoHelp;}
-      $('settingsDriveFiles').disabled=busy||autoBusy;$('settingsDriveFiles').checked=includeFiles;
+      $('settingsDriveFiles').disabled=busy||autoBusy||(policy.active&&!policy.syncOriginals&&!includeFiles);$('settingsDriveFiles').checked=includeFiles;
       const track=$('settingsDriveProgress'),fill=$('settingsDriveProgressFill');
       track.hidden=!progress;track.classList.toggle('is-indeterminate',!!progress&&!progress.total);
       if(progress){
@@ -73,13 +73,14 @@
       if(busy||autoBusy)return;
       const stamp=++revision;
       try{
+        const rights=await send('KEEPIT_POLICY_STATUS');if(stamp!==revision)return;policy=rights;
         const result=await send('KEEPIT_AUTH_DRIVE_STATUS');if(stamp!==revision)return;
         connected=!!result.connected;email=result.email||'';
         const autoStamp=autoRevision,automatic=await send('KEEPIT_DRIVE_AUTO_STATUS');if(stamp!==revision)return;if(autoStamp===autoRevision)auto={enabled:false,mode:'off',...automatic};
         if(connected&&['driveReady','scope-signed-out'].includes(status)){status='driveConnectedHelp';vars={};}
         if(!connected&&!busy){status=Object.hasOwn(LHN_LANGUAGES.MESSAGES.en,result.reason)?result.reason:'driveReady';vars={};}
         render();
-      }catch(e){if(stamp===revision&&!busy)error(e);}
+      }catch(e){if(stamp===revision&&!busy){policy={active:true,syncData:false,syncOriginals:false};error(e);}}
     }
     function consent(title,paragraphs,accept){
       if(finishConsent)finishConsent(false);
@@ -144,15 +145,16 @@
       autoRevision++;
     }
     async function afterLogin(profileId){
+      let rights;try{rights=await send('KEEPIT_POLICY_STATUS');if(typeof rights.active!=='boolean')throw {code:'usageUnavailable'};}catch(e){error(e);return;}policy=rights;if(rights.active&&!rights.syncData){render();return;}
       const ticket=++loginRevision,current=()=>ticket===loginRevision&&hooks.profile?.()?.id===profileId;
       await idle();if(!current())return;
       const previous=includeFiles;let saved=false;
-      loginCurrent=current;revision++;filesTouched=true;includeFiles=true;autoRequested=true;autoBusy=true;render();
+      loginCurrent=current;revision++;filesTouched=true;includeFiles=rights.syncOriginals===true;autoRequested=true;autoBusy=true;render();
       try{
         // Same stop/drain -> originals preference -> initial transfer -> enable path
         // as the existing controls. Only explicit verified sign-in requests this.
         await setAutomatic(false,true);if(!current())return;
-        await browser.storage.local.set({keepitDriveIncludeFiles:true});saved=true;if(!current())return;
+        await browser.storage.local.set({keepitDriveIncludeFiles:includeFiles});saved=true;if(!current())return;
         const access=await send('KEEPIT_AUTH_DRIVE_STATUS');if(!current())return;
         if(!access.connected)throw Object.assign(new Error('driveExpired'),{code:access.reason||'driveExpired'});
         connected=true;email=access.email||'';
@@ -186,6 +188,7 @@
       const previous=includeFiles,resume=auto.enabled===true;let saved=false;
       filesTouched=true;includeFiles=$('settingsDriveFiles').checked;revision++;autoBusy=true;autoRequested=resume?true:null;render();
       try{
+        if(includeFiles){const rights=await send('KEEPIT_POLICY_STATUS');policy=rights;if(rights.active&&!rights.syncOriginals)throw {code:'usageSyncOriginals'};}
         // Fence old scheduled/in-flight work before changing its originals preference.
         if(resume)await setAutomatic(false,true);
         await browser.storage.local.set({keepitDriveIncludeFiles:includeFiles});saved=true;

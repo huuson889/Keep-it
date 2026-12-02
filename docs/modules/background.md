@@ -17,6 +17,7 @@ Background điều phối runtime messages, annotations, usage, TTS, cache, YouT
 | `js/background/sync-batch.js`, `sync-scope.js` | `KeepitSyncBatch`, `KeepitSyncScope` | [Snapshot/offer/ACK](../sync-batch.md) và [unbound scope/CAS/context](../sync-scope.md). |
 | `js/background/storage-data.js` | `LHN_STORAGE_DATA` | Intent/replay học/yêu thích; [contract](storage-data.md). |
 | `js/background/document-lifecycle.js`, `js/dashboard/documents-store.js` | Lifecycle coordinator | Cross-DB saga local/incoming683, DB6 protocol fence; [library](../sync-library.md). |
+| `js/background/entitlements.js` | `LHN_ENTITLEMENTS.create` | Policy readiness, sync rights, frame/session-fenced local holds and online proxy. [Deployment](../supabase/USAGE_ENFORCEMENT.md). |
 | `js/background/usage-limits.js` | `LHN_USAGE_LIMITS.create` | Account RPC catalog/cache/session fences/explicit gift claim; no usage enforcement. |
 | `js/ask-ai/service.js` | `handleAskAIMessage` | AI message dispatch. |
 
@@ -30,7 +31,7 @@ Background điều phối runtime messages, annotations, usage, TTS, cache, YouT
 
 ## 4. Hợp đồng và quy tắc cần giữ
 
-- Account725: `USAGE_STATUS`/`ACCOUNT_REFRESH` chỉ Home/Dashboard cùng extension; `ACCOUNT_CLAIM_GIFT` chỉ Dashboard. Auth giữ bearer trong credential IDB, fixed RPC `keepit_v1_account` và `keepit_v1_claim_gift`, POST omit/no-store/no-redirect/15s, mapping lỗi có allowlist. Không mở RPC tùy ý hay truyền credentials ra UI.
+- Catalog725: `USAGE_STATUS`/`ACCOUNT_REFRESH` chỉ Home/Dashboard cùng extension; `ACCOUNT_CLAIM_GIFT` chỉ Dashboard. Auth giữ bearer trong credential IDB, fixed RPC `keepit_v1_account` và `keepit_v1_claim_gift`, POST omit/no-store/no-redirect/15s, mapping lỗi có allowlist. Không mở RPC tùy ý hay truyền credentials ra UI.
 - `usage-limits` đọc 10 quota, sync flags, source/expiry/pending gift và block từ SQL001–003 hiện có. Kiểm schema/server-relative expiry; cache chỉ RAM30s và phân account/session epoch. Logout/switch/late reply không phục hồi quyền cũ. Unknown khi lỗi, không suy thành Free cho signed-in. Consume translate/googleTts vẫn cho phép và trả `quotaEnforced:false`; local key prototype không còn cấp quyền. Không sửa sync gating, toggle/defaults hay usage server.
 
 - Lifecycle sender exact bundled Dashboard/Documents + extensionID, không content. Shared WebLock/transaction pending guard; journal prepare→annotations→finish/replay, không atomic xuyên DB. Child ownership marker riêng; chặn sửa/restore/purge child dưới parenttrash. Undo TTL6s, timer best-effort+lazy cleanup. Thiếu WebLocks thì cross-DB fail closed.
@@ -46,3 +47,8 @@ Background điều phối runtime messages, annotations, usage, TTS, cache, YouT
 681: production-module HTTP tests với real IDB/WebLocks/replica/iframe/reload, API/auth/storage mocks; kết quả tại PROJECT/release-validation. Hồi quy batch/scope/storage/outbox/lifecycle/viewer chạy riêng.
 
 Lịch sử Auth665–673 VM/mock và router11listeners nằm PROJECT/changelog, không là native acceptance. Chưa native Google/MV3 termination/Firefox/quota/latency/ảnh1512/390/crop4×/Drive. Cần QA unpacked cho login/callback/OS placement/restart, highlight/TTS/Dashboard/AI; không dùng HTTP/mock chứng minh UI hoặc tốc độ thật.
+
+### Chính sách thực thi727
+- `KeepitEntitlements` là tầng quyền riêng với catalog reader: policy anonymous chỉ chứa readiness, dữ liệu riêng vẫn authenticated. MissingRPC PGRST202/inactive giữ rollout cũ, network/invalid không suy thành inactive. Active yêu cầu verified login/quota từ server, không local allowance.
+- Manual/auto Drive kiểm quyền trước prepare/run/download/merge/upload, giữ config và dữ liệu; foreground có thể resume một config đã enabled bị pause do gói sau khi quyền hợp lệ lại, không bật OFF. `USAGE_CONSUME` chỉ là compatibility cũ, các entrypoint mới không dựa vào allowed của nó.
+- Dịch/TTS online qua fixed Edge proxy, Edge đo/chốt qua service-only SQL; local OCR/PDF/lesson reserve/settle ràng session+sender. AI scoring chưa có endpoint, không trừ nhầm HỏiAI/speech recognition. Rollout SQL004 mặc định tắt; cần deployment mới, không sửa2EdgeDrive.

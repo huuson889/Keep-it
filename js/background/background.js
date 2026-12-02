@@ -1,8 +1,10 @@
 if (typeof importScripts === "function") {
-  importScripts("/js/core/browser-polyfill.js", "/js/core/messaging.js", "/js/core/error-logger.js", "/js/core/defaults.js", "/js/core/config.js", "/js/core/settings.js", "/js/core/cache.js", "/js/translate/translate.js", "/js/background/usage-limits.js", "/js/core/local-outbox.js", "/js/background/storage-data.js", "/js/background/annotations.js", "/js/dashboard/documents-store.js", "/js/background/document-lifecycle.js", "/js/ask-ai/providers.js", "/js/ask-ai/prompt-format.js", "/js/ask-ai/service.js", "/js/shared/selection-toolbar.js", "/js/word-class/core.js", "/js/background/auth.js", "/js/background/sync-scope.js", "/js/core/sync-payload.js", "/js/background/sync-batch.js", "/js/core/sync-merge.js", "/js/background/sync-inbox.js", "/js/core/sync-native.js", "/js/background/sync-sources.js", "/js/background/sync-library.js", "/js/background/drive-sync.js", "/js/background/drive-auto-sync.js");
+  importScripts("/js/core/browser-polyfill.js", "/js/core/messaging.js", "/js/core/error-logger.js", "/js/core/defaults.js", "/js/core/config.js", "/js/core/settings.js", "/js/core/cache.js", "/js/translate/translate.js", "/js/background/usage-limits.js", "/js/background/entitlements.js", "/js/core/local-outbox.js", "/js/background/storage-data.js", "/js/background/annotations.js", "/js/dashboard/documents-store.js", "/js/background/document-lifecycle.js", "/js/ask-ai/providers.js", "/js/ask-ai/prompt-format.js", "/js/ask-ai/service.js", "/js/shared/selection-toolbar.js", "/js/word-class/core.js", "/js/background/auth.js", "/js/background/sync-scope.js", "/js/core/sync-payload.js", "/js/background/sync-batch.js", "/js/core/sync-merge.js", "/js/background/sync-inbox.js", "/js/core/sync-native.js", "/js/background/sync-sources.js", "/js/background/sync-library.js", "/js/background/drive-sync.js", "/js/background/drive-auto-sync.js");
 }
 const CONFIG = globalThis.LHN_CONFIG;
 const USAGE_LIMITS = globalThis.LHN_USAGE_LIMITS.create({ browser });
+globalThis.KeepitAccount=USAGE_LIMITS;
+const ENTITLEMENTS=globalThis.KeepitEntitlements=globalThis.LHN_ENTITLEMENTS.create({browser});
 const KEEPIT_ACTION = browser.action || browser.browserAction;
 function isPdfTabUrl(value, depth = 0) {
   try {
@@ -211,6 +213,8 @@ async function fetchTtsAudio(message) {
       if (cached?.size) return { audioBase64: arrayBufferToBase64(await cached.arrayBuffer()), cached: true };
     } catch (error) { console.warn("TTS cache read failed; requesting fresh audio", error); }
 
+    const proxied=await ENTITLEMENTS.online('tts',text,language);
+    if(proxied){const bytes=Uint8Array.from(atob(proxied.audioBase64),c=>c.charCodeAt(0));const audio=new Blob([bytes],{type:'audio/mpeg'});try{await LHN_CACHE.cacheTtsAudio(key,audio);}catch{}return proxied;}
     const usage = await USAGE_LIMITS.consume("googleTts");
     if (!usage.allowed) throw new Error("Google TTS daily usage limit reached");
 
@@ -427,6 +431,11 @@ LHN_MESSAGING.onMessage.addListener(async (message, sender) => {
   if (message.type === "KEEPIT_DOCUMENT_LIFECYCLE") return LHN_DOCUMENT_LIFECYCLE.handle(message, sender);
   if (message.type === "LHN_ERROR_LOG") return globalThis.LHN_ERROR_LOGGER?.append(message.entry);
   if (typeof message.type === "string" && message.type.startsWith("WORD_CLASS_")) return wordClassMessage(message);
+  if(['KEEPIT_QUOTA_RESERVE','KEEPIT_QUOTA_COMMIT','KEEPIT_QUOTA_CANCEL','KEEPIT_POLICY_STATUS','KEEPIT_USAGE_STATUS'].includes(message.type))return ENTITLEMENTS.handle(message,sender);
+  if(message.type==='KEEPIT_ONLINE_TRANSLATE'){
+    const p=await ENTITLEMENTS.policy();if(!p.active)return {active:false};
+    const result=await LHN_TRANSLATE.translateBilingual(String(message.text||''),String(message.targetLang||'en'));return {active:true,...result};
+  }
   if (message.type === "DETECT_READ_LANGUAGE") return LHN_TRANSLATE.detectReadLanguageRemote(message.text);
   if (message.type === "BILINGUAL_TRANSLATE") { const targetLang = String(message.targetLang || "").trim(); return LHN_TRANSLATE.translateBilingual(String(message.text || ""), /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(targetLang) ? targetLang : "en"); }
   if (message.type === "BILINGUAL_CLEAR_CACHE") return LHN_CACHE.clearBilingualTranslationCache();

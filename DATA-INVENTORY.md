@@ -44,3 +44,8 @@ Keepit bar preferences (hidden, compact, back-to-top, gesture switches, sites wh
 ## 4. Firefox manifest declaration
 
 `browser_specific_settings.gecko.data_collection_permissions.required = ["websiteContent", "browsingActivity"]` — no `optional` (would need new consent code). Source: rows 1–9 above.
+
+## Policy004 usage accounting
+- Private Supabase `keepit_admin.usage_jobs`: account/request UUID, action, amount, SHA256 fingerprint, entitlement ID, UTCday/month, state/lease timestamps. No local document body for PDF/OCR/lesson admission.
+- Trusted Edge online processing receives translation/TTS text and language; measures Unicode characters. Successful translated output/audio may be stored service-role-only for replay; replay24h, opportunistic/operator cleanup, metadata retained for quotas.
+- Extension RAM keeps local ticket sender/account/session and recent online request ID/content-hash mapping. No local counter is authority, no service-role secret or raw bearer in messaging/storage.local. Policy active requires login and connectivity for new metered actions; inactive rollout is explicit.

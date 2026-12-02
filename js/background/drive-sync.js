@@ -142,6 +142,7 @@
   async function prepare(includeFiles,progress){
     step('access',{includeFiles:includeFiles===true});
     if(typeof includeFiles!=='boolean')fail('driveFormat','input.files');
+    await globalThis.KeepitEntitlements?.sync(includeFiles);
     progress('checking');
     const access=await LHN_AUTH.driveAccess(),state=await KeepitSyncScope.inspect();
     await dataset([],state,access); // Reject another local owner before querying their Drive namespace.
@@ -158,6 +159,7 @@
     const plan=proposal;proposal=null;
     if(!plan||plan.nonce!==nonce||plan.expires<=Date.now()||(plan.requiresConsent&&confirmed!==true))fail('driveConsent');
     step('access',{includeFiles:plan.includeFiles});
+    await globalThis.KeepitEntitlements?.sync(plan.includeFiles);
     const access=plan.access;alive(access);progress('checking');
     const state=await KeepitSyncScope.inspect(),rows=await listing(access),id=await dataset(rows,state,access);
     if(id!==plan.datasetId)fail('driveConsent');
@@ -176,6 +178,7 @@
       for(const row of wanted){
         for(const key of ['envelopeSchema','packetSchema','events','binaries','requires','accountMatches','datasetMatches','epochMatches','packetMatches'])delete diagnostic[key];
         step('downloading',{row:unique.indexOf(row)+1});
+        await globalThis.KeepitEntitlements?.sync(plan.includeFiles);
         const blob=await request(access,API+'files/'+encodeURIComponent(row.id)+'?alt=media',{},true),out=await decode(blob,row,access,id),entry=checkpoint(row,out,plan.includeFiles);
         entries.push({...entry,events:out.packet.events.map(e=>e.opId),packetId:out.packet.packetId});downloaded.set(entry.hash,{row,out});step('decoding',{downloaded:downloaded.size});progress('downloading',downloaded.size,wanted.length);
       }
@@ -186,6 +189,7 @@
       alive(access);
       if(plan.binding){step('binding');await KeepitSyncScope.confirmBinding(plan.binding);context=await KeepitSyncScope.capture();library=await KeepitSyncLibrary.open(context);}
       step(packets.length?'receiving':'exporting');progress(packets.length?'merging':'preparing',0,packets.length);
+      await globalThis.KeepitEntitlements?.sync(plan.includeFiles);
       const all=await library.exchange(packets,context);alive(access);
       try { const review=globalThis.LHN_ERROR_LOGGER?.summarizeReview?.(all); if(review)diagnostic.review=review; } catch { /* Optional diagnostics never alter the transfer or merge result. */ }
       if(packets.length){
@@ -200,6 +204,7 @@
         const metadata={name:'keepit-'+out.packet.packetId+'.bin',parents:['appDataFolder'],appProperties:{keepitManual:'1',accountId:access.accountId,datasetId:id,packetId:out.packet.packetId,contentHash:hash}};
         const body=new Blob(['--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',JSON.stringify(metadata),'\r\n--'+boundary+'\r\nContent-Type: application/octet-stream\r\n\r\n',blob,'\r\n--'+boundary+'--\r\n']);
         alive(access);await KeepitSyncScope.validate(context);
+        await globalThis.KeepitEntitlements?.sync(plan.includeFiles);
         const created=await request(access,UPLOAD,{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body});
         if(typeof created?.id!=='string'||!created.id)fail('driveFormat','upload.response');uploaded=true;
         step('checkpoint');

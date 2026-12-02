@@ -13,6 +13,7 @@
   async function clear(){await browser.alarms.clear(DUE);await browser.alarms.clear(POLL);}
   async function arm(state){await browser.alarms.create(POLL,{periodInMinutes:PERIOD/60000});if(state.nextAt)await browser.alarms.create(DUE,{when:Math.max(Date.now()+1000,state.nextAt)});else await browser.alarms.clear(DUE);}
   async function eligibility(config,includeFiles){
+    await globalThis.KeepitEntitlements?.sync(includeFiles);
     const access=await LHN_AUTH.driveAccess(),scope=await KeepitSyncScope.inspect();
     if(scope.status!=='bound')fail(scope.status==='account-mismatch'?'scope-account-mismatch':scope.status==='signed-out'?'scope-signed-out':'driveConsent');
     if(access.accountId!==scope.accountId)fail('driveAccount');
@@ -47,6 +48,15 @@
     });
   }
   async function foreground(){
+    // A grant upgrade may resume an already-enabled preference, never enable an OFF switch.
+    const paused=await read();
+    if(valid(paused.config)&&paused.state.mode==='paused'&&['usageSyncData','usageSyncOriginals','usageSignIn'].includes(paused.state.error)){
+      const stamp=generation;
+      try{await eligibility(paused.config,paused.includeFiles);}catch{return;}
+      await serial(async()=>{const latest=await read();if(stamp!==generation||!valid(latest.config)||latest.state.mode!=='paused'||JSON.stringify(latest.config)!==JSON.stringify(paused.config))return;
+        const next={...latest.state,mode:'scheduled',error:null,nextAt:Date.now()+1000};await save(next);await arm(next);
+      });
+    }
     const ready=await serial(async()=>{
       const {config,state}=await read(),now=Date.now();
       if(!valid(config)||state.mode!=='scheduled'||state.dirtyAt||!state.completedAt||flight||now-Math.max(state.completedAt,state.lastAttemptAt)<FOREGROUND)return false;
@@ -94,7 +104,7 @@
         if(result.ok){
           const review=!!(result.conflicts||result.blocked);
           next={...state,mode:review?'paused':'scheduled',error:review?'driveNeedsReview':null,failures:0,completedAt:result.completedAt,waiting:result.waiting||0,lastUploadAt:result.uploaded?now:state.lastUploadAt,dirtyAt:more?now:0,nextAt:review?0:more?Math.max(now+QUIET,(result.uploaded?now:state.lastUploadAt)+UPLOAD_GAP):now+PERIOD};
-        }else if(['driveNetwork','driveRate','driveBusy'].includes(result.error)){
+        }else if(['driveNetwork','driveRate','driveBusy','usageUnavailable'].includes(result.error)){
           const failures=result.error==='driveBusy'?state.failures:Math.min(state.failures+1,10);
           const delay=result.error==='driveBusy'?60000:Math.min(3600000,60000*2**Math.min(failures-1,6));
           next={...state,mode:'retry',error:result.error,failures,nextAt:now+delay};

@@ -88,3 +88,5 @@ Tên file là đường dẫn từ gốc repo. "(nền)" = chạy trong service 
 
 
 OCR clean rebuild: xem mục OCR của `docs/documents.md`, `js/dashboard/ocr-controller.mjs`, `ocr-localize.mjs`, `ocr-controls.mjs`, `documents-sheets.mjs`, `css/dashboard/ocr-demo.css`, `documents-responsive.css` và host getter ở `documents.js`.
+
+- [Quyền/hạn mức server và rollout004](supabase/USAGE_ENFORCEMENT.md): activation/rollback, guest/offline, quota UTC, scope/local-client limits, AI scoring chưa triển khai và kiểm thử.

@@ -494,6 +494,29 @@
     } catch (error) { if (error.authCode) throw error;throw fail('accountUnavailable'); }
     finally { clearTimeout(timer); }
   }
+  // Fixed usage routes only. Tokens and service payloads stay in the background.
+  async function quotaRequest(operation, payload={}) {
+    const routes={policy:'keepit_v1_policy',reserve:'keepit_v1_usage_reserve',settle:'keepit_v1_usage_settle',usage:'keepit_v1_usage_status'};
+    if(!Object.hasOwn(routes,operation)&&operation!=='online')throw fail('authForbidden');
+    const stamp=identityEpoch;
+    if(operation!=='policy')await status();
+    const who=await localIdentity();
+    if(operation!=='policy'&&!who)throw fail('usageSignIn');
+    const session=who?await read():null;
+    if(who&&!isIdentityCurrent(who))throw fail('authCancelled');
+    const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),25000);
+    try{
+      const response=await fetch(BASE+(operation==='online'?'/functions/v1/keepit-usage':'/rest/v1/rpc/'+routes[operation]),{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',signal:abort.signal,headers:{apikey:KEY,'Content-Type':'application/json',Authorization:'Bearer '+(session?.access||KEY)},body:JSON.stringify(payload)});
+      const data=await response.json().catch(()=>null);
+      if(who?!isIdentityCurrent(who):stamp!==identityEpoch)throw fail('authCancelled');
+      if(!response.ok){
+        if(operation==='policy'&&data?.code==='PGRST202')return {identity:who,data:{version:0,active:false}};
+        const errors={usage_not_ready:'usageNotReady',usage_daily_limit:'usageQuotaDaily',usage_monthly_limit:'usageMonthlyLimit',usage_gift_limit:'usageGiftLimit',usage_lesson_length:'usageLessonLength',usage_expired:'usageExpired',usage_in_progress:'usageBusy',usage_idempotency:'usageInvalid',usage_invalid:'usageInvalid',usage_already_completed:'usageExpired',usage_provider:'usageProvider',verified_login_required:'usageSignIn'};
+        throw fail(errors[data?.error||data?.message]||'usageUnavailable');
+      }
+      return {identity:who,data};
+    }catch(error){if(error.authCode)throw error;throw fail('usageUnavailable');}finally{clearTimeout(timer);}
+  }
   // Background-only identity view. Never returns credentials or performs network refresh.
   async function localIdentity() {
     const pending = writeQueue, stamp = identityEpoch;
@@ -677,5 +700,5 @@
       return { ok:true, ...value };
     } catch (error) { return { ok:false, error:error.authCode || 'authFailed', ...(error.authCode === 'authRedirect' ? { redirect:browser.identity.getRedirectURL() } : {}) }; }
   }
-  globalThis.LHN_AUTH = Object.freeze({ handle, accountRequest, accountIdentity:async()=>{await status();return localIdentity();}, localIdentity, isIdentityCurrent, driveAccess, isDriveCurrent, forgetDrive });
+  globalThis.LHN_AUTH = Object.freeze({ handle, accountRequest, quotaRequest, accountIdentity:async()=>{await status();return localIdentity();}, localIdentity, isIdentityCurrent, driveAccess, isDriveCurrent, forgetDrive });
 })();
