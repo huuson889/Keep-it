@@ -1,9 +1,10 @@
-// Account catalog reader. Quota enforcement/usage accounting are NOT enabled by this rollout.
+// Shared account display cache. Execution quotas and fresh sync authorization live in entitlements.js.
 (() => {
   const QUOTAS = ['pdf_day','ocr_pages_day','translate_day','translate_month','tts_day','tts_month','lessons_day','lesson_max_minutes','ai_minutes_day','ai_minutes_month'];
   const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
   function create({browser, auth = () => globalThis.LHN_AUTH, now = () => Date.now()}) {
-    let cached = null, flight = null;
+    let cached = null, flight = null, failed = null;
+    const DISPLAY_TTL=300000,RETRY_TTL=60000;
     const claims = new Map();
     const empty = (state,error=null) => ({state,planId:state==='guest'?'free':'unknown',accountId:null,entitlement:null,pendingGifts:[],giftBlock:null,error,quotaEnforced:false,trialActive:false,dailyLimit:null,usage:{translate:0,googleTts:0},keyActive:false});
     function parse(data) {
@@ -19,17 +20,19 @@
       return {server,giftBlock:blocks[data.gift_block]||null,entitlement:{plan:e.plan,source:e.source,startsAt:e.starts_at,endsAt:e.ends_at,syncData:e.sync_data,syncOriginals:e.sync_originals,quotas:Object.fromEntries(QUOTAS.map(k=>[k,e.quotas[k]]))},gifts};
     }
     function view(value) {
-      const elapsed=now()-value.fetched,server=value.server+elapsed;
-      return {...empty('ready'),accountId:value.identity.accountId,planId:value.entitlement.plan.toLowerCase(),entitlement:structuredClone(value.entitlement),pendingGifts:value.gifts.filter(g=>Date.parse(g.claimBy)>server).map(g=>({...g})),giftBlock:value.giftBlock,fetchedAt:value.fetched,serverTime:new Date(server).toISOString(),trialActive:value.entitlement.source==='trial'};
+      const elapsed=Math.max(0,now()-value.fetched),server=value.server+elapsed;
+      const refreshAfterMs=Math.max(0,Math.min(DISPLAY_TTL-elapsed,value.entitlement.endsAt?Date.parse(value.entitlement.endsAt)-server:DISPLAY_TTL));
+      return {...empty('ready'),accountId:value.identity.accountId,planId:value.entitlement.plan.toLowerCase(),entitlement:structuredClone(value.entitlement),pendingGifts:value.gifts.filter(g=>Date.parse(g.claimBy)>server).map(g=>({...g})),giftBlock:value.giftBlock,refreshAfterMs,fetchedAt:value.fetched,serverTime:new Date(server).toISOString(),trialActive:value.entitlement.source==='trial'};
     }
     function valid(value,who) {return value&&auth().isIdentityCurrent(value.identity)&&value.identity.accountId===who.accountId&&value.identity.sessionEpoch===who.sessionEpoch;}
     async function status(force=false) {
       const api=auth();
       let who;
       try {who=await (api.accountIdentity?api.accountIdentity():api.localIdentity());}catch {return empty('unavailable','accountUnavailable');}
-      if (!who){cached=null;return empty('guest');}
+      if (!who){cached=null;failed=null;return empty('guest');}
       if (cached&&!valid(cached,who)) cached=null;
-      if (!force&&valid(cached,who)&&now()-cached.fetched>=0&&now()-cached.fetched<30000&&(!cached.entitlement.endsAt||Date.parse(cached.entitlement.endsAt)>cached.server+now()-cached.fetched))return view(cached);
+      if (!force&&valid(cached,who)&&now()-cached.fetched>=0&&now()-cached.fetched<DISPLAY_TTL&&(!cached.entitlement.endsAt||Date.parse(cached.entitlement.endsAt)>cached.server+now()-cached.fetched))return view(cached);
+      if(!force&&valid(failed,who)&&now()>=failed.at&&now()<failed.until)return {...empty('unavailable','accountUnavailable'),accountId:who.accountId,refreshAfterMs:failed.until-now()};
       if (flight&&valid(flight,who))return flight.promise;
       const holder={identity:who,promise:null};
       holder.promise=(async()=>{
@@ -37,8 +40,8 @@
           const result=await api.accountRequest('account');
           if (!api.isIdentityCurrent(who)||!api.isIdentityCurrent(result.identity)||result.identity.accountId!==who.accountId) return empty('unavailable','authCancelled');
           const parsed=parse(result.data),value={...parsed,identity:result.identity,fetched:now()};
-          cached=value;return view(value);
-        } catch {if(api.isIdentityCurrent(who))cached=null;return {...empty('unavailable','accountUnavailable'),accountId:api.isIdentityCurrent(who)?who.accountId:null};}
+          cached=value;failed=null;return view(value);
+        } catch {if(api.isIdentityCurrent(who)){cached=null;failed={identity:who,at:now(),until:now()+RETRY_TTL};}return {...empty('unavailable','accountUnavailable'),accountId:api.isIdentityCurrent(who)?who.accountId:null,refreshAfterMs:RETRY_TTL};}
         finally {if(flight===holder)flight=null;}
       })();
       flight=holder;return holder.promise;

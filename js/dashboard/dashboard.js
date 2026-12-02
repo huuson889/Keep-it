@@ -378,14 +378,35 @@ function renderSettingsExtras() {
   globalThis.LHN_SETTINGS_PREVIEWS?.sync();
   SETTINGS_KIT.reset.sync();
 }
-let usageSettingsRevision=0;
-async function refreshUsageLimitSettings(force=false) {
+let usageSettingsRevision=0,usageSettingsFlight=null,usageSettingsTimer=null,usageScheduleSnapshot=null;
+function accountPageVisible(){return document.visibilityState==='visible'&&navigator.onLine!==false&&demoProfile;}
+function accountSurfaceVisible(){return accountPageVisible()&&($('dashboardSettingsDialog')?.open||!$('profileMenu')?.hidden);}
+function scheduleAccountRefresh(status){
+  clearTimeout(usageSettingsTimer);usageSettingsTimer=null;
+  if(status)usageScheduleSnapshot={status,at:Date.now()};
+  if(!accountPageVisible())return;
+  const snapshot=usageScheduleSnapshot,elapsed=snapshot?Math.max(0,Date.now()-snapshot.at):0;
+  status=snapshot?.status;
+  let delay=null;
+  if(accountSurfaceVisible())delay=(Number.isFinite(status?.refreshAfterMs)?status.refreshAfterMs:300000)-elapsed;
+  else if(status?.state==='ready'&&status.entitlement?.endsAt)delay=Date.parse(status.entitlement.endsAt)-Date.parse(status.serverTime)-elapsed;
+  if(!Number.isFinite(delay))return;
+  usageSettingsTimer=setTimeout(()=>{usageSettingsTimer=null;if(accountPageVisible())void refreshUsageLimitSettings();},Math.max(1000,Math.min(2147483647,delay)));
+}
+function refreshUsageLimitSettings(force=false){
+  const includeUsage=document.visibilityState==='visible'&&$('dashboardSettingsDialog')?.open&&document.querySelector('[data-settings-panel="upgrade"]')?.hidden===false;
+  if(usageSettingsFlight){const flight=usageSettingsFlight;if(flight.accountId!==(demoProfile?.id||null)||(force&&!flight.force)||(includeUsage&&!flight.includeUsage))return flight.promise.then(()=>refreshUsageLimitSettings(force));return flight.promise;}
+  const holder={force,includeUsage,accountId:demoProfile?.id||null,promise:null};
+  holder.promise=loadUsageLimitSettings(force,includeUsage).finally(()=>{if(usageSettingsFlight===holder)usageSettingsFlight=null;});usageSettingsFlight=holder;return holder.promise;
+}
+async function loadUsageLimitSettings(force,includeUsage) {
   const revision=++usageSettingsRevision,profileId=demoProfile?.id||null;
   try {
     const status=await LHN_MESSAGING.sendMessage({type:force?'ACCOUNT_REFRESH':'USAGE_STATUS'});
-    const policy=await LHN_MESSAGING.sendMessage({type:'KEEPIT_POLICY_STATUS'}).catch(()=>({ok:false}));
-    const totals=policy?.ok&&policy.active?await LHN_MESSAGING.sendMessage({type:'KEEPIT_USAGE_STATUS'}).catch(()=>null):null;
+    const policy=await LHN_MESSAGING.sendMessage({type:'KEEPIT_POLICY_STATUS',force}).catch(()=>({ok:false}));
+    const totals=includeUsage&&policy?.ok&&policy.active?await LHN_MESSAGING.sendMessage({type:'KEEPIT_USAGE_STATUS'}).catch(()=>null):null;
     if(revision!==usageSettingsRevision||profileId!==(demoProfile?.id||null))return;
+    scheduleAccountRefresh(status);
     const ready=status?.state==='ready'&&status.accountId===profileId&&!!profileId;
     const plan=ready?status.planId:profileId?'unknown':'free';
     SETTINGS_KIT.plan.set(plan);
@@ -394,7 +415,7 @@ async function refreshUsageLimitSettings(force=false) {
     $('upgradePlanBadge').textContent=t(({pro:'usagePlanKeyA',ultra:'usagePlanKeyB',free:'usagePlanFree'})[plan]||'accountUnavailable');
     $('accountRefresh').disabled=!profileId;
     $('accountEnforcementStatus').textContent=t(policy?.ok?(policy.active?'usagePolicyActive':'usagePolicyPending'):'usageUnavailable');
-    const totalsHost=$('accountUsageTotals');totalsHost.replaceChildren();if(totals?.ok&&profileId){const heading=document.createElement('h4');heading.textContent=t('usageTotals');totalsHost.append(heading);for(const [action,label]of [['pdf','accountQuotaPdf'],['ocr','accountQuotaOcr'],['translate','accountQuotaTranslateDay'],['tts','accountQuotaTtsDay'],['dictation','usageDictation'],['shadowing','usageShadowing'],['ai','accountQuotaAiDay']]){const row=document.createElement('p'),v=totals.usage?.[action]||{day:0,month:0};row.textContent=t(label)+': '+(action==='ai'?v.day/60:v.day)+' / '+(action==='ai'?v.month/60:v.month);totalsHost.append(row);}}
+    const totalsHost=$('accountUsageTotals');if(includeUsage)totalsHost.replaceChildren();if(totals?.ok&&profileId){const heading=document.createElement('h4');heading.textContent=t('usageTotals');totalsHost.append(heading);for(const [action,label]of [['pdf','accountQuotaPdf'],['ocr','accountQuotaOcr'],['translate','accountQuotaTranslateDay'],['tts','accountQuotaTtsDay'],['dictation','usageDictation'],['shadowing','usageShadowing'],['ai','accountQuotaAiDay']]){const row=document.createElement('p'),v=totals.usage?.[action]||{day:0,month:0};row.textContent=t(label)+': '+(action==='ai'?v.day/60:v.day)+' / '+(action==='ai'?v.month/60:v.month);totalsHost.append(row);}}
     if(totals?.ok&&totals.gift_budget){const title=document.createElement('h4');title.textContent=t('usageGiftBudget');totalsHost.append(title);for(const [action,budget,label]of [['translate','translate','usageServiceTranslate'],['tts','tts','usageServiceTts'],['ai','ai_minutes','usageServiceAi']]){const row=document.createElement('p'),units=action==='ai'?60:1,limit=totals.gift_budget.limits?.[budget]||0,used=(totals.gift_budget.used?.[action]||0)/units;row.textContent=t(label)+': '+Math.max(0,limit-used)+' / '+limit;totalsHost.append(row);}}
     const disclaimer=document.querySelector('[data-i18n=accountNoEnforcement]');if(disclaimer)disclaimer.hidden=policy?.ok&&policy.active===true;
     const list=$('accountQuotaList'),gifts=$('accountGiftList');list.replaceChildren();gifts.replaceChildren();
@@ -406,7 +427,7 @@ async function refreshUsageLimitSettings(force=false) {
     for(const [key,label]of [['syncData','accountSyncData'],['syncOriginals','accountSyncOriginals']]){const row=document.createElement('div');row.className='settings-account-row';const name=document.createElement('span'),value=document.createElement('strong');name.textContent=t(label);value.textContent=t(e[key]?'accountAllowed':'accountNotAllowed');row.append(name,value);list.append(row);}
     if(!status.pendingGifts.length){const text=document.createElement('p');text.textContent=t('accountNoGifts');gifts.append(text);}
     for(const gift of status.pendingGifts){const row=document.createElement('div');row.className='settings-account-row';const copy=document.createElement('span'),name=document.createElement('strong'),detail=document.createElement('small'),claim=document.createElement('button');name.textContent=gift.name;detail.textContent=t('accountGiftInfo',{days:gift.days,date:new Date(gift.claimBy).toLocaleString(currentLang)});copy.append(name,detail);claim.type='button';claim.className='settings-action-button settings-account-primary';claim.textContent=t('accountClaimGift');claim.disabled=!!status.giftBlock;if(status.giftBlock)detail.textContent+=' · '+t(status.giftBlock);claim.onclick=async()=>{if(claim.disabled)return;if(!confirm(t('accountGiftConfirm',{name:gift.name})))return;claim.disabled=true;try{const result=await LHN_MESSAGING.sendMessage({type:'ACCOUNT_CLAIM_GIFT',offer:gift.id});if(profileId!==(demoProfile?.id||null))return;$('accountStatusMessage').textContent=t(result?.ok?(result.queued?'accountGiftQueued':'accountGiftReceived'):result?.error||'accountUnavailable');await refreshUsageLimitSettings(true);}catch{if(profileId===(demoProfile?.id||null))$('accountStatusMessage').textContent=t('accountUnavailable');}finally{if(claim.isConnected)claim.disabled=false;}};row.append(copy,claim);gifts.append(row);}
-  } catch {if(revision===usageSettingsRevision&&profileId===(demoProfile?.id||null)){$('usagePlanStatus').textContent=t('accountUnavailable');$('accountQuotaList').replaceChildren();$('accountGiftList').replaceChildren();$('upgradePlanBadge').textContent=t(profileId?'accountUnavailable':'usagePlanFree');SETTINGS_KIT.plan.set(profileId?'unknown':'free');globalThis.LHN_SETTINGS_PREVIEWS?.updateDrivePolicy?.(null);}}
+  } catch {if(revision===usageSettingsRevision&&profileId===(demoProfile?.id||null)){$('usagePlanStatus').textContent=t('accountUnavailable');$('accountQuotaList').replaceChildren();$('accountGiftList').replaceChildren();$('upgradePlanBadge').textContent=t(profileId?'accountUnavailable':'usagePlanFree');SETTINGS_KIT.plan.set(profileId?'unknown':'free');globalThis.LHN_SETTINGS_PREVIEWS?.updateDrivePolicy?.(null);scheduleAccountRefresh({refreshAfterMs:60000});}}
 }
 
 function normalizeDisabledWebsite(value) {
@@ -495,10 +516,10 @@ function openDashboardSettings(panel = "account", singlePage = false) {
   dashboardSettingsChangedWhileOpen = false;
   if (!settingsDefaultsCaptured) captureSettingsDefaults();
   refreshDashboardSettings();
-  refreshUsageLimitSettings();
   showDashboardSettingsPanel(panel);
   $("dashboardSettingsDialog").classList.remove("is-maximized");
   $("dashboardSettingsDialog").showModal();
+  void refreshUsageLimitSettings();
 }
 // Reset at the end of each panel compares the controls with how they look on default settings:
 // render once with the defaults (lists / pronunciation / shortcuts are parts with their own defaults), remember, render the real values again.
@@ -558,6 +579,7 @@ function applyMenuPlanBadge() {
   const accountId=demoProfile?.id||null;
   if(applyMenuPlanBadge.accountId!==accountId){
     applyMenuPlanBadge.accountId=accountId;
+    usageScheduleSnapshot=null;clearTimeout(usageSettingsTimer);usageSettingsTimer=null;
     ++usageSettingsRevision;
     $('upgradePlanBadge').textContent=t(accountId?'accountUnknown':'usagePlanFree');
     SETTINGS_KIT.plan.set(accountId?'unknown':'free');
@@ -4102,8 +4124,11 @@ $("resetPronunciationRules").addEventListener("click", () => {
 });
 SETTINGS_KIT.reset.part("speech", { isDefault:pronunciationIsDefault, save:() => dashboardSettings.customPronunciationDictionary, restore:dictionary => saveDashboardSettings({ customPronunciationDictionary:dictionary }), initial:defaultPronunciationDictionary });
 $('accountRefresh').addEventListener('click',async()=>{const button=$('accountRefresh');button.disabled=true;try{await refreshUsageLimitSettings(true);}finally{button.disabled=!demoProfile;}});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&demoProfile)void refreshUsageLimitSettings();});
-setInterval(()=>{if(document.visibilityState==='visible'&&demoProfile&&($('dashboardSettingsDialog')?.open||!$('profileMenu')?.hidden))void refreshUsageLimitSettings();},30000);
+document.addEventListener('visibilitychange',()=>{clearTimeout(usageSettingsTimer);usageSettingsTimer=null;if(document.visibilityState==='visible'&&demoProfile)void refreshUsageLimitSettings();});
+addEventListener('online',()=>{if(document.visibilityState==='visible'&&demoProfile)void refreshUsageLimitSettings();});
+addEventListener('offline',()=>{clearTimeout(usageSettingsTimer);usageSettingsTimer=null;});
+addEventListener('pagehide',()=>{clearTimeout(usageSettingsTimer);usageSettingsTimer=null;});
+$('dashboardSettingsDialog').addEventListener('close',()=>scheduleAccountRefresh());
 
 setupWebsiteList({ formId:"settingsDisabledWebsiteForm", inputId:"settingsDisabledWebsiteInput", listId:"settingsDisabledWebsiteList", attribute:"disabled-site-action",
   get:() => Array.isArray(dashboardSettings.disabledWebsites) ? dashboardSettings.disabledWebsites : [], set:updateDisabledWebsites, setEditing:site => { editingDisabledWebsite = site; }, render:renderDisabledWebsiteList });

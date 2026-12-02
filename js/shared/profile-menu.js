@@ -44,12 +44,12 @@
   }
   function attachHome(root, {t, notify}) {
     const menu = root.querySelector("#profileMenu"), button = root.querySelector("#dashboardHeaderProfileToggle");
-    let revision = 0, disposed = false;
-    const close = (focus = false) => { menu.hidden = true; button.setAttribute("aria-expanded", "false"); if (focus) button.focus(); };
+    let revision = 0, disposed = false, refreshTimer=null;
+    const close = (focus = false) => { clearTimeout(refreshTimer);refreshTimer=null;menu.hidden = true; button.setAttribute("aria-expanded", "false"); if (focus) button.focus(); };
     const badgeFor=id=>{const badge=plan(id,t),el=root.querySelector("#profileMenuPlan");el.dataset.plan=badge.id;el.innerHTML=badge.html;};
     async function refresh() {
       const stamp = ++revision;
-      try { const [r,usage] = await Promise.all([LHN_MESSAGING.sendMessage({type:"KEEPIT_AUTH_STATUS"}),LHN_MESSAGING.sendMessage({type:"USAGE_STATUS"}).catch(()=>null)]); if (!disposed && stamp === revision && r?.ok) { render(root,r.profile,t); const badge=plan(r.profile ? (usage?.state==='ready'&&usage.accountId===r.profile.id ? usage.planId : "unknown") : "free",t),el=root.querySelector("#profileMenuPlan"); el.dataset.plan=badge.id;el.innerHTML=badge.html; } } catch { if(!disposed&&stamp===revision)badgeFor("unknown"); }
+      try { const [r,usage] = await Promise.all([LHN_MESSAGING.sendMessage({type:"KEEPIT_AUTH_STATUS"}),LHN_MESSAGING.sendMessage({type:"USAGE_STATUS"}).catch(()=>null)]); if (!disposed && stamp === revision && r?.ok) { render(root,r.profile,t); const badge=plan(r.profile ? (usage?.state==='ready'&&usage.accountId===r.profile.id ? usage.planId : "unknown") : "free",t),el=root.querySelector("#profileMenuPlan"); el.dataset.plan=badge.id;el.innerHTML=badge.html; clearTimeout(refreshTimer);if(r.profile&&!menu.hidden&&document.visibilityState==="visible"&&navigator.onLine!==false)refreshTimer=setTimeout(()=>void refresh(),Math.max(1000,Math.min(300000,Number.isFinite(usage?.refreshAfterMs)?usage.refreshAfterMs:300000))); } } catch { if(!disposed&&stamp===revision)badgeFor("unknown"); }
     }
     button.addEventListener("click", event => {
       event.stopPropagation(); const open = menu.hidden; close(); if (!open) return;
@@ -79,11 +79,11 @@
     };
     const key = event => { if (event.key === "Escape" && !menu.hidden) { event.preventDefault(); close(true); } };
     const changed = message => { if (message?.type === "KEEPIT_AUTH_CHANGED") { badgeFor("unknown");void refresh(); } };
-    const visible = () => { if (document.visibilityState === "visible") void refresh(); };
+    const visible = () => { clearTimeout(refreshTimer);refreshTimer=null;if (document.visibilityState === "visible") void refresh(); };
     document.addEventListener("pointerdown",outside); root.addEventListener("pointerdown",outside); root.addEventListener("keydown",key); window.addEventListener("resize",close); window.addEventListener("scroll",close,{passive:true}); window.addEventListener("blur",close); document.addEventListener("visibilitychange",visible);
     LHN_MESSAGING.onMessage.addListener(changed);
     render(root,null,t); void refresh();
-    return () => { disposed = true; ++revision; document.removeEventListener("pointerdown",outside); root.removeEventListener("pointerdown",outside); root.removeEventListener("keydown",key); window.removeEventListener("resize",close); window.removeEventListener("scroll",close); window.removeEventListener("blur",close); document.removeEventListener("visibilitychange",visible); LHN_MESSAGING.onMessage.removeListener(changed); };
+    return () => { disposed = true;clearTimeout(refreshTimer); ++revision; document.removeEventListener("pointerdown",outside); root.removeEventListener("pointerdown",outside); root.removeEventListener("keydown",key); window.removeEventListener("resize",close); window.removeEventListener("scroll",close); window.removeEventListener("blur",close); document.removeEventListener("visibilitychange",visible); LHN_MESSAGING.onMessage.removeListener(changed); };
   }
   globalThis.LHN_PROFILE_MENU = Object.freeze({markup,trigger,render,avatar,name,plan,attachHome});
   const mount = document.getElementById("profileMenuMount"); if (mount) mount.outerHTML = markup();

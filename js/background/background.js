@@ -433,7 +433,7 @@ LHN_MESSAGING.onMessage.addListener(async (message, sender) => {
   if (typeof message.type === "string" && message.type.startsWith("WORD_CLASS_")) return wordClassMessage(message);
   if(['KEEPIT_QUOTA_RESERVE','KEEPIT_QUOTA_COMMIT','KEEPIT_QUOTA_CANCEL','KEEPIT_POLICY_STATUS','KEEPIT_USAGE_STATUS'].includes(message.type))return ENTITLEMENTS.handle(message,sender);
   if(message.type==='KEEPIT_ONLINE_TRANSLATE'){
-    const p=await ENTITLEMENTS.policy();if(!p.active)return {active:false};
+    const p=await ENTITLEMENTS.operationPolicy();if(!p.active)return {active:false};
     const result=await LHN_TRANSLATE.translateBilingual(String(message.text||''),String(message.targetLang||'en'));return {active:true,...result};
   }
   if (message.type === "DETECT_READ_LANGUAGE") return LHN_TRANSLATE.detectReadLanguageRemote(message.text);

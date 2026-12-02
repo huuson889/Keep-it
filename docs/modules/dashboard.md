@@ -112,7 +112,7 @@ QA660:204 A/B checks against original656 Account markup/style/geometry at1512/39
 
 ## Account plan/catalog và quà
 - Settings → Upgrade dùng `USAGE_STATUS`/`ACCOUNT_REFRESH`; hiển thị 10 quota theo đơn vị nhãn và 2 cờ sync, không giả làm bộ đếm đã dùng. Quà textContent, confirm nhận chủ động, disabled trong request/block server, refresh sau claim. Nhãn en/vi/ko và badge Pro/Ultra dùng shared profile menu.
-- Profile đổi thì xóa ngay catalog/quà/thông báo và đặt unknown trước await; revision + account guard ngăn response cũ chạm UI. Refresh khi mở Settings/menu, trở lại tab và30s khi menu/Settings mở. Home đối chiếu accountId của usage với verified profile.
+- Profile đổi thì xóa ngay catalog/quà/thông báo và đặt unknown trước await; revision + account guard ngăn response cũ chạm UI. Refresh khi mở Settings/menu, trở lại tab; từ730 tối đa5phút khi menu/Settings mở, hoặc sớm hơn tại hạn đã biết. Home đối chiếu accountId của usage với verified profile.
 - QA725 HTTP/VM/SQLWASM không thay native unpacked1512/390 sáng-tối+4×; hosted JWT/claim chưa kiểm.
 
 - Badge chân sidebar phải nhận cả tên gói backend `pro/ultra` và alias cũ `keyA/keyB`: gradient/chữ/shadow cùng profile menu, avatar outline/glow sáng-tối giữ nguyên. CSS sửa selector gốc tại dashboard.css; không đổi backend để chữa lỗi hiển thị.
@@ -122,5 +122,9 @@ QA660:204 A/B checks against original656 Account markup/style/geometry at1512/39
 - OCR từng trang và đợt vùng cùng trang, PDF exporter giữ chỗ/chốt trước output qua `LHN_QUOTA`; quota denial/network dừng batch không xóa kết quả cũ. Popup/export lifecycle giữ nguyên. AI scoring vẫn ghi chưa triển khai. Nghiệm thu hosted/native còn mở.
 
 ### Quyền công tắc theo badge729
-- Account refresh (poll30s khi Settings/menu mở, visibility và Làm mới gói/claim) cập nhật badge và `LHN_SETTINGS_PREVIEWS.updateDrivePolicy` từ cùng snapshot account đã xác minh/matchprofile, kết hợp readiness từ server. Không dùng text/icon badge để cấp quyền, không tự bật preferenceOFF.
-- Facade chuyển tới DriveControls.updatePolicy: kiểm account/shape, lỗi khóa. Revision policy riêng ngăn refreshDrive đang đợi ghi đè snapshot upgrade/downgrade mới; busy vẫn khóa, connection/auto-status refresh không bị hủy chỉ vì badge update. Không đổi backend hay lịch polling.
+- Account refresh (từ730 cache5phút/one-shot khi Settings/menu hiển thị, visibility và Làm mới gói/claim) cập nhật badge và `LHN_SETTINGS_PREVIEWS.updateDrivePolicy` từ cùng snapshot account đã xác minh/matchprofile, kết hợp readiness từ server. Không dùng text/icon badge để cấp quyền, không tự bật preferenceOFF.
+- Facade chuyển tới DriveControls.updatePolicy: kiểm account/shape, lỗi khóa. Revision policy riêng ngăn refreshDrive đang đợi ghi đè snapshot upgrade/downgrade mới; busy vẫn khóa, connection/auto-status refresh không bị hủy chỉ vì badge update. Không đổi backend; lịch polling được thay bằng cache/one-shot ở730.
+
+### Giảm gọi server730
+- Cùngpage refresh singleflight có accountId/force/includeUsage, đổi account hay mởUpgrade trong khi requestcũ chờ thì followup đúng context. Không interval30s badge: setTimeout theo refreshAfterMs tối đa5phút khi account surface mở, hoặc knownexpiry mộtlần ngay cả Dashboardkhông mởSettings; hidden/offline/pagehide dừngtimer. Mởlại/online đọccache trước.
+- Snapshot chung badge/DriveUI729 giữ nguyên; accountchange xóa timer/snapshot cũ. Quota totals chỉ tải khi Upgrade đang hiển thị; không tải từ Sync/sidebar/badge. Home menu cũng hủy timer khi đóng/hidden/dispose, chỉ đặt lại khi mở. Không Realtime/push/schema/key mới. CacheRAM có thể mất khi workerrestart nên không cam kết mọi lần mở trong5phút đều khôngRPC; actualquota/sync luôn online.

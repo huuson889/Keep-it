@@ -7,7 +7,7 @@
   const fail=code=>{throw Object.assign(new Error(code),{code});};
   const serial=task=>{const next=queue.catch(()=>{}).then(task);queue=next;return next;};
   const valid=c=>c?.schema===1&&c.enabled===true&&typeof c.accountId==='string'&&typeof c.datasetId==='string'&&c.datasetEpoch===1;
-  const blank=()=>({mode:'off',failures:0,sequence:0,dirtyAt:0,nextAt:0,completedAt:0,lastAttemptAt:0,lastUploadAt:0,error:null});
+  const blank=()=>({mode:'off',failures:0,sequence:0,dirtyAt:0,nextAt:0,completedAt:0,lastAttemptAt:0,lastUploadAt:0,rightsCheckAt:0,error:null});
   async function read(){const v=await browser.storage.local.get([CONFIG,STATE,'keepitDriveIncludeFiles']);return {config:v[CONFIG],state:{...blank(),...v[STATE]},includeFiles:v.keepitDriveIncludeFiles===true};}
   async function save(state){await browser.storage.local.set({[STATE]:state});}
   async function clear(){await browser.alarms.clear(DUE);await browser.alarms.clear(POLL);}
@@ -52,6 +52,8 @@
     const paused=await read();
     if(valid(paused.config)&&paused.state.mode==='paused'&&['usageSyncData','usageSyncOriginals','usageSignIn'].includes(paused.state.error)){
       const stamp=generation;
+      const check=await serial(async()=>{const latest=await read(),now=Date.now();if(stamp!==generation||!valid(latest.config)||latest.state.mode!=='paused'||JSON.stringify(latest.config)!==JSON.stringify(paused.config)||now<(latest.state.rightsCheckAt||0))return false;await save({...latest.state,rightsCheckAt:now+300000});return true;});
+      if(!check)return;
       try{await eligibility(paused.config,paused.includeFiles);}catch{return;}
       await serial(async()=>{const latest=await read();if(stamp!==generation||!valid(latest.config)||latest.state.mode!=='paused'||JSON.stringify(latest.config)!==JSON.stringify(paused.config))return;
         const next={...latest.state,mode:'scheduled',error:null,nextAt:Date.now()+1000};await save(next);await arm(next);
@@ -108,7 +110,7 @@
           const failures=result.error==='driveBusy'?state.failures:Math.min(state.failures+1,10);
           const delay=result.error==='driveBusy'?60000:Math.min(3600000,60000*2**Math.min(failures-1,6));
           next={...state,mode:'retry',error:result.error,failures,nextAt:now+delay};
-        }else next={...state,mode:'paused',error:result.error||'driveFailed',nextAt:0};
+        }else next={...state,mode:'paused',error:result.error||'driveFailed',nextAt:0,rightsCheckAt:['usageSyncData','usageSyncOriginals','usageSignIn'].includes(result.error)?now+300000:0};
         await save(next);if(next.mode==='paused')await clear();else await arm(next);
       });
     })();

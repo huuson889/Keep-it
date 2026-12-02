@@ -58,3 +58,6 @@ UI chọn latest manual/auto result, autoRevision chống stale fetch. Dot theo 
 Giới thiệu→Xuất log format2/appVersion/ring200, không clear. Drive PREPARE/RUN stage/reason/outcome/HTTP/counters/timing, thêm boolean automatic698; scheduler preflight lỗi cũng log an toàn. Không token/email/ID/hash/content/URL/stack. Sanitizer kép; logger lỗi không đổi outcome.693 owner-mismatch và694 query filter giữ tại history.
 
 QA: production modules/IDB/WebLocks hai HTTPpeers+mockOAuth/REST/relay/alarms, schedulerVM; Dashboard1512/390 sáng-tối en/vi/ko.707 simulated51/102phút và access-recovery/fences. User manual694/auto698/UI699 cơ bản xác nhận. Chưa native unpacked/Google>50phút/MV3/Firefox/ảnh/crop4×, active/sleep timing; mocks không thay nghiệm thu thật.
+
+### Kiểm quyền khi pause730
+Auto đã enabled nhưng pause vì usageSyncData/usageSyncOriginals/usageSignIn chỉ retryeligibility theo foreground sau cooldown5phút `rightsCheckAt` trong STATE hiệncó, không alarm mới. Giữ generation/configfence và OFF. Đây chỉ giảm retry khi đang bị chặn; actual transfer vẫn fresh server rights tại các boundary cũ, không đổi lịch sync dữliệu/tokens/DriveRPC.

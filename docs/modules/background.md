@@ -52,3 +52,8 @@ Lịch sử Auth665–673 VM/mock và router11listeners nằm PROJECT/changelog,
 - `KeepitEntitlements` là tầng quyền riêng với catalog reader: policy anonymous chỉ chứa readiness, dữ liệu riêng vẫn authenticated. MissingRPC PGRST202/inactive giữ rollout cũ, network/invalid không suy thành inactive. Active yêu cầu verified login/quota từ server, không local allowance.
 - Manual/auto Drive kiểm quyền trước prepare/run/download/merge/upload, giữ config và dữ liệu; foreground có thể resume một config đã enabled bị pause do gói sau khi quyền hợp lệ lại, không bật OFF. `USAGE_CONSUME` chỉ là compatibility cũ, các entrypoint mới không dựa vào allowed của nó.
 - Dịch/TTS online qua fixed Edge proxy, Edge đo/chốt qua service-only SQL; local OCR/PDF/lesson reserve/settle ràng session+sender. AI scoring chưa có endpoint, không trừ nhầm HỏiAI/speech recognition. Rollout SQL004 mặc định tắt; cần deployment mới, không sửa2EdgeDrive.
+
+### Chi phí metadata730
+- Account catalog cacheRAM5phút dùng chung worker, singleflight account/session, cắt TTL tại entitlementexpiry theo clockserver tương đối; passivefailure backoff60s không giữ paidrights giả. ManualRefresh/claim bypass cache; không persist credential/cache ra storage.local.
+- Policypublic cacheRAM5phút/singleflight; `rights(false)` là UI cached, `sync` luôn `rights(true)`/accountfresh online ở các biên transport cũ. OCR/PDF/lesson reserve và onlineproxy vẫn RPC thật mỗi yêu cầu; cachedinactive phải kiểm policy mới trước bypass rollout. Không dùng cachebadge quyết định chi phí.
+- Auto pause do quyền lưu rightsCheckAt vào STATE hiệncó, tối đa1eligibility/5phút trênforeground, sống qua workerrestart; không thêmalarms/push/Realtime hay bật preferenceOFF.
