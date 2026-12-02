@@ -1247,29 +1247,29 @@ html.dark #dashboardSidebar .reference-footer-button:has(.profile-avatar-guest) 
 html.dark #dashboardSidebar .reference-footer-button > .kp-plan-badge[data-plan="free"] {
   background:rgba(165,169,255,.12); color:#b9b3ff; border-color:rgba(165,169,255,.6);
 }
-/* Pro (trial / keyA) = vàng; Ultra (keyB) = tím, chữ trắng. !important vì luật cũ .dashboard-profile-free-badge đặt box-shadow:none!important */
-#dashboardSidebar .reference-footer-button > .kp-plan-badge:is([data-plan="trial"],[data-plan="keyA"]) {
+/* Pro (trial / keyA / pro) = vàng; Ultra (keyB / ultra) = tím, chữ trắng. !important vì luật cũ .dashboard-profile-free-badge đặt box-shadow:none!important */
+#dashboardSidebar .reference-footer-button > .kp-plan-badge:is([data-plan="trial"],[data-plan="keyA"],[data-plan="pro"]) {
   border-color:transparent; background:linear-gradient(135deg,#f59e0b,#b45309);
   color:#fff; text-shadow:0 1px 1px rgba(0,0,0,.12);
   box-shadow:0 2px 8px rgba(180,83,9,.3)!important;
 }
-#dashboardSidebar .reference-footer-button > .kp-plan-badge[data-plan="keyB"] {
+#dashboardSidebar .reference-footer-button > .kp-plan-badge:is([data-plan="keyB"],[data-plan="ultra"]) {
   border-color:transparent; background:linear-gradient(135deg,#8b5cf6,#5b21b6);
   color:#fff; text-shadow:0 1px 1px rgba(0,0,0,.12);
   box-shadow:0 2px 8px rgba(109,40,217,.35)!important;
 }
 /* vòng quanh avatar theo gói như Cài đặt (Pro/Ultra) — dùng màu tuyệt đối, không qua biến */
-#dashboardSidebar .dashboard-reference-profile-wrap:is([data-plan="trial"],[data-plan="keyA"]) .profile-avatar:not(.profile-avatar-guest) {
+#dashboardSidebar .dashboard-reference-profile-wrap:is([data-plan="trial"],[data-plan="keyA"],[data-plan="pro"]) .profile-avatar:not(.profile-avatar-guest) {
   outline-width:2px; outline-style:solid; outline-color:#d97706; outline-offset:2px;
 }
-html.dark #dashboardSidebar .dashboard-reference-profile-wrap:is([data-plan="trial"],[data-plan="keyA"]) .profile-avatar:not(.profile-avatar-guest) {
+html.dark #dashboardSidebar .dashboard-reference-profile-wrap:is([data-plan="trial"],[data-plan="keyA"],[data-plan="pro"]) .profile-avatar:not(.profile-avatar-guest) {
   outline-color:#fbbf24;
 }
-#dashboardSidebar .dashboard-reference-profile-wrap[data-plan="keyB"] .profile-avatar:not(.profile-avatar-guest) {
+#dashboardSidebar .dashboard-reference-profile-wrap:is([data-plan="keyB"],[data-plan="ultra"]) .profile-avatar:not(.profile-avatar-guest) {
   outline-width:2px; outline-style:solid; outline-color:#7c3aed; outline-offset:2px;
   box-shadow:0 0 14px 4px rgba(124,58,237,.32);
 }
-html.dark #dashboardSidebar .dashboard-reference-profile-wrap[data-plan="keyB"] .profile-avatar:not(.profile-avatar-guest) {
+html.dark #dashboardSidebar .dashboard-reference-profile-wrap:is([data-plan="keyB"],[data-plan="ultra"]) .profile-avatar:not(.profile-avatar-guest) {
   outline-color:#a78bfa;
   box-shadow:0 0 14px 4px rgba(139,92,246,.38);
 }

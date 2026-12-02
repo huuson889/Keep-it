@@ -1,14 +1,14 @@
 # Keepit - Hồ sơ dự án
 
 ## 1. Trạng thái hiện tại
-- **3.5.725 — Extension nối gói và quà backend hiện có.** Đọc Free/Pro/Ultra, source/expiry, 10 quota catalog và2cờ sync; nhận quà chủ động qua SQL001–003 đã cài. Không migration/Edge/web Admin mới, không hosted write bởi agent.
-- Bearer chỉ background/private IDB; fixed RPC, sender allowlist, cache RAM30s, account/session fences, server-relative expiry. Dashboard/Home badge dùng account match; lỗi signed-in hiện chưa xác định, không giả Free hay paid. Prototype local key không còn cấp quyền.
-- **Chưa bật usage enforcement hoặc sync gating/toggle changes.** Giữ Auth account-first722/logout723, Drive/grant/defaults/callback và dữ liệu hiện có. Catalog không phải số đã dùng; translation/TTS vẫn hoạt động.
-- QA725:20logic +8production-provider↔SQLWASM +38Dashboard HTTP +111Authdesktop +111Authmobile =288PASS/0FAIL/errors[]. Các suite hiện hành được chạy lại, không cộng QA724. ZIP kiểm CRC/manifest/fullbytes; native unpacked1512/390 sáng-tối+4× và hosted authenticated RPC/claim chưa nghiệm thu.
+- **3.5.726 — Sửa badge chân sidebar Pro/Ultra.** CSS sidebar thêm alias `pro/ultra` vào selector gốc keyA/keyB cho gradient/chữ trắng/shadow và vòng avatar; giữ Free/trial và toàn bộ bố cục. Không đổi JS/Auth/RPC/quyền/Drive/sync/usage.
+- User ảnh97–98 xác nhận Admin cấp Ultra đã đến extension725; chỉ badge chân sidebar còn xám. Không yêu cầu SQL/deploy/webAdmin mới.
+- QA726 production Dashboard HTTP/syntheticaccount: baseline72533PASS32FAIL tái hiện lỗi; sau sửa65PASS0FAIL/errors[] ở1512/390 sáng-tối bằng nút app, so computed gradient/menu/alias/avatar/overflow. ZIP kiểm CRC/manifest/fullbytes; native unpacked1512/390 sáng-tối+4× chưa kiểm.
+- Tích hợp725 giữ nguyên;288kiểm tra725 là lịch sử, không gọi rerun726. Chưa bật usage enforcement hoặc sync gating/togglechanges; catalog không phải lượng đã dùng.
 
 ## 2. Việc đang mở / Tiếp theo (sửa đè)
 ### Account/catalog — nghiệm thu và bước kế tiếp
-- Cài đè725 trên cùng extension ID, kiểm tài khoản thật: admin cấp/thu hồi→Làm mới gói, quà→confirm nhận/queue/hết hạn, logout/switch/offline. Native1512/390 sáng-tối+4× và hosted JWT chưa kiểm; không gọi HTTP là native proof. SQL003 đã có, không yêu cầu cài lại.
+- User xác nhận725 Admin cấp Ultra đến extension (ảnh97–98);726 sửa badge chânsidebar. Cần native1512/390 sáng-tối+4× xác nhận badge; hostedthu hồi/quà→confirm/queue/hết hạn/logout/switch/offline chưa nghiệmthu. Cập nhật cùngID, SQL003 giữ nguyên.
 - Chính sách chuyển tiếp sync và enforcement dịch/TTS/AI còn mở; cần server reservation/commit/accounting, không dùng bộ đếm local hay bật chặn đồng bộ ngầm. Chi tiết Auth/Drive/native còn mở giữ bên dưới.
 ### OCR / Documents — nghiệm thu thực
 - Viewer676/678 và Restore685/686 đã được user chấp nhận; cần regression unpacked lỗi660 sidebar/popup/cuộn/scan, CSP/worker/model/permission,1512/390 sáng-tối/crop4×. HTTP không thay nghiệm thu.
@@ -287,6 +287,12 @@ Các mũi tên qua `core/messaging` là runtime messages. Settings giao diện �
 
 ## 5. Nhật ký
 
+**2026-11-26 | v3.5.726 | Arena sửa:**
+
+- Tóm tắt: user ảnh97–98 xác nhận Admin cấp Ultra nhận được nhưng badge chân sidebar xám, khác menu tím. Root CSS dashboard.css chân sidebar chỉ match trial/keyA/keyB, trong khi controller725 trả pro/ultra. Thêm alias pro/ultra vào6selector gốc (badge gradient/white/shadow, avatar outline/glow và dark), giữ style cũ/Free/trial; không nối khối vá. JS/quyền gói/Auth/RPC/backend/Drive/sync/usage/UIlayout không đổi.
+- File: css/dashboard/dashboard.css, manifest726, PROJECT và archivehistory; docs/modules/dashboard.md ghi invariant alias. User đã xác nhận cấp Ultra hosted trên725, không suy thành đã kiểm gift/revoke/expiry.
+- Kiểm tra: productionDashboardHTTP/syntheticaccount baseline72533PASS32FAIL/errors[] tái hiện paidbadge không gradient/white và avatarring;72665PASS0FAIL/errors[] tại1512/390×lightdark(appbutton)×Pro/Ultra/Free. So computed gradientmenu, textwhite, stylealias cũ, avataroutline/glow, labels/overflow/Free khôngpaidgradient. QAselector theme lầnđầu sai đã sửa harness trước baseline, không sửa app. Nativeunpacked1512/390+4× chưa kiểm được, không gọiHTTP lànativeproof. ZIPCRC/manifest/fullbytes và mọiJSgiữnguyên kiểm khi đóng gói. Không SQL/deploy/Admin/key/Git/push/reset/reinstall.
+
 **2026-11-26 | v3.5.725 | Arena sửa:**
 
 - Tóm tắt: theo user «ok làm», nối extension với RPC account/claim của backend Admin001–003 hiện có. Auth background fixed route + verified status/private bearer/15s/no-store/omit/no redirect/error allowlist; controller sanitize10quota+sync+source+expiry+gifts+gift_block, cacheRAM30s và identity/session fences/singleflight. Bỏ local trial/key entitlement authority; translate/googleTts compatibility unmetered/quotaEnforcedfalse. Không thay Auth/Drive success/callback/grant/connection/default714, sync toggles/gating hay server usage enforcement.
@@ -462,10 +468,4 @@ Nhật ký cũ: `docs/changelog/ocr-clean-base-history.md`.
 - Tóm tắt: chỉ UI theo4yêu cầu. Documents trong Settings dùng chung `nav-docs` registry với sidebar. Xác minh hai avatar đã mở đúng cùng một DOM `#profileMenu`, giữ nguyên cơ chế/markup identity/options/logout và handlers, không tạo menu thứ hai. Thay5icon popup bằng slots clone SVG từ Account/Appearance/Shortcuts/Backup/About; giữ đủ cả keyboard/gesture theo rule coarse chung. Đăng xuất link trước không khớp selector button: đổi selector sang action logout, dùng lại màu đỏ sáng/tối có sẵn, chữ+SVG đỏ cả hover; login khách vẫn tím. Không đổi label/Help action hoặc auth/Drive/storage/content/function.
 - File: pages/dashboard.html, js/dashboard/dashboard.js (chỉ5dòng dựng icon), css/dashboard/dashboard.css và settings.css; manifest697, README/PROJECT/docs/modules/dashboard. Chuyển nguyên văn667 sang archive giữ30mục. QA tái sử dụng thư mục gọn, không source-copy/ảnh tích lũy; không Git/push/account thật.
 - Kiểm tra:1479PASS0FAIL=972avatar UI/372Settings sidebar/61auth-About/74diagnostic, tất cả result version697. Avatar24cases=1512/390×sáng-tối bằng nút app×en/vi/ko×guest/signed synthetic: cùngDOM/wholeblock/5SVGexact/menuanchor/geometry/redtext+SVG/shortcut-gesture/navigation/Escape/no unintended OAuth-logout-sync/errors rỗng. Browser chuột thật hover Logout: chữ+SVG đỏ #ef4444 sáng/#f87171 tối, popup dưới/trên kiểm trực tiếp trên HTTP. JS syntax, exact diff/manifest/ZIP CRC/fullbytes/vendor kiểm khi đóng gói. Runtime/provider/REST giả lập, IDB/WebLocks thật; không native unpacked/Google/MV3/Firefox/ảnh1512-390/crop4×, không gọi HTTP là nghiệm thu extension. Performance/incremental/Word không chạy lại.
-
-**2026-11-26 | v3.5.696 | Arena sửa:**
-
-- Tóm tắt: chỉ ba thay đổi UI sidebar user đánh dấu: reuse nguyên SVG/path icon Sync now cho tab Đồng bộ; move nguyên button Documents xuống cuối Tools sau Reader; xóa group/header Data và nối nguyên Reset/About sau Notifications trong General. Không đổi tên tab/panel, đủ19tabs, không động nội dung trang, label translations, CSS, JS/controller, sync/auth/log/DB/permissions/key hoặc data. Không tự thêm feature khác.
-- File: pages/dashboard.html,manifest696; README/PROJECT/history và docs/ui-layout sửa đúng4→3groups. Chuyển nguyên văn666 sang archive giữ30mục. Dùng chung QA gọn, không source-copy/screenshot tích lũy. Không Git/push/account operations.
-- Kiểm tra:507PASS0FAIL=372Settings sidebar fullDashboard HTTP1512/390×app light-dark×en/vi/ko,61auth-About/74diagnostic. Đúng3groups/19tabs, Documents lastTools/afterReader, General reset/about, Sync SVG bằng nút Sync now, geometry/nav width/active/heading, Documents/Reset/About mở panel cũ/mobile back, export log và controls giữ, no unintended OAuth/sync, runtime errors thu rỗng. Actual production HTTP IDB/WebLocks; runtime/provider/Drive tổng hợp. Toàn JS/CSS/languages byte-identical695, manifest onlyversion và exactHTML transform/ZIPCRC/fullbytes kiểm riêng. Chưa native unpacked/Google/MV3/Firefox/screenshots/crop4×; không lưu ảnh QA hay gọi user screenshot695 là nghiệm thu696.
 

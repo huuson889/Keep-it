@@ -114,3 +114,5 @@ QA660:204 A/B checks against original656 Account markup/style/geometry at1512/39
 - Settings → Upgrade dùng `USAGE_STATUS`/`ACCOUNT_REFRESH`; hiển thị 10 quota theo đơn vị nhãn và 2 cờ sync, không giả làm bộ đếm đã dùng. Quà textContent, confirm nhận chủ động, disabled trong request/block server, refresh sau claim. Nhãn en/vi/ko và badge Pro/Ultra dùng shared profile menu.
 - Profile đổi thì xóa ngay catalog/quà/thông báo và đặt unknown trước await; revision + account guard ngăn response cũ chạm UI. Refresh khi mở Settings/menu, trở lại tab và30s khi menu/Settings mở. Home đối chiếu accountId của usage với verified profile.
 - QA725 HTTP/VM/SQLWASM không thay native unpacked1512/390 sáng-tối+4×; hosted JWT/claim chưa kiểm.
+
+- Badge chân sidebar phải nhận cả tên gói backend `pro/ultra` và alias cũ `keyA/keyB`: gradient/chữ/shadow cùng profile menu, avatar outline/glow sáng-tối giữ nguyên. CSS sửa selector gốc tại dashboard.css; không đổi backend để chữa lỗi hiển thị.
