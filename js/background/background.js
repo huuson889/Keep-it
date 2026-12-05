@@ -1,5 +1,5 @@
 if (typeof importScripts === "function") {
-  importScripts("/js/core/browser-polyfill.js", "/js/core/messaging.js", "/js/core/error-logger.js", "/js/core/defaults.js", "/js/core/config.js", "/js/core/settings.js", "/js/core/cache.js", "/js/translate/translate.js", "/js/background/usage-limits.js", "/js/background/entitlements.js", "/js/core/local-outbox.js", "/js/background/storage-data.js", "/js/background/annotations.js", "/js/background/study-days.js", "/js/dashboard/documents-store.js", "/js/background/document-lifecycle.js", "/js/ask-ai/providers.js", "/js/ask-ai/prompt-format.js", "/js/ask-ai/service.js", "/js/shared/selection-toolbar.js", "/js/word-class/core.js", "/js/background/auth.js", "/js/background/sync-scope.js", "/js/core/sync-payload.js", "/js/background/sync-batch.js", "/js/core/sync-merge.js", "/js/background/sync-inbox.js", "/js/core/sync-native.js", "/js/background/sync-sources.js", "/js/background/sync-library.js", "/js/background/drive-sync.js", "/js/background/drive-auto-sync.js");
+  importScripts("/js/core/browser-polyfill.js", "/js/core/messaging.js", "/js/core/error-logger.js", "/js/core/defaults.js", "/js/core/config.js", "/js/core/settings.js", "/js/core/cache.js", "/js/translate/translate.js", "/js/background/usage-limits.js", "/js/background/entitlements.js", "/js/core/local-outbox.js", "/js/background/storage-data.js", "/js/background/annotations.js", "/js/background/study-days.js", "/js/dashboard/documents-store.js", "/js/background/document-lifecycle.js", "/js/ask-ai/providers.js", "/js/ask-ai/prompt-format.js", "/js/ask-ai/service.js", "/js/shared/selection-toolbar.js", "/js/word-class/core.js", "/js/background/auth.js", "/js/background/sync-scope.js", "/js/core/sync-payload.js", "/js/background/sync-batch.js", "/js/core/sync-merge.js", "/js/background/sync-inbox.js", "/js/core/sync-native.js", "/js/background/sync-sources.js", "/js/background/sync-library.js", "/js/background/drive-sync.js", "/js/background/drive-auto-sync.js", "/js/core/languages.js", "/js/background/notifications.js");
 }
 const CONFIG = globalThis.LHN_CONFIG;
 const USAGE_LIMITS = globalThis.LHN_USAGE_LIMITS.create({ browser });
@@ -449,7 +449,13 @@ LHN_MESSAGING.onMessage.addListener(async (message, sender) => {
   if (message.type === "KEEPIT_DOCUMENT_LIFECYCLE") return LHN_DOCUMENT_LIFECYCLE.handle(message, sender);
   if (message.type === "LHN_ERROR_LOG") return globalThis.LHN_ERROR_LOGGER?.append(message.entry);
   if (typeof message.type === "string" && message.type.startsWith("WORD_CLASS_")) return wordClassMessage(message);
-  if(['KEEPIT_QUOTA_RESERVE','KEEPIT_QUOTA_COMMIT','KEEPIT_QUOTA_CANCEL','KEEPIT_LESSON_LIMIT','KEEPIT_POLICY_STATUS','KEEPIT_USAGE_STATUS'].includes(message.type))return ENTITLEMENTS.handle(message,sender);
+  if(['KEEPIT_QUOTA_RESERVE','KEEPIT_QUOTA_COMMIT','KEEPIT_QUOTA_CANCEL','KEEPIT_LESSON_LIMIT','KEEPIT_POLICY_STATUS','KEEPIT_USAGE_STATUS'].includes(message.type)){
+    const quotaResult=await ENTITLEMENTS.handle(message,sender);
+    // v3.5.804: a used or refused allowance re-checks the «allowance low / used up» notification.
+    if((message.type==='KEEPIT_QUOTA_COMMIT'&&quotaResult?.ok)||['usageQuotaDaily','usageGuestLimit'].includes(quotaResult?.error))globalThis.KeepitNotices?.quotaUsed();
+    return quotaResult;
+  }
+  if (typeof message.type === "string" && /^KEEPIT_NOTICES?_/.test(message.type)) return globalThis.KeepitNotices.handle(message, sender);
   if(message.type==='KEEPIT_ONLINE_TRANSLATE'){
     const p=await ENTITLEMENTS.operationPolicy();if(!p.active)return {active:false};
     const result=await LHN_TRANSLATE.translateBilingual(String(message.text||''),String(message.targetLang||'en'));return {active:true,...result};

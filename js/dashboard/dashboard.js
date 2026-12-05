@@ -303,7 +303,8 @@ function refreshDashboardSettings() {
   $("settingsSidebarIndicator").checked = dashboardSettings.sidebarIndicatorEnabled !== false;
   $("settingsSidebarIndicatorDisabledSites").checked = dashboardSettings.sidebarIndicatorOnDisabledSites === true;
   $("settingsProductUpdates").checked = dashboardSettings.productUpdatesEnabled !== false;
-  $("settingsWeeklySummary").checked = dashboardSettings.weeklySummaryEnabled === true;
+  for (const [id, key] of [["settingsNotifyStudy","notifyStudy"],["settingsNotifyAccount","notifyAccount"],["settingsNotifySync","notifySync"],["settingsNotifyChrome","notifyChrome"],["settingsNotifyQuiet","notifyQuiet"]]) $(id).checked = dashboardSettings[key] !== false;
+  $("settingsNotifyStreakHour").value = String(Math.min(22, Math.max(18, Number(dashboardSettings.notifyStreakHour) || 20)));
   SHORTCUT_FIELDS.renderAll();
   $("settingsVersion").textContent = `v${browser.runtime.getManifest().version}`;
   const displayName = demoProfile ? profileDisplayName(demoProfile) : t("profileGuest"), email = demoProfile ? String(demoProfile.email || "").trim() : t("profileLocal");
@@ -3788,6 +3789,15 @@ dashboardSidebar.querySelector('[data-dashboard-action="flashcards"]')?.addEvent
   startStudySession({ allSources:true });
 });
 globalThis.LHN_DASHBOARD_START_REVIEW = () => startStudySession({ allSources:true }); // v3.5.796: header streak «Ôn ngay»
+// v3.5.804: where a notification (bell item, desktop notification, ?notice=) leads. Actions come from js/background/notifications.js.
+globalThis.LHN_DASHBOARD_NOTICE = action => {
+  const value = String(action || ""), settings = { plan:"upgrade", sync:"backup", about:"about" };
+  if (value === "review") startStudySession({ allSources:true });
+  else if (value === "streak") { if (activeDashboardView === "home") setDashboardView("overview"); requestAnimationFrame(() => $("headerStreakToggle")?.click()); }
+  else if (value === "login") void openAccountEntry();
+  else if (settings[value] || value.startsWith("settings:")) { const tab = settings[value] || value.slice(9); openDashboardSettings(DASHBOARD_SETTINGS_TAB_NAMES.has(tab) ? tab : "notifications"); }
+  else setDashboardView(["overview", "dictation", "documents", "trash"].includes(value) ? value : "overview");
+};
 // The existing mobile AI sheet targets the top frame; an active local Documents viewport owns its sheet.
 LHN_MESSAGING.onMessage.addListener(message=>{
   if(message?.type!=="KEEPIT_AI_SHEET"||activeDashboardView!=="documents")return;
@@ -4346,7 +4356,8 @@ $("settingsBarHidden").addEventListener("change", event => saveBarSettings({ hid
 $("settingsBarCoach").addEventListener("click", () => saveBarSettings({ coachSeen:false }));
 $("settingsGestureTranslate").addEventListener("change", event => saveBarSettings({ gest:{ ...(barSettings.gest || { translate:true, nav:true }), translate:event.target.checked } }));
 $("settingsProductUpdates").addEventListener("change", event => saveDashboardSettings({ productUpdatesEnabled:event.target.checked }));
-$("settingsWeeklySummary").addEventListener("change", event => saveDashboardSettings({ weeklySummaryEnabled:event.target.checked }));
+for (const [id, key] of [["settingsNotifyStudy","notifyStudy"],["settingsNotifyAccount","notifyAccount"],["settingsNotifySync","notifySync"],["settingsNotifyChrome","notifyChrome"],["settingsNotifyQuiet","notifyQuiet"]]) $(id).addEventListener("change", event => saveDashboardSettings({ [key]:event.target.checked }));
+$("settingsNotifyStreakHour").addEventListener("change", event => saveDashboardSettings({ notifyStreakHour:Number(event.target.value) || 20 }));
 async function saveBilingualReaderSettings(patch) {
   bilingualReaderSettings = { ...bilingualReaderSettings, ...patch };
   syncBilingualReaderControls();
@@ -4643,6 +4654,7 @@ LHN_MESSAGING.onMessage.addListener((message,sender) => {
   if (/^OPEN_DASHBOARD_/.test(String(message?.type || "")) && sender?.tab && !String(sender.url || "").startsWith(browser.runtime.getURL(""))) return;
   if (message?.type === "OPEN_DASHBOARD_DOCUMENTS") { setDashboardView("documents"); return; }
   if (message?.type === "OPEN_DASHBOARD_FAVORITES") { openFavoriteVideos(); return; }
+  if (message?.type === "OPEN_DASHBOARD_NOTICE") { globalThis.LHN_DASHBOARD_NOTICE(message.action); return; }
   if (message?.type === "OPEN_DASHBOARD_SETTINGS") {
     const shortcut = message.settingsShortcut && ["account","appearance","shortcuts","backup","about"].includes(message.settingsTab) && $("profileMenu").querySelector(`[data-profile-menu-action="${message.settingsTab}"]`);
     if (shortcut) shortcut.click(); else openDashboardSettings(DASHBOARD_SETTINGS_TAB_NAMES.has(message.settingsTab) ? message.settingsTab : "account", false, message.settingsShortcut !== false && DASHBOARD_SETTINGS_TAB_NAMES.has(message.settingsTab));
@@ -4701,6 +4713,7 @@ load().then(async () => {
   if (window.requestIdleCallback) window.requestIdleCallback(captureSettingsWhenIdle, { timeout:4000 }); else window.setTimeout(captureSettingsWhenIdle, 1500);
   if (new URLSearchParams(location.search).get("openFavorites") === "1") openFavoriteVideos(0, false);
   if (new URLSearchParams(location.search).get("openAccount") === "1") await openAccountEntry(new URLSearchParams(location.search).get("signInToContinue") === "1");
+  else if (new URLSearchParams(location.search).get("notice")) { const url = new URL(location.href), action = url.searchParams.get("notice"); url.searchParams.delete("notice"); history.replaceState(history.state, "", url); globalThis.LHN_DASHBOARD_NOTICE(action); }
   else if (new URLSearchParams(location.search).get("openSettings") === "1") { const params = new URLSearchParams(location.search); openDashboardSettings(params.get("openSettingsTab") || "account", params.get("singlePage") === "1", DASHBOARD_SETTINGS_TAB_NAMES.has(params.get("openSettingsTab"))); }
   document.dispatchEvent(new Event("keepit:dashboard-ready"));   // v3.5.768: js/dashboard/settings-embed.js chờ mốc này
 });

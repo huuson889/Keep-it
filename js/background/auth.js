@@ -514,7 +514,7 @@
           return { profile:epoch === generation ? fresh.profile : null };
         } catch (error) {
           if (epoch !== generation) return { profile:null };
-          if (error.authCode === 'authExpired') { await write(null, epoch); notify(); return { profile:null }; }
+          if (error.authCode === 'authExpired') { await write(null, epoch); notify(); globalThis.KeepitNotices?.loginExpired(); return { profile:null }; }
           if (['authBanned','authDeleted'].includes(error.authCode)) { const notice = error.authCode === 'authBanned' ? noticeFor('account_banned', error.ban) : noticeFor('account_deleted', error.gone); await saveNotice(notice); await remember(notice, session.profile); await write(null, epoch); try { await globalThis.KeepitDriveAuto?.stop(); } catch {} notify(); return { profile:null }; }
           // Offline keeps credentials for a later retry, but does not report an expired session as signed in.
           throw error;

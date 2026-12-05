@@ -37,6 +37,8 @@
     sidebarIndicatorEnabled: true,
     sidebarIndicatorOnDisabledSites: false, // v3.5.287: off by default
     sidebarIndicatorTarget: "notes", // tapping the indicator opens "notes" | "ai"
+    // v3.5.804 Settings → Notifications (js/background/notifications.js); productUpdatesEnabled = group «From Keepit»
+    productUpdatesEnabled: true, notifyStudy: true, notifyAccount: true, notifySync: true, notifyChrome: true, notifyStreakHour: 20, notifyQuiet: true,
     notesEnabled: true, // master switches of Settings → Notes / Translate / Ask AI
     translateEnabled: true,
     askAIEnabled: true,

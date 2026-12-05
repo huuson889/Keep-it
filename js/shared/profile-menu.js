@@ -83,32 +83,63 @@
     button.innerHTML = dark ? sun : moon; button.title = label;
     button.setAttribute('aria-label', label); button.setAttribute('aria-pressed', String(dark));
   }
-  // Demonstration only: read state stays in RAM, never in account, Drive or notification settings.
-  const demoRead = new Set();
+  // v3.5.804: real notifications from js/background/notifications.js (demo: notifications-demo-v2). Items carry i18n keys
+  // and plain numbers only; this device keeps them (30 days, max 50). One icon per type in the accent tile.
+  const NOTICE_GROUP = { due:'Study', streak:'Study', mile:'Study', week:'Study', pro:'Account', quota:'Account', login:'Account', sync:'Sync', trash:'Sync', update:'Keepit', tip:'Keepit' };
+  const NOTICE_ICON = {
+    due:'<path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>',
+    streak:'<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+    mile:'<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+    week:'<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+    pro:'<path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7z"/><path d="M5 20h14"/>',
+    quota:'<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+    login:'<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/>',
+    sync:'<path d="m2 2 20 20"/><path d="M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193"/><path d="M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07"/>',
+    trash:'<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+    update:'<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>',
+    tip:'<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>'
+  };
+  const NOTICE_KEY = 'keepit-notices:v1';
+  const noticeIcon = type => NOTICE_ICON[type] ? `<svg viewBox="0 0 24 24" aria-hidden="true">${NOTICE_ICON[type]}</svg>` : bell;
   function attachHeader(root, {t, isDark, toggleTheme, openSettings, beforeOpen = () => {}, openReview = () => globalThis.LHN_DASHBOARD_START_REVIEW?.()}) {
     const button = root.querySelector('#headerNotificationsToggle'), panel = root.querySelector('#headerNotifications'), theme = root.querySelector('#headerThemeToggle');
     if (!button || !panel || !theme) return () => {};
-    let filter = 'all', disposed = false, placeFrame = 0, lastUnread = null;
+    let filter = 'all', disposed = false, placeFrame = 0, items = [], seenAt = 0;
     // v3.5.796: study streak left of the bell (extension pages only; see study-streak.js).
     const streak = globalThis.LHN_STUDY_STREAK?.attach(root, { t, openReview, onOpen:() => { close(); beforeOpen(); } }) || { close() {}, dispose() {} };
-    const samples = ['Welcome','Tip','Update'];
+    // t() of the Home page takes no variables: fill {n} here; "@key" values are i18n keys (tier, plan, feature names).
+    const fill = (key, vars = {}) => String(t(key)).replace(/\{(\w+)\}/g, (_, k) => { const v = vars?.[k]; return v == null ? '' : typeof v === 'string' && v.startsWith('@') ? t(v.slice(1)) : String(v); });
+    const ago = at => {
+      const sec = Math.min(0, Math.round((at - Date.now()) / 1000)), abs = Math.abs(sec);
+      try {
+        const format = new Intl.RelativeTimeFormat(t('noticeLocale'), { numeric:'auto' });
+        if (abs < 60) return format.format(0, 'second');
+        for (const [unit, size] of [['day', 86400], ['hour', 3600], ['minute', 60]]) if (abs >= size) return format.format(Math.round(sec / size), unit);
+      } catch { /* very old engines */ }
+      return new Date(at).toLocaleString();
+    };
     const close = (focus = false) => {
       cancelAnimationFrame(placeFrame); placeFrame = 0;
       if (panel.matches(':popover-open')) panel.hidePopover();
       panel.hidden = true; button.setAttribute('aria-expanded','false');
       if (focus) button.focus({preventScroll:true});
     };
+    const ring = () => {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const count = button.querySelector('.kp-header-unread');
+      for (const [el, cls, ms] of [[button,'is-ringing',950],[count,'is-bump',550]]) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms); }
+    };
+    // The bell rings once for unread items newer than the last ring (page open or while open), only in a visible tab.
+    const maybeRing = () => {
+      if (disposed || document.visibilityState !== 'visible' || !items.some(n => !n.read && n.at > seenAt)) return;
+      seenAt = Date.now(); ring();
+      LHN_MESSAGING.sendMessage({ type:'KEEPIT_NOTICES_SEEN' }).catch(() => {});
+    };
     const paint = () => {
-      const unread = samples.filter(id => !demoRead.has(id)).length;
+      const unread = items.filter(n => !n.read).length;
       button.title = t('notifications'); button.setAttribute('aria-label', `${t('notifications')} · ${unread}`);
-      const count = button.querySelector('.kp-header-unread'); count.textContent = unread; count.hidden = unread === 0;
-      // v3.5.801: a new notification rings the bell once and bumps the badge (demo: streak-effects-demo-v1).
-      if (lastUnread !== null && unread > lastUnread && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        for (const [el, cls, ms] of [[button,'is-ringing',950],[count,'is-bump',550]]) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms); }
-      }
-      lastUnread = unread;
+      const count = button.querySelector('.kp-header-unread'); count.textContent = unread > 9 ? '9+' : unread; count.hidden = unread === 0;
       panel.querySelector('#headerNotificationsTitle').textContent = t('notifications');
-      for (const el of panel.querySelectorAll('[data-notice-text]')) el.textContent = t(el.dataset.noticeText);
       const settings = panel.querySelector('[data-notice-settings]'), label = t('settings') + ': ' + t('notifications'); settings.title = label; settings.setAttribute('aria-label',label);
       for (const el of panel.querySelectorAll('[data-notice-filter]')) {
         el.textContent = t(el.dataset.noticeFilter === 'all' ? 'headerNoticeAll' : 'headerNoticeUnread');
@@ -116,8 +147,24 @@
       }
       panel.querySelector('[role=group]').setAttribute('aria-label',t('notifications'));
       const all = panel.querySelector('[data-notice-readall]'); all.textContent = t('headerNoticeReadAll'); all.disabled = unread === 0;
-      const visible = samples.filter(id => filter === 'all' || !demoRead.has(id));
-      panel.querySelector('.kp-notice-list').innerHTML = visible.length ? visible.map(id => `<button type="button" class="kp-notice-item ${demoRead.has(id) ? '' : 'is-unread'}" data-notice-id="${id}"><span class="kp-notice-symbol" aria-hidden="true">${bell}</span><span><strong>${escape(t('headerNotice'+id))}</strong><span>${escape(t('headerNotice'+id+'Body'))}</span><small>${escape(t('headerNoticeTime'))}</small></span><i aria-hidden="true"></i></button>`).join('') : `<div class="kp-notice-empty" role="status">${bell}<strong>${escape(t('headerNoticeEmpty'))}</strong><span>${escape(t('headerNoticeEmptyHelp'))}</span></div>`;
+      const visible = items.filter(n => filter === 'all' || !n.read), none = filter === 'all' ? 'headerNoticeEmptyAll' : 'headerNoticeEmpty';
+      panel.querySelector('.kp-notice-list').innerHTML = visible.length ? visible.map(n => `<button type="button" class="kp-notice-item ${n.read ? '' : 'is-unread'}" data-notice-id="${escape(n.id)}"><span class="kp-notice-symbol" aria-hidden="true">${noticeIcon(n.type)}</span><span><strong>${escape(fill(n.tk, n.vars))}</strong><span>${escape(fill(n.bk, n.vars))}</span><small>${escape(ago(n.at))} · ${escape(t('noticeGroup' + (NOTICE_GROUP[n.type] || 'Keepit')))}</small></span><i aria-hidden="true"></i></button>`).join('') : `<div class="kp-notice-empty" role="status">${bell}<strong>${escape(t(none))}</strong><span>${escape(t(none + 'Help'))}</span></div>`;
+    };
+    const load = box => {
+      if (disposed) return;
+      items = (Array.isArray(box?.items) ? box.items : []).filter(n => n && typeof n.id === 'string' && Object.hasOwn(NOTICE_GROUP, n.type));
+      seenAt = Math.max(seenAt, Number(box?.seenAt) || 0);
+      paint(); maybeRing();
+    };
+    const stored = (changes, area) => { if (area === 'local' && changes[NOTICE_KEY]) load(changes[NOTICE_KEY].newValue); };
+    const refresh = () => { if (document.visibilityState !== 'visible') return; LHN_MESSAGING.sendMessage({ type:'KEEPIT_NOTICES_LIST' }).then(r => { if (r?.ok) load(r); }).catch(() => {}); };
+    // Where an item leads: the Dashboard handles it in place; Home opens the streak here or asks the background to open the Dashboard.
+    const go = action => {
+      if (!action) return;
+      if (typeof globalThis.LHN_DASHBOARD_NOTICE === 'function') { globalThis.LHN_DASHBOARD_NOTICE(action); return; }
+      const fire = root.querySelector('#headerStreakToggle');
+      if (action === 'streak' && fire && !fire.hidden) { fire.click(); return; }
+      LHN_MESSAGING.sendMessage({ type:'KEEPIT_NOTICE_OPEN', action }).catch(() => {});
     };
     const content = root.querySelector('#dashboardScroller') || root.host || document.documentElement;
     const anchor = button.closest('#dashboardSharedTopbar,.home-profile-row') || button;
@@ -157,8 +204,13 @@
       const target = event.target.closest('[data-notice-settings],[data-notice-filter],[data-notice-readall],[data-notice-id]'); if (!target) return;
       if (target.hasAttribute('data-notice-settings')) { close(); openSettings(); return; }
       if (target.dataset.noticeFilter) filter = target.dataset.noticeFilter;
-      if (target.hasAttribute('data-notice-readall')) samples.forEach(id => demoRead.add(id));
-      if (target.dataset.noticeId) demoRead.add(target.dataset.noticeId);
+      if (target.hasAttribute('data-notice-readall')) { items.forEach(n => { n.read = true; }); LHN_MESSAGING.sendMessage({ type:'KEEPIT_NOTICES_READ', all:true }).catch(() => {}); }
+      if (target.dataset.noticeId) {
+        const item = items.find(n => n.id === target.dataset.noticeId); if (!item) return;
+        item.read = true; paint(); close();
+        LHN_MESSAGING.sendMessage({ type:'KEEPIT_NOTICES_READ', id:item.id }).catch(() => {});
+        go(item.action); return;
+      }
       paint();
       if (!target.isConnected) (panel.querySelector(`[data-notice-id="${target.dataset.noticeId}"]`) || panel.querySelector('[data-notice-filter]')).focus({preventScroll:true});
     };
@@ -184,7 +236,9 @@
     window.addEventListener('resize',resize);
     viewport?.addEventListener('resize',resize); viewport?.addEventListener('scroll',resize);
     panel.hidden = true; syncHeaderTheme(root,isDark(),t); paint();
-    return () => { disposed = true;close();streak.dispose();geometryObserver.disconnect();viewport?.removeEventListener('resize',resize);viewport?.removeEventListener('scroll',resize);button.removeEventListener('click',open);panel.removeEventListener('click',click);panel.removeEventListener('toggle',toggle);theme.removeEventListener('click',themeClick);profile?.removeEventListener('click',avatar);root.removeEventListener('pointerdown',outside);root.removeEventListener('keydown',key);root.removeEventListener('scroll',scroll,true);if(root!==document){document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',key);}window.removeEventListener('resize',resize); };
+    const visibility = () => { refresh(); maybeRing(); };
+    browser.storage.onChanged.addListener(stored); document.addEventListener('visibilitychange', visibility); refresh();
+    return () => { disposed = true;close();streak.dispose();browser.storage.onChanged.removeListener(stored);document.removeEventListener('visibilitychange',visibility);geometryObserver.disconnect();viewport?.removeEventListener('resize',resize);viewport?.removeEventListener('scroll',resize);button.removeEventListener('click',open);panel.removeEventListener('click',click);panel.removeEventListener('toggle',toggle);theme.removeEventListener('click',themeClick);profile?.removeEventListener('click',avatar);root.removeEventListener('pointerdown',outside);root.removeEventListener('keydown',key);root.removeEventListener('scroll',scroll,true);if(root!==document){document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',key);}window.removeEventListener('resize',resize); };
   }
   function attachHome(root, {t, notify}) {
     const menu = root.querySelector("#profileMenu"), button = root.querySelector("#dashboardHeaderProfileToggle");

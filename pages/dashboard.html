@@ -678,10 +678,15 @@
           <div class="dashboard-shortcut-reset-row"><button id="resetDashboardShortcuts" type="button" class="settings-action-button" data-panel-reset="shortcuts" data-i18n="resetShortcuts">Reset</button></div>
         </section>
         <section class="settings-panel-page" data-settings-panel="notifications" hidden="">
-          <div class="settings-panel-heading"><h2 data-i18n="notifications">Notifications</h2><p data-i18n="kpTabHelpNotifications">New feature news and the weekly summary.</p></div>
+          <div class="settings-panel-heading"><h2 data-i18n="notifications">Notifications</h2><p data-i18n="kpTabHelpNotifications"></p></div>
           <div class="settings-preference-list">
-            <label class="settings-preference-row"><span><strong data-i18n="notificationProductUpdates">Product updates and features</strong><small data-i18n="notificationProductUpdatesHelp">Show information about new features and highlighting tools.</small></span><span class="settings-switch"><input id="settingsProductUpdates" type="checkbox"><i></i></span></label>
-            <label class="settings-preference-row"><span><strong data-i18n="notificationWeeklySummary">Weekly summary</strong><small data-i18n="notificationWeeklySummaryHelp">Enable a weekly summary preference for this profile.</small></span><span class="settings-switch"><input id="settingsWeeklySummary" type="checkbox"><i></i></span></label>
+            <label class="settings-preference-row"><span><strong data-i18n="notifyStudy"></strong><small data-i18n="notifyStudyHelp"></small></span><span class="settings-switch"><input id="settingsNotifyStudy" type="checkbox" checked><i></i></span></label>
+            <label class="settings-preference-row"><span><strong data-i18n="notifyAccount"></strong><small data-i18n="notifyAccountHelp"></small></span><span class="settings-switch"><input id="settingsNotifyAccount" type="checkbox" checked><i></i></span></label>
+            <label class="settings-preference-row"><span><strong data-i18n="notifySync"></strong><small data-i18n="notifySyncHelp"></small></span><span class="settings-switch"><input id="settingsNotifySync" type="checkbox" checked><i></i></span></label>
+            <label class="settings-preference-row"><span><strong data-i18n="notifyKeepit"></strong><small data-i18n="notifyKeepitHelp"></small></span><span class="settings-switch"><input id="settingsProductUpdates" type="checkbox" checked><i></i></span></label>
+            <label class="settings-preference-row"><span><strong data-i18n="notifyChrome"></strong><small data-i18n="notifyChromeHelp"></small></span><span class="settings-switch"><input id="settingsNotifyChrome" type="checkbox" checked><i></i></span></label>
+            <label class="settings-preference-row"><span><strong data-i18n="notifyStreakHour"></strong><small data-i18n="notifyStreakHourHelp"></small></span><select id="settingsNotifyStreakHour"><option value="18">18:00</option><option value="19">19:00</option><option value="20" selected>20:00</option><option value="21">21:00</option><option value="22">22:00</option></select></label>
+            <div class="kp-dependent" data-kp-depends="settingsNotifyChrome"><label class="settings-preference-row"><span><strong data-i18n="notifyQuiet"></strong><small data-i18n="notifyQuietHelp"></small></span><span class="settings-switch"><input id="settingsNotifyQuiet" type="checkbox" checked><i></i></span></label></div>
           </div>
           <div class="dashboard-shortcut-reset-row kp-panel-reset"><button type="button" class="settings-action-button" data-panel-reset="notifications" data-i18n="resetShortcuts">Reset</button></div>
         </section>

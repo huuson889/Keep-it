@@ -100,6 +100,12 @@
 .kp-notifications{position:fixed;inset:auto;margin:0;width:min(288px,calc(100vw - 24px));z-index:1200;overflow:hidden;overscroll-behavior:contain;font:13px/1.4 var(--lhn-app-font-family,system-ui,-apple-system,"Segoe UI",sans-serif);text-align:left}
 .kp-notifications:not([hidden]){display:flex;flex-direction:column}
 .kp-notice-list{min-height:0;overflow:auto;overscroll-behavior:contain}
+/* v3.5.804: the list keeps Keepit's 3px scrollbar inside the Home shadow root too (dashboard.css rules do not reach it) */
+@supports not selector(::-webkit-scrollbar){.kp-notice-list{scrollbar-width:thin;scrollbar-color:#cbd5e1 transparent}.dark .kp-notice-list{scrollbar-color:#55555c transparent}}   /* Chromium ignores ::-webkit-scrollbar once scrollbar-width is set */
+.kp-notice-list::-webkit-scrollbar{width:3px;height:3px}
+.kp-notice-list::-webkit-scrollbar-track{background:transparent}
+.kp-notice-list::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:999px}
+.dark .kp-notice-list::-webkit-scrollbar-thumb{background:#55555c}
 .kp-notifications>.kp-notice-heading{position:relative;display:flex;flex:none;align-items:center;justify-content:space-between;flex-direction:row;min-height:0;padding:var(--kp-menu-heading-pad) 46px var(--kp-menu-heading-pad) 6px;gap:8px;font-size:14px;background:transparent;border:0;box-shadow:none}
 .kp-notifications>.kp-notice-heading strong{display:block;font-size:inherit;font-weight:600;color:var(--kp-menu-strong)}
 .kp-notice-heading [data-notice-settings]{position:absolute;right:6px;top:50%;transform:translateY(-50%);font-size:inherit}
