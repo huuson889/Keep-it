@@ -511,7 +511,6 @@ function openDashboardSettings(panel = "account", singlePage = false, targeted =
   void syncDocumentPreferences();
   closeMenus();
   dashboardSettingsChangedWhileOpen = false;
-  if (!settingsDefaultsCaptured) captureSettingsDefaults();
   refreshDashboardSettings();
   showDashboardSettingsPanel(panel);
   const dialog = $("dashboardSettingsDialog");
@@ -521,6 +520,8 @@ function openDashboardSettings(panel = "account", singlePage = false, targeted =
   // One navigation signal for direct calls, runtime messages, URLs and embedded readers.
   dialog.dispatchEvent(new CustomEvent("keepit:settings-navigate"));
   void refreshUsageLimitSettings();
+  // Show the sheet first; the Reset defaults are taken right after it is painted (usually already done when idle after load).
+  if (!settingsDefaultsCaptured) requestAnimationFrame(() => setTimeout(() => { if (!settingsDefaultsCaptured) captureSettingsDefaults(); }, 0));
 }
 // Reset at the end of each panel compares the controls with how they look on default settings:
 // render once with the defaults (lists / pronunciation / shortcuts are parts with their own defaults), remember, render the real values again.
@@ -708,7 +709,7 @@ function refreshSignedInProfile() {
   void promise.finally(() => { if (signedInProfileFlight?.promise === promise) signedInProfileFlight = null; }).catch(() => {});
   return promise;
 }
-function openAccountEntry() {
+function openAccountEntry(signInToContinue = false) {
   if (accountEntryFlight) return accountEntryFlight;
   if (googleAuthBusy) return Promise.resolve();
   const promise = (async () => {
@@ -724,6 +725,8 @@ function openAccountEntry() {
       // An account shortcut is not an instruction to open Settings underneath Login.
       if ($("dashboardSettingsDialog").open) $("dashboardSettingsDialog").close();
       openProfileAuth();
+      // A guest allowance ran out: say why Login opened (inside the popup; a page toast sits under the modal).
+      if (signInToContinue) showProfileAuthError(t("usageGuestLimit"));
     }
   })();
   accountEntryFlight = promise;
@@ -3605,8 +3608,8 @@ function savedDashboardView() {
   try {
     const saved = sessionStorage.getItem(DASHBOARD_ACTIVE_VIEW_KEY);
     const migrated = saved === "listening" ? "dictation" : saved;
-    return ["overview", "dictation", "highlights-notes", "documents", "trash"].includes(migrated) ? migrated : "overview";
-  } catch { return "overview"; }
+    return ["home", "overview", "dictation", "highlights-notes", "documents", "trash"].includes(migrated) ? migrated : "home";
+  } catch { return "home"; }
 }
 let dashboardViewSwitchCycle = 0, dashboardRestoreCycle = 0;
 function cancelDashboardEntranceEffects() {
@@ -3646,7 +3649,7 @@ function mountDashboardTrash(attempt = 0) {
 }
 function setDashboardView(view) {
   hideDashboardSidebarTooltip();
-  if (!["overview", "dictation", "highlights-notes", "documents", "trash"].includes(view)) view = "overview";
+  if (!["home", "overview", "dictation", "highlights-notes", "documents", "trash"].includes(view)) view = "overview";
   const previousView = activeDashboardView;
   if (previousView && previousView !== view && !dashboardScrollRestoring) {
     if (dashboardScrollSaveTimer !== null) { clearTimeout(dashboardScrollSaveTimer); dashboardScrollSaveTimer = null; }
@@ -3684,6 +3687,9 @@ function setDashboardView(view) {
   const showTrash = view === "trash";
   if (dashboardTrashView) dashboardTrashView.hidden = !showTrash;
   if (showTrash) mountDashboardTrash();
+  const homeView = document.getElementById("keepit-home");
+  if (homeView) homeView.hidden = view !== "home";
+  document.body.classList.toggle("dashboard-home-active", view === "home");
   document.body.classList.toggle("dashboard-overview-active", showOverview);
   document.body.classList.toggle("dashboard-trash-active", view === "trash");
   try { sessionStorage.setItem(DASHBOARD_ACTIVE_VIEW_KEY, view); } catch { /* session storage may be unavailable */ }
@@ -3877,7 +3883,7 @@ dashboardScroller?.addEventListener("scroll", syncDashboardDocumentsViewport, { 
 const dashboardParams=new URL(location.href).searchParams,requestedDocument=dashboardParams.get("document"),requestedView=dashboardParams.get("view"),requestedPdf=dashboardParams.get("openPdf"),requestedPdfHelp=dashboardParams.get("pdfHelp");
 // v3.5.542: Flashcards bấm từ thanh Keepit ở trang chủ = cờ một lần
 try { if (sessionStorage.getItem("keepitDashboardQuick") === "flashcards") { sessionStorage.removeItem("keepitDashboardQuick"); setTimeout(() => document.querySelector('[data-dashboard-action="flashcards"]')?.click(), 600); } } catch { /* session storage may be unavailable */ }
-if(/^[a-zA-Z0-9-]{16,80}$/.test(requestedDocument||"")){const uri=new URL(dashboardDocumentsFrame.dataset.src,location.href);uri.searchParams.set("document",requestedDocument);const annotation=dashboardParams.get("highlight");if(annotation)uri.searchParams.set("highlight",annotation);dashboardDocumentsFrame.dataset.src=uri.href;setDashboardView("documents");}else if(requestedView==="documents"&&requestedPdf){const uri=new URL(dashboardDocumentsFrame.dataset.src,location.href);uri.searchParams.set("openPdf",requestedPdf);if(requestedPdfHelp)uri.searchParams.set("pdfHelp",requestedPdfHelp);dashboardDocumentsFrame.dataset.src=uri.href;const address=new URL(location.href);address.searchParams.delete("view");address.searchParams.delete("openPdf");address.searchParams.delete("pdfHelp");history.replaceState(history.state,"",address.href);setDashboardView("documents");}else if(requestedView==="documents"){const address=new URL(location.href);address.searchParams.delete("view");history.replaceState(history.state,"",address.href);setDashboardView("documents");}else setDashboardView(savedDashboardView());
+if(/^[a-zA-Z0-9-]{16,80}$/.test(requestedDocument||"")){const uri=new URL(dashboardDocumentsFrame.dataset.src,location.href);uri.searchParams.set("document",requestedDocument);const annotation=dashboardParams.get("highlight");if(annotation)uri.searchParams.set("highlight",annotation);dashboardDocumentsFrame.dataset.src=uri.href;setDashboardView("documents");}else if(requestedView==="documents"&&requestedPdf){const uri=new URL(dashboardDocumentsFrame.dataset.src,location.href);uri.searchParams.set("openPdf",requestedPdf);if(requestedPdfHelp)uri.searchParams.set("pdfHelp",requestedPdfHelp);dashboardDocumentsFrame.dataset.src=uri.href;const address=new URL(location.href);address.searchParams.delete("view");address.searchParams.delete("openPdf");address.searchParams.delete("pdfHelp");history.replaceState(history.state,"",address.href);setDashboardView("documents");}else if(requestedView==="documents"){const address=new URL(location.href);address.searchParams.delete("view");history.replaceState(history.state,"",address.href);setDashboardView("documents");}else if(requestedView==="home"){const address=new URL(location.href);address.searchParams.delete("view");history.replaceState(history.state,"",address.href);setDashboardView("home");}else setDashboardView(savedDashboardView());
 // Both avatars open the same account menu and retain its existing action handlers.
 function toggleDashboardProfileMenu(event, fromHeader) {
   event.stopPropagation();
@@ -4555,7 +4561,7 @@ LHN_MESSAGING.onMessage.addListener((message,sender) => {
     if (shortcut) shortcut.click(); else openDashboardSettings(DASHBOARD_SETTINGS_TAB_NAMES.has(message.settingsTab) ? message.settingsTab : "account", false, message.settingsShortcut !== false && DASHBOARD_SETTINGS_TAB_NAMES.has(message.settingsTab));
     return;
   }
-  if (message?.type === "OPEN_DASHBOARD_ACCOUNT") return openAccountEntry();
+  if (message?.type === "OPEN_DASHBOARD_ACCOUNT") return openAccountEntry(message.signInToContinue === true);
   if (message?.type === "OPEN_DASHBOARD_BILINGUAL_SETTINGS") { openDashboardSettings("bilingualReader"); return; }
   if (message?.type !== "ANNOTATIONS_CHANGED") return;
   if (message.change?.origin === DASHBOARD_INSTANCE_ID) return;
@@ -4602,8 +4608,11 @@ load().then(async () => {
       dashboardDocumentsFrame.src = dashboardDocumentsFrame.dataset.src;
     } catch { /* khung chưa sẵn sàng */ }
   }, 500);
+  // Take the Settings Reset defaults while idle, so opening Settings later only renders once.
+  const captureSettingsWhenIdle = () => { if (!settingsDefaultsCaptured && !$("dashboardSettingsDialog").open) captureSettingsDefaults(); };
+  if (window.requestIdleCallback) window.requestIdleCallback(captureSettingsWhenIdle, { timeout:4000 }); else window.setTimeout(captureSettingsWhenIdle, 1500);
   if (new URLSearchParams(location.search).get("openFavorites") === "1") openFavoriteVideos(0, false);
-  if (new URLSearchParams(location.search).get("openAccount") === "1") await openAccountEntry();
+  if (new URLSearchParams(location.search).get("openAccount") === "1") await openAccountEntry(new URLSearchParams(location.search).get("signInToContinue") === "1");
   else if (new URLSearchParams(location.search).get("openSettings") === "1") { const params = new URLSearchParams(location.search); openDashboardSettings(params.get("openSettingsTab") || "account", params.get("singlePage") === "1", DASHBOARD_SETTINGS_TAB_NAMES.has(params.get("openSettingsTab"))); }
 });
 

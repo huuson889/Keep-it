@@ -4,7 +4,7 @@ if (typeof importScripts === "function") {
 const CONFIG = globalThis.LHN_CONFIG;
 const USAGE_LIMITS = globalThis.LHN_USAGE_LIMITS.create({ browser });
 globalThis.KeepitAccount=USAGE_LIMITS;
-const ENTITLEMENTS=globalThis.KeepitEntitlements=globalThis.LHN_ENTITLEMENTS.create({browser});
+const ENTITLEMENTS=globalThis.KeepitEntitlements=globalThis.LHN_ENTITLEMENTS.create({browser,signIn:()=>promptSignIn()});
 const KEEPIT_ACTION = browser.action || browser.browserAction;
 function isPdfTabUrl(value, depth = 0) {
   try {
@@ -236,10 +236,22 @@ async function fetchTtsAudio(message) {
   finally { if (ttsAudioRequests.get(key) === request) ttsAudioRequests.delete(key); }
 }
 // v3.5.281: favorites = Keepit bar "Yêu thích" (YouTube) → Highlights & Notes, quick filter "Yêu thích" (hearted videos)
-async function openDashboard(openSettings = false, openAccount = false, settingsTab = "account", favorites = false, settingsShortcut = false) {
+// Guest allowance used up: open the Login popup (once per burst of requests) with "Sign in to continue".
+let signInPromptAt = 0;
+function promptSignIn() {
+  if (Date.now() - signInPromptAt < 15000) return;
+  signInPromptAt = Date.now();
+  // v3.5.760: popup Đăng nhập ngay trên trang web đang mở (js/content/sign-in-popup.js); không được (trang chrome://, Bảng quản lý…) → Dashboard
+  void (async () => {
+    const [tab] = await browser.tabs.query({ active:true, lastFocusedWindow:true }).catch(() => []);
+    const shown = Number.isInteger(tab?.id) && /^https?:/.test(tab.url || "") ? await browser.tabs.sendMessage(tab.id, { type:"KEEPIT_SIGN_IN_POPUP" }, { frameId:0 }).catch(() => null) : null;
+    if (!shown?.ok) await openDashboard(true, true, "account", false, false, true);
+  })().catch(() => {});
+}
+async function openDashboard(openSettings = false, openAccount = false, settingsTab = "account", favorites = false, settingsShortcut = false, signInToContinue = false) {
   const dashboardUrl = browser.runtime.getURL("pages/dashboard.html");
   const favoritesUrl = `${dashboardUrl}?openFavorites=1`;
-  const settingsUrl = openAccount ? `${dashboardUrl}?openAccount=1` : `${dashboardUrl}?openSettings=1${settingsTab !== "account" || settingsShortcut ? `&openSettingsTab=${encodeURIComponent(settingsTab)}` : ""}`;
+  const settingsUrl = openAccount ? `${dashboardUrl}?openAccount=1${signInToContinue ? "&signInToContinue=1" : ""}` : `${dashboardUrl}?openSettings=1${settingsTab !== "account" || settingsShortcut ? `&openSettingsTab=${encodeURIComponent(settingsTab)}` : ""}`;
   const [tabs, activeTabs] = await Promise.all([
     browser.tabs.query({}),
     browser.tabs.query({ active: true, currentWindow: true })
@@ -254,7 +266,7 @@ async function openDashboard(openSettings = false, openAccount = false, settings
     await browser.windows.update(existing.windowId, { focused: true });
   }
   if (openSettings) {
-    try { await browser.tabs.sendMessage(existing.id, { type: settingsTab === "bilingualReader" ? "OPEN_DASHBOARD_BILINGUAL_SETTINGS" : openAccount ? "OPEN_DASHBOARD_ACCOUNT" : "OPEN_DASHBOARD_SETTINGS", settingsTab, settingsShortcut }); }
+    try { await browser.tabs.sendMessage(existing.id, { type: settingsTab === "bilingualReader" ? "OPEN_DASHBOARD_BILINGUAL_SETTINGS" : openAccount ? "OPEN_DASHBOARD_ACCOUNT" : "OPEN_DASHBOARD_SETTINGS", settingsTab, settingsShortcut, signInToContinue }); }
     catch { return browser.tabs.update(existing.id, { url: settingsUrl, active: true }); }
   }
   if (favorites) {
@@ -431,7 +443,7 @@ LHN_MESSAGING.onMessage.addListener(async (message, sender) => {
   if (message.type === "KEEPIT_DOCUMENT_LIFECYCLE") return LHN_DOCUMENT_LIFECYCLE.handle(message, sender);
   if (message.type === "LHN_ERROR_LOG") return globalThis.LHN_ERROR_LOGGER?.append(message.entry);
   if (typeof message.type === "string" && message.type.startsWith("WORD_CLASS_")) return wordClassMessage(message);
-  if(['KEEPIT_QUOTA_RESERVE','KEEPIT_QUOTA_COMMIT','KEEPIT_QUOTA_CANCEL','KEEPIT_POLICY_STATUS','KEEPIT_USAGE_STATUS'].includes(message.type))return ENTITLEMENTS.handle(message,sender);
+  if(['KEEPIT_QUOTA_RESERVE','KEEPIT_QUOTA_COMMIT','KEEPIT_QUOTA_CANCEL','KEEPIT_LESSON_LIMIT','KEEPIT_POLICY_STATUS','KEEPIT_USAGE_STATUS'].includes(message.type))return ENTITLEMENTS.handle(message,sender);
   if(message.type==='KEEPIT_ONLINE_TRANSLATE'){
     const p=await ENTITLEMENTS.operationPolicy();if(!p.active)return {active:false};
     const result=await LHN_TRANSLATE.translateBilingual(String(message.text||''),String(message.targetLang||'en'));return {active:true,...result};
@@ -488,9 +500,10 @@ LHN_MESSAGING.onMessage.addListener(async (message, sender) => {
   // Keepit bar ☰ "Trang chủ": the browser's start page in the sender's tab (Firefox: the home page; Chromium/Edge: the new-tab page).
   if (message.type === "OPEN_HOME") {
     if (!Number.isInteger(sender?.tab?.id)) return { ok: false };
-    const url = browser.runtime.getURL("pages/home.html");   // v3.5.180: the Keepit home page (was the browser start page)
+    const url = browser.runtime.getURL("pages/dashboard.html?view=home");   // v3.5.760: Trang chủ = view "home" của Dashboard
     try { await browser.tabs.update(sender.tab.id, { url }); return { ok: true }; } catch (error) { return { ok: false, error: String(error?.message || error) }; }
   }
+  if (message.type === "OPEN_LEGAL") return browser.tabs.create({ url:browser.runtime.getURL(`pages/legal.html#${message.doc === "privacy" ? "privacy" : "terms"}`) }).then(() => ({ ok:true }), () => ({ ok:false }));   // v3.5.760: popup Đăng nhập trên trang web
  if (message.type === "OPEN_DASHBOARD_BILINGUAL_SETTINGS") return openDashboard(true, false, "bilingualReader");
   if (message.type === "OPEN_HIGHLIGHT") return openHighlight(message.url, message.id);
   if (message.type === "TAB_NEIGHBORS" || message.type === "SWITCH_TAB") return tabNeighbors(message, sender);
