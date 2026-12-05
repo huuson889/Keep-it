@@ -222,9 +222,17 @@
      ô .55 / .08, viền .12) trên mọi thiết bị; icon mục luôn tím (2 cột: không nền icon, mục đang mở tô cả hàng); nút ngôn ngữ dài, thấp, chữ nhỏ () */
   #dashboardSettingsDialog { --kp-glass: rgba(255, 255, 255, .78); --kp-tile: rgba(255, 255, 255, .55); --kp-line: rgba(0, 0, 0, .12); --kp-field: rgba(255, 255, 255, .6); --kp-field-line: rgba(0, 0, 0, .14); --kp-pop: rgba(255, 255, 255, .94); --kp-blur: blur(24px) saturate(1.6); }
   html.dark #dashboardSettingsDialog { --kp-glass: rgba(24, 24, 28, .78); --kp-tile: rgba(255, 255, 255, .08); --kp-line: rgba(255, 255, 255, .12); --kp-field: rgba(255, 255, 255, .08); --kp-field-line: rgba(255, 255, 255, .14); --kp-pop: rgba(38, 38, 43, .96); }
-  /* kính nằm ở lớp ::before phía sau (không đặt backdrop-filter lên chính hộp thoại: như vậy ô tìm dính bên trong mới làm mờ được đúng nền kính) */
+  /* Kính tách khỏi nội dung cuộn như demo v16: không blur lồng trên ô tìm. */
   #dashboardSettingsDialog.dashboard-settings-dialog, html.dark #dashboardSettingsDialog.dashboard-settings-dialog { --kp-set-bg: transparent; --kp-set-tile: var(--kp-tile); --kp-set-line: var(--kp-line); background: transparent; border-color: var(--kp-line); isolation: isolate; }
-  #dashboardSettingsDialog.dashboard-settings-dialog::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--kp-glass); -webkit-backdrop-filter: var(--kp-blur); backdrop-filter: var(--kp-blur); pointer-events: none; }
+  #dashboardSettingsDialog > .settings-dialog-glass { position: absolute; inset: 0; z-index: 0; border-radius: inherit; background: var(--kp-glass); -webkit-backdrop-filter: var(--kp-blur); backdrop-filter: var(--kp-blur); pointer-events: none; contain: strict; transform: translateZ(0); will-change: transform; }
+  #dashboardSettingsDialog > .settings-window { z-index: 1; contain: layout paint; isolation: isolate; transform: translateZ(0); }
+  #dashboardSettingsDialog :is(.settings-window-sidebar, .settings-window-content) { transform: translateZ(0); }
+  body:has(dialog:modal:not(#dashboardSettingsDialog)) #dashboardSettingsDialog > .settings-dialog-glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  #dashboardSettingsDialog .settings-sheet-drag-zone { display: none; }
+  @media (orientation: portrait), (orientation: landscape) and (max-height: 499.98px) {
+    #dashboardSettingsDialog .settings-sheet-drag-zone { display: block; position: absolute; inset: 0 0 auto; height: 14px; touch-action: pan-x pinch-zoom; }
+    #dashboardSettingsDialog .settings-window-topbar { touch-action: pan-x pinch-zoom; }
+  }
   #dashboardSettingsDialog::backdrop { background: rgba(0, 0, 0, .4); backdrop-filter: none; }
   /* máy tính (ngang): nền sau nhạt như menu ☰ trên màn rộng → thấy rõ kính */
   @media (orientation: landscape) { #dashboardSettingsDialog::backdrop { background: rgba(0, 0, 0, .16); } }
@@ -247,8 +255,8 @@
   /* lớp bên trong trong suốt để thấy kính */
   #dashboardSettingsDialog :is(.settings-window, .settings-window-topbar, .settings-window-sidebar, .settings-window-content) { background: transparent !important; }
   #dashboardSettingsDialog :is(.settings-window-topbar, .settings-window-sidebar, .settings-window-profile, .settings-language-row, .settings-panel-heading, .settings-subsection) { border-color: var(--kp-line); }
-  /* ô tìm dính đầu cột nội dung: kính riêng (nội dung cuộn bên dưới bị làm mờ, không lộ chữ) */
-  #dashboardSettingsDialog .settings-window-content > .settings-search { background: transparent; -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
+  /* Ô tìm dính đầu cột: dùng dải nền khi cuộn, không blur lồng trên kính nền. */
+  #dashboardSettingsDialog .settings-window-content > .settings-search { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
   #dashboardSettingsDialog .settings-window-content > .settings-search::before { display: none; }
   #dashboardSettingsDialog .settings-window > .settings-search { background: transparent; }
   /* ô nhập, nút, thẻ: nền mờ cùng bộ màu kính (lựa chọn đang chọn / đang trỏ giữ khung tím như cũ) */
@@ -510,7 +518,21 @@
   @media (orientation: landscape) and (max-height: 499.98px) { #dashboardSettingsDialog .settings-window-content { --kp-px: 20px; } }
   #dashboardSettingsDialog { --kp-band: rgba(248, 248, 251, .86); }
   html.dark #dashboardSettingsDialog { --kp-band: rgba(30, 30, 35, .86); }
-  #dashboardSettingsDialog .settings-window-content.kp-scrolled > .settings-search { background: var(--kp-band); box-shadow: none; -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4); -webkit-mask-image: linear-gradient(#000 calc(100% - 12px), transparent); mask-image: linear-gradient(#000 calc(100% - 12px), transparent); }
+  #dashboardSettingsDialog .settings-window-content.kp-scrolled > .settings-search { background: var(--kp-band); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; -webkit-mask-image: linear-gradient(#000 calc(100% - 12px), transparent); mask-image: linear-gradient(#000 calc(100% - 12px), transparent); }
+  /* Floating popup uses the same fixed-control / clipped-scroll separation as
+     the portrait sheet. The 16px lower gap belongs to the fixed header, so no
+     menu row or page text can ever paint through or above the pinned controls. */
+  @media (orientation: landscape) and (min-height: 500px) {
+    #dashboardSettingsDialog .settings-window-column { --kp-px: clamp(16px, 3vw, 32px); display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+    #dashboardSettingsDialog .settings-window-column > .settings-search { position: relative; top: auto; flex: none; margin: 0; padding: var(--settings-pad-y) var(--kp-px) 16px; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; -webkit-mask-image: none; mask-image: none; }
+    #dashboardSettingsDialog .settings-window-column > .settings-search .settings-search-icon { left: calc(var(--kp-px) + 13px); }
+    #dashboardSettingsDialog .settings-window-column > .settings-window-content { width: 100%; min-height: 0; padding-top: 0; overflow-x: hidden; overflow-y: auto; }
+    #dashboardSettingsDialog .settings-window-sidebar:has(> .settings-sidebar-scroll) { display: flex; flex-direction: column; overflow: hidden; }
+    #dashboardSettingsDialog .settings-window-sidebar:has(> .settings-sidebar-scroll) > .settings-window-profile { flex: none; margin-bottom: 16px; }
+    #dashboardSettingsDialog .settings-sidebar-scroll { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+    #dashboardSettingsDialog .settings-sidebar-scroll::-webkit-scrollbar { display: none; }
+    #dashboardSettingsDialog :is(.settings-sidebar-scroll.kp-scrolled, .settings-window-column > .settings-window-content.kp-scrolled) { -webkit-mask-image: linear-gradient(transparent, #000 12px); mask-image: linear-gradient(transparent, #000 12px); }
+  }
 
   /* thẻ quy tắc phát âm: tên ngôn ngữ = cờ + tên bản ngữ + tên tiếng Anh (mờ), như ô chọn */
   #dashboardSettingsDialog .pronunciation-language-heading .kp-lang-title { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
@@ -917,38 +939,12 @@
   #dashboardSettingsDialog .settings-window-profile > .settings-profile-avatar { flex: none; }
   #dashboardSettingsDialog .settings-window-profile .kp-profile-text { display: flex; flex: 1 1 auto; flex-direction: column; align-items: flex-start; min-width: 0; }
   #dashboardSettingsDialog .settings-window-profile .kp-profile-text > :is(strong, #settingsProfileEmail) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  :is(#dashboardSettingsDialog .settings-window-profile, #profileMenu .dashboard-avatar-identity) > .kp-plan-badge { display: inline-flex !important; flex: none; align-self: center; align-items: center; gap: 4px; height: 21px; margin: 0 0 0 auto !important; padding: 0 8px !important; border: 1px solid #d7dce4; border-radius: 999px; background: #f1f5f9; color: #64748b !important; font: 600 10.5px/1 var(--lhn-app-font-family) !important; white-space: nowrap; overflow: visible !important; box-sizing: border-box; }
-  :is(#dashboardSettingsDialog .settings-window-profile, #profileMenu .dashboard-avatar-identity) > .kp-plan-badge svg { display: block; width: 12px; height: 12px; flex: none; }
-  :is(#dashboardSettingsDialog .settings-window-profile, #profileMenu .dashboard-avatar-identity) > .kp-plan-badge > span { display: inline !important; margin: 0 !important; padding: 0 !important; color: inherit !important; font: inherit !important; }
-  html.dark :is(#dashboardSettingsDialog .settings-window-profile, #profileMenu .dashboard-avatar-identity) > .kp-plan-badge { border-color: rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .06); color: #a1a1aa !important; }
-  /* Miễn phí = nhãn nền mờ như trước + vòng không phát sáng — chưa đăng nhập xám, đã đăng nhập xanh dương; Pro = vàng, Ultra = tím quyền lực (nền chuyển sắc đặc, chữ trắng) */
-  #dashboardSettingsDialog .settings-window-profile { --kp-plan: #7262df; --kp-plan-tint: rgba(143, 134, 242, .09); --kp-plan-line: rgba(143, 134, 242, .28); }   /* Miễn phí đã đăng nhập = xanh dương () */
-  #dashboardSettingsDialog .settings-window-profile:is(:is([data-plan="keyA"],[data-plan="pro"]), [data-plan="trial"]) { --kp-plan: #d97706; --kp-plan-tint: rgba(245, 158, 11, .12); --kp-plan-line: rgba(217, 119, 6, .32); }
-  #dashboardSettingsDialog .settings-window-profile:is([data-plan="keyB"],[data-plan="ultra"]) { --kp-plan: #7c3aed; --kp-plan-tint: rgba(124, 58, 237, .12); --kp-plan-line: rgba(124, 58, 237, .34); }
-  html.dark #dashboardSettingsDialog .settings-window-profile { --kp-plan: #a5a9ff; --kp-plan-tint: rgba(165, 169, 255, .1); --kp-plan-line: rgba(165, 169, 255, .3); }
-  #dashboardSettingsDialog .settings-window-profile:has(> .profile-avatar-guest) { --kp-plan: #a1a1aa; --kp-plan-tint: rgba(113, 113, 122, .07); --kp-plan-line: rgba(113, 113, 122, .22); }   /* chưa đăng nhập = xám */
-  html.dark #dashboardSettingsDialog .settings-window-profile:has(> .profile-avatar-guest) { --kp-plan: #8a8a91; --kp-plan-tint: rgba(255, 255, 255, .04); --kp-plan-line: rgba(255, 255, 255, .14); }
-  html.dark #dashboardSettingsDialog .settings-window-profile:is(:is([data-plan="keyA"],[data-plan="pro"]), [data-plan="trial"]) { --kp-plan: #fbbf24; --kp-plan-tint: rgba(251, 191, 36, .12); --kp-plan-line: rgba(251, 191, 36, .34); }
-  html.dark #dashboardSettingsDialog .settings-window-profile:is([data-plan="keyB"],[data-plan="ultra"]) { --kp-plan: #a78bfa; --kp-plan-tint: rgba(139, 92, 246, .18); --kp-plan-line: rgba(167, 139, 250, .4); }
-  :is(#dashboardSettingsDialog .settings-window-profile, #profileMenu .dashboard-avatar-identity) > .kp-plan-badge[data-plan], html.dark :is(#dashboardSettingsDialog .settings-window-profile, #profileMenu .dashboard-avatar-identity) > .kp-plan-badge[data-plan] { border-color: transparent; color: #fff !important; text-shadow: 0 1px 1px rgba(0, 0, 0, .12); }
-  :is(#dashboardSettingsDialog .settings-window-profile, #profileMenu .dashboard-avatar-identity) > .kp-plan-badge[data-plan="free"] { border-color: #b9b3ff; background: #f2efff; color: #6b5ce0 !important; text-shadow: none; box-shadow: none; }   /* kiểu nền mờ , màu xanh dương */
-  html.dark :is(#dashboardSettingsDialog .settings-window-profile, #profileMenu .dashboard-avatar-identity) > .kp-plan-badge[data-plan="free"] { border-color: rgba(165, 169, 255, .6); background: rgba(165, 169, 255, .12); color: #b9b3ff !important; text-shadow: none; box-shadow: none; }
-  :is(#dashboardSettingsDialog .settings-window-profile:has(> .profile-avatar-guest), #profileMenu .dashboard-avatar-identity.is-guest) > .kp-plan-badge[data-plan="free"] { border-color: #aab4c3; background: #f1f5f9; color: #475569 !important; }   /* chưa đăng nhập = nền nhãn Bảng quản lý, chữ + viền đậm hơn */
-  html.dark :is(#dashboardSettingsDialog .settings-window-profile:has(> .profile-avatar-guest), #profileMenu .dashboard-avatar-identity.is-guest) > .kp-plan-badge[data-plan="free"] { border-color: rgba(255, 255, 255, .28); background: rgba(255, 255, 255, .06); color: #d0d0d4 !important; }
-  :is(#dashboardSettingsDialog .settings-window-profile, #profileMenu .dashboard-avatar-identity) > .kp-plan-badge:is(:is([data-plan="keyA"],[data-plan="pro"]), [data-plan="trial"]), html.dark :is(#dashboardSettingsDialog .settings-window-profile, #profileMenu .dashboard-avatar-identity) > .kp-plan-badge:is(:is([data-plan="keyA"],[data-plan="pro"]), [data-plan="trial"]) { background: linear-gradient(135deg, #f59e0b, #b45309); box-shadow: 0 2px 8px rgba(180, 83, 9, .3); }
-  :is(#dashboardSettingsDialog .settings-window-profile, #profileMenu .dashboard-avatar-identity) > .kp-plan-badge:is([data-plan="keyB"],[data-plan="ultra"]), html.dark :is(#dashboardSettingsDialog .settings-window-profile, #profileMenu .dashboard-avatar-identity) > .kp-plan-badge:is([data-plan="keyB"],[data-plan="ultra"]) { background: linear-gradient(135deg, #8b5cf6, #5b21b6); box-shadow: 0 2px 8px rgba(109, 40, 217, .35); }
   /* thẻ hồ sơ theo gói: mọi thẻ có nền C (chuyển sắc nhạt màu gói + viền mảnh); Pro / Ultra thêm vòng quanh avatar (kiểu D) */
   #dashboardSettingsDialog .settings-window-profile { position: relative; isolation: isolate; }
   #dashboardSettingsDialog .settings-window-profile::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; background: linear-gradient(120deg, var(--kp-plan-tint), transparent 85%); box-shadow: inset 0 0 0 1px var(--kp-plan-line); transition: background .25s ease, box-shadow .25s ease; }
   #dashboardSettingsDialog .settings-window-profile:is([data-plan="keyB"],[data-plan="ultra"])::before { background: linear-gradient(120deg, rgba(124, 58, 237, .2), rgba(91, 33, 182, .06) 70%, transparent); }
   html.dark #dashboardSettingsDialog .settings-window-profile:is([data-plan="keyB"],[data-plan="ultra"])::before { background: linear-gradient(120deg, rgba(139, 92, 246, .3), rgba(91, 33, 182, .1) 70%, transparent); }
-  #dashboardSettingsDialog .settings-window-profile > .settings-profile-avatar { transition: box-shadow .25s ease, outline-color .25s ease; }
-  #dashboardSettingsDialog .settings-window-profile:is(:is([data-plan="keyA"],[data-plan="pro"]), :is([data-plan="keyB"],[data-plan="ultra"]), [data-plan="trial"]) > .settings-profile-avatar:not(.profile-avatar-guest) { outline: 2px solid var(--kp-plan); outline-offset: 2px; }
-  #dashboardSettingsDialog .settings-window-profile:is([data-plan="keyB"],[data-plan="ultra"]) > .settings-profile-avatar:not(.profile-avatar-guest) { box-shadow: 0 0 14px 4px rgba(124, 58, 237, .32); }
-  html.dark #dashboardSettingsDialog .settings-window-profile:is([data-plan="keyB"],[data-plan="ultra"]) > .settings-profile-avatar:not(.profile-avatar-guest) { box-shadow: 0 0 14px 4px rgba(139, 92, 246, .38); }
-  /* khách: giữ vòng tròn viền như cũ; bên trong một màu trùng nền thẻ quanh chữ "Bạn", không bóng trong; icon xám trung tính */
-  :root #dashboardSettingsDialog .settings-window-profile > .settings-profile-avatar.profile-avatar-guest { background: transparent !important; box-shadow: none !important; color: #71717a !important; }
-  html.dark #dashboardSettingsDialog .settings-window-profile > .settings-profile-avatar.profile-avatar-guest { color: #a1a1aa !important; }
+
 
   /* thông báo không có nút; khi Cài đặt đóng thì hiện giữa đáy Bảng quản lý (cùng kiểu toast của Cài đặt) */
   #dashboardSettingsDialog .kp-toast.is-note, body > .kp-toast.is-note { padding: 10px 16px; }
@@ -1163,7 +1159,7 @@
   /* Trong sheet của thanh Keepit (html.kp-embed, xem responsive-nav.js): lấp đầy khung, sheet ngoài có tay nắm / bo góc */
   html.kp-embed, html.kp-embed body { overflow: hidden; overscroll-behavior: none; background: transparent !important; color-scheme: light; }
   html.kp-embed #dashboardSettingsDialog.dashboard-settings-dialog { position: fixed !important; inset: 0 !important; margin: 0 !important; width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; transform: none !important; transition: none !important; background: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-  html.kp-embed #dashboardSettingsDialog.dashboard-settings-dialog::before { display: none; }
+  html.kp-embed #dashboardSettingsDialog > .settings-dialog-glass, html.kp-embed #dashboardSettingsDialog .settings-sheet-drag-zone { display: none; }
   /* chỉ thấy Cài đặt: phần còn lại của Bảng quản lý ẩn (Cài đặt trong suốt để lộ kính của sheet ngoài) */
   html.kp-embed body { visibility: hidden; }
   html.kp-embed #dashboardSettingsDialog { visibility: visible; }

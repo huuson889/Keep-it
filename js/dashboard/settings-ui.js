@@ -162,6 +162,7 @@
       input.addEventListener("keydown", event => { if (event.key === "Escape" && input.value) { event.preventDefault(); event.stopPropagation(); reset(); } });
       dialog.querySelectorAll("[data-settings-tab]").forEach(button => button.addEventListener("click", reset));
       dialog.addEventListener("close", reset);
+      dialog.addEventListener("keepit:settings-navigate", reset);
     }
     return Object.freeze({ initLanguagePicker, syncLanguagePicker, closeLanguagePicker, renderLanguageOptions, renderWebsiteList, syncReaderControls, initSettingsSearch });
   }
@@ -334,8 +335,7 @@
         if (side) { side.dataset.plan = id; side.dataset.i18nAriaLabel = key;
           side.innerHTML = svg + `<span data-i18n="${key}">${label}</span>`;
           side.setAttribute("aria-label", t(key)); }
-        const menuPlan = $("profileMenuPlan");
-        if (menuPlan) { menuPlan.dataset.plan = id; menuPlan.innerHTML = svg + `<span data-i18n="${key}">${label}</span>`; }
+        LHN_PROFILE_MENU.updatePlan(document, id, t);
         document.querySelectorAll(".dashboard-reference-profile-wrap").forEach(wrap => { wrap.dataset.plan = id; });
       }
       $("settingsProfilePlan")?.closest(".settings-window-profile")?.setAttribute("data-plan", "free");

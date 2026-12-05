@@ -63,7 +63,7 @@
     closeSheet();
     if (action === "documents") click(navItem('[data-dashboard-view="documents"]'));
     else if (action === "settings") click(document.getElementById("dashboardSidebarSettings"));
-    else if (action === "account") { wantSettingsPanel = true; click(document.querySelector('#profileMenu [data-profile-menu-action="account"]')); }
+    else if (action === "account") click(document.querySelector('#profileMenu [data-profile-menu-action="account"]'));
     else if (action === "theme") click(document.getElementById("dashboardSidebarThemeToggle"));
   });
   // drag the sheet down to close
@@ -158,13 +158,7 @@
   const settingsDialog = document.getElementById("dashboardSettingsDialog");
   // Settings inside the Keepit bar sheet (?openSettings=1&sheet=1): the outer sheet handles dragging
   const SHEET_EMBED = window.top !== window && new URLSearchParams(location.search).get("sheet") === "1";
-  let wantSettingsPanel = /[?&]openSettingsTab=/.test(location.search) || /[?&]openAccount=1/.test(location.search);
-  // Avatar shortcuts request a detail page before Dashboard opens the dialog.
-  // Capture runs before its existing action handlers; generic Settings still opens the list.
-  document.getElementById("profileMenu")?.addEventListener("click", event => {
-    const action = event.target.closest("[data-profile-menu-action]")?.dataset.profileMenuAction;
-    if (["account", "settings", "appearance", "shortcuts", "about"].includes(action) || event.target.closest("#profileMenuSyncItem")) wantSettingsPanel = true;
-  }, true);
+  const SETTINGS_POPUP = matchMedia("(orientation: landscape) and (min-height: 500px)");
   let settingsPanelState = false, ignorePop = false;
   const settingsSearch = settingsDialog?.querySelector(".settings-search");
   const settingsInput = settingsDialog?.querySelector("#settingsSearch");
@@ -180,9 +174,7 @@
     // (sheet trong thanh Keepit: sheet_embed.js bắt trước → về menu ☰)
     back.addEventListener("click", () => { if (PUSH.matches && settingsDialog.classList.contains("rn-set-panel")) setSettingsPanel(false, true); else settingsDialog.close(); });
     settingsDialog.querySelector(".settings-window-title")?.appendChild(settingsTitle);
-    nav?.addEventListener("click", event => { if (event.target.closest("[data-settings-tab]")) setSettingsPanel(true); });
-    // chạm thẻ hồ sơ = mở Tài khoản
-    settingsDialog.querySelector(".settings-window-profile")?.addEventListener("click", () => click(settingsDialog.querySelector('[data-settings-tab="account"]')));
+    nav?.addEventListener("click", event => { if (event.target.closest("[data-settings-tab]")) { setSettingsPanel(true); revealSettingsTab(); } });
     settingsInput?.addEventListener("input", syncSettingsSearch);
     // Cử chỉ | Phím tắt
     // máy tính: cũng có Cử chỉ | Phím tắt như máy tính bảng, nhưng mở mục là vào Phím tắt trước; cảm ứng: Cử chỉ trước
@@ -202,21 +194,65 @@
     // 2 cột: ô tìm dính đầu cột nội dung; chỉ khi nội dung cuộn xuống dưới nó mới hiện nền (không lồng blur trong kính → không rung, trong sheet cũng đúng)
     const settingsContent = settingsDialog.querySelector(".settings-window-content");
     settingsContent?.addEventListener("scroll", () => settingsContent.classList.toggle("kp-scrolled", settingsContent.scrollTop > 2), { passive:true });
+    SETTINGS_POPUP.addEventListener?.("change", placeSettingsSearch);
     PUSH.addEventListener?.("change", () => { placeSettingsSearch(); if (!PUSH.matches) settingsDialog.classList.remove("rn-set-panel", "rn-set-searching"); else syncSettingsSearch(); });
+    settingsDialog.addEventListener("keepit:settings-navigate", navigateSettings);
     new MutationObserver(() => {
       // mở: focus vào chính hộp thoại (không phải nút ‹ / ✕ / phóng to → không hiện viền focus đen); Tab vẫn đi tiếp như thường
-      if (settingsDialog.open) { if (settingsDialog.querySelector('[data-settings-tab="shortcuts"].is-active')) defaultKeysMode(); setSettingsPanel(wantSettingsPanel, false, true); wantSettingsPanel = false; settingsDialog.tabIndex = -1; requestAnimationFrame(() => { if (settingsDialog.open && !settingsDialog.contains(document.activeElement) || document.activeElement?.closest?.(".settings-window-actions, .rn-set-back")) settingsDialog.focus({ preventScroll:true }); }); }
+      if (settingsDialog.open) { if (settingsDialog.querySelector('[data-settings-tab="shortcuts"].is-active')) defaultKeysMode(); navigateSettings(); settingsDialog.tabIndex = -1; requestAnimationFrame(() => { if (settingsDialog.open && !settingsDialog.contains(document.activeElement) || document.activeElement?.closest?.(".settings-window-actions, .rn-set-back")) settingsDialog.focus({ preventScroll:true }); }); }
       else { settingsDialog.classList.remove("rn-set-panel", "rn-set-searching"); if (settingsPanelState) { settingsPanelState = false; ignorePop = true; try { history.back(); } catch { ignorePop = false; } } }
     }).observe(settingsDialog, { attributes:true, attributeFilter:["open"] });
-    // dọc: vuốt xuống ở bất kỳ đâu trên sheet để đóng (danh sách đang cuộn thì cuộn lên trước) — cùng sheet-kit với các sheet khác
-    globalThis.LHN_SHEET?.attach(settingsDialog, { isOpen:() => settingsDialog.open && SHEET.matches && !SHEET_EMBED, close:() => settingsDialog.close(), watch:settingsDialog });
+    // Như demo v16: vùng nội dung cuộn native; chỉ header/grip nhận cử chỉ kéo đóng.
+    globalThis.LHN_SHEET?.attach(settingsDialog, { isOpen:() => settingsDialog.open && SHEET.matches && !SHEET_EMBED, close:() => settingsDialog.close(), watch:settingsDialog,
+      nativeScroll:true, dragHandles:() => [topbar, settingsDialog.querySelector(".settings-sheet-drag-zone")] });
+    // A cold-start URL can finish Dashboard's async load before this script installs its observer.
+    if (settingsDialog.open) navigateSettings();
   }
-  // điện thoại dọc (cả trong sheet của thanh Keepit): ô tìm ghim dưới tiêu đề (ngoài các cột); 2 cột (mọi nơi): đầu cột nội dung như máy tính
+  // Reuse the sheet's structure: fixed controls are siblings of, not overlays
+  // inside, the scrolling content. Unwrap on exit so sheet DOM stays unchanged.
   function placeSettingsSearch() {
     if (!settingsSearch) return;
     const win = settingsDialog.querySelector(".settings-window"), content = settingsDialog.querySelector(".settings-window-content");
+    const sidebar = settingsDialog.querySelector(".settings-window-sidebar"), profile = sidebar?.querySelector(".settings-window-profile");
+    let column = settingsDialog.querySelector(".settings-window-column"), list = sidebar?.querySelector(":scope > .settings-sidebar-scroll");
+    if (SETTINGS_POPUP.matches && !SHEET_EMBED && !document.documentElement.classList.contains("kp-embed")) {
+      if (!column) { column = document.createElement("div"); column.className = "settings-window-column"; content.before(column); column.append(content); }
+      if (settingsSearch.parentElement !== column) column.prepend(settingsSearch);
+      if (!list && sidebar && profile) {
+        list = document.createElement("div"); list.className = "settings-sidebar-scroll";
+        for (const child of [...sidebar.children]) if (child !== profile) list.append(child);
+        sidebar.append(list);
+        list.addEventListener("scroll", () => list.classList.toggle("kp-scrolled", list.scrollTop > 2), { passive:true });
+      }
+      revealSettingsTab();
+      return;
+    }
     if (PUSH.matches) { if (settingsSearch.parentElement !== win) settingsDialog.querySelector(".settings-window-topbar")?.after(settingsSearch); }
     else if (settingsSearch.parentElement !== content) content?.prepend(settingsSearch);
+    if (column) column.replaceWith(content);
+    if (list) list.replaceWith(...list.childNodes);
+    revealSettingsTab();
+  }
+  // Reveal only the navigation scroller: never scroll the page or pinned profile/search.
+  function revealSettingsTab() {
+    requestAnimationFrame(() => {
+      if (!settingsDialog?.open || PUSH.matches) return;
+      const item = settingsDialog.querySelector(".settings-nav-item.is-active");
+      const sidebar = settingsDialog.querySelector(".settings-window-sidebar");
+      const list = sidebar?.querySelector(":scope > .settings-sidebar-scroll") || sidebar;
+      if (!item || !list || !item.getClientRects().length || !list.clientHeight) return;
+      const bounds = list.getBoundingClientRect(), rect = item.getBoundingClientRect();
+      const scale = bounds.height / list.offsetHeight || 1;
+      const center = bounds.top + (list.clientTop + list.clientHeight / 2) * scale;
+      const target = list.scrollTop + ((rect.top + rect.bottom) / 2 - center) / scale;
+      list.scrollTop = Math.max(0, Math.min(target, list.scrollHeight - list.clientHeight));
+    });
+  }
+  function navigateSettings() {
+    if (!settingsDialog?.open) return;
+    settingsDialog.classList.remove("rn-set-searching");
+    setSettingsPanel(settingsDialog.dataset.settingsTargeted === "true", false, true);
+    revealSettingsTab();
   }
   function syncSettingsSearch() {
     if (!settingsDialog) return;

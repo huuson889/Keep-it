@@ -10,7 +10,7 @@ let annotations = [], favorites = [], favoriteVideos = [], favoriteNoteIds = new
 const DEMO_PROFILE_KEY = LHN_ACCOUNT.KEY;
 const BILINGUAL_READER_SETTINGS_KEY = "lhnBilingualReaderSettings";
 const LAST_DASHBOARD_SETTINGS_TAB_KEY = "lhnDashboardLastSettingsTab";
-const DASHBOARD_SETTINGS_TAB_NAMES = new Set(["account", "documents", "notes", "translate", "dictionary", "wordClass", "iconDisplay", "askAI", "speech", "bilingualReader", "disableWeb", "appearance", "keepitBar", "shortcuts", "notifications", "backup", "upgrade", "reset", "about"]);
+const DASHBOARD_SETTINGS_TAB_NAMES = new Set(CONFIG.DASHBOARD_SETTINGS_TABS);
 let lastDashboardSettingsTab = "account";
 const DEFAULT_BILINGUAL_READER_SETTINGS = globalThis.LHN_DEFAULTS.reader;
 let bilingualReaderSettings = { ...DEFAULT_BILINGUAL_READER_SETTINGS };
@@ -111,17 +111,11 @@ function syncDashboardTheme() {
   const state = $("profileAppearanceState");
   if (state) state.textContent = t(dark ? "darkMode" : "lightMode");
   syncDashboardDocumentsTheme();
-  const sidebarThemeLabel = $("dashboardSidebarThemeText"), sidebarThemeButton = $("dashboardSidebarThemeToggle");
-  if (sidebarThemeLabel) sidebarThemeLabel.textContent = t(dark ? "dashboardThemeDark" : "dashboardThemeLight");
-  if (sidebarThemeButton) {
-    sidebarThemeButton.setAttribute("aria-pressed", String(dark));
-    sidebarThemeButton.setAttribute("aria-label", t(dark ? "dashboardThemeDark" : "dashboardThemeLight"));
-    sidebarThemeButton.title = t("dashboardThemeToggleLabel");
-  }
+  LHN_PROFILE_MENU.syncHeaderTheme(document, dark, t);
 }
 function showDashboardSettingsPanel(name) {
   const requestedPanel = DASHBOARD_SETTINGS_TAB_NAMES.has(name) ? name : "account";
-  const panelName = !demoProfile && requestedPanel === "upgrade" ? "account" : requestedPanel;
+  const panelName = !demoProfile && ["upgrade", "backup"].includes(requestedPanel) ? "account" : requestedPanel;
   lastDashboardSettingsTab = panelName;
   browser.storage.local.set({ [LAST_DASHBOARD_SETTINGS_TAB_KEY]:panelName }).catch(() => {});
   document.querySelectorAll("[data-settings-panel]").forEach(panel => { const active = panel.dataset.settingsPanel === panelName; panel.hidden = !active; panel.classList.toggle("is-active", active); });
@@ -174,9 +168,8 @@ globalThis.LHN_SETTINGS_PREVIEWS?.init({ undo:SETTINGS_KIT.undo, drive:{
   finishAuth:() => {},
   clearSession() { previewIdentityOverride = true; drivePreviewSession = false; demoProfile = null; renderProfileMenu(); if ($("dashboardSettingsDialog").open) refreshDashboardSettings(); },
   openBackup() {
-    if (!$("dashboardSettingsDialog").open) openDashboardSettings("backup");
-    // Use native tab navigation after the open observer: portrait must enter the Backup detail, too.
-    return new Promise(resolve => requestAnimationFrame(() => { document.querySelector('[data-settings-tab="backup"]').click(); resolve(); }));
+    openDashboardSettings("backup");
+    return new Promise(resolve => requestAnimationFrame(resolve));
   }
 } });
 const AUTH_POPUP = LHN_AUTH_POPUP.attach($("profileAuthDialog"), { dark:() => document.documentElement.classList.contains("dark"), coarse:() => document.documentElement.classList.contains("kp-coarse") });
@@ -313,10 +306,13 @@ function refreshDashboardSettings() {
   const displayName = demoProfile ? profileDisplayName(demoProfile) : t("profileGuest"), email = demoProfile ? String(demoProfile.email || "").trim() : t("profileLocal");
   $("settingsProfileName").textContent = displayName;
   $("settingsProfileEmail").textContent = email;
-  const upgradeTab = document.querySelector('[data-settings-tab="upgrade"]');
-  upgradeTab.hidden = !demoProfile;
-  upgradeTab.style.display = demoProfile ? "" : "none";
-  if (!demoProfile && document.querySelector('[data-settings-panel="upgrade"].is-active')) showDashboardSettingsPanel("account");
+  for (const name of ["upgrade", "backup"]) {
+    const tab = document.querySelector(`[data-settings-tab="${name}"]`);
+    tab.hidden = !demoProfile;
+    tab.style.display = demoProfile ? "" : "none";
+    if (!demoProfile && document.querySelector(`[data-settings-panel="${name}"].is-active`)) showDashboardSettingsPanel("account");
+  }
+  document.querySelector(".settings-window-profile").setAttribute("aria-label", t(demoProfile ? "account" : "profileLogin"));
   const accountState = $("settingsAccountState"), accountMode = demoProfile ? "signed-in" : "guest";
   if (accountState.dataset.mode !== accountMode) {
     const template = $(demoProfile ? "settingsAccountSignedInTemplate" : "settingsAccountGuestTemplate");
@@ -344,6 +340,7 @@ function refreshDashboardSettings() {
   }
   const settingsAvatar = $("settingsProfileAvatar");
   settingsAvatar.classList.toggle("profile-avatar-guest", !demoProfile);
+  settingsAvatar.closest(".kp-account-plan").classList.toggle("is-guest", !demoProfile);
   settingsAvatar.innerHTML = demoProfile
     ? profilePictureMarkup(demoProfile, escapeHtml(String(displayName).slice(0, 1).toLocaleUpperCase()))
     : '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>';
@@ -509,7 +506,7 @@ async function saveDashboardSettings(nextValues) {
   catch (error) { dashboardSettings = previous; dashboardSettingsChangedWhileOpen = previousToastState; syncDashboardTheme(); refreshDashboardSettings(); console.warn("Could not save dashboard settings", error); return false; }
 }
 let documentSettingsSinglePage = false;
-function openDashboardSettings(panel = "account", singlePage = false) {
+function openDashboardSettings(panel = "account", singlePage = false, targeted = true) {
   documentSettingsSinglePage = singlePage;
   void syncDocumentPreferences();
   closeMenus();
@@ -517,8 +514,12 @@ function openDashboardSettings(panel = "account", singlePage = false) {
   if (!settingsDefaultsCaptured) captureSettingsDefaults();
   refreshDashboardSettings();
   showDashboardSettingsPanel(panel);
-  $("dashboardSettingsDialog").classList.remove("is-maximized");
-  $("dashboardSettingsDialog").showModal();
+  const dialog = $("dashboardSettingsDialog");
+  dialog.dataset.settingsTargeted = String(targeted);
+  dialog.classList.remove("is-maximized");
+  if (!dialog.open) dialog.showModal();
+  // One navigation signal for direct calls, runtime messages, URLs and embedded readers.
+  dialog.dispatchEvent(new CustomEvent("keepit:settings-navigate"));
   void refreshUsageLimitSettings();
 }
 // Reset at the end of each panel compares the controls with how they look on default settings:
@@ -598,6 +599,7 @@ function renderProfileMenu() {
   if (menuToggleName) menuToggleName.textContent = activeName;
   if (menuToggleEmail) { menuToggleEmail.textContent = activeEmail; menuToggleEmail.hidden = !activeEmail; }
   LHN_PROFILE_MENU.render(document, demoProfile, t);
+  LHN_PROFILE_MENU.syncHeaderTheme(document, document.documentElement.classList.contains("dark"), t);
   const guestAvatar = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>';
   if (menuAvatar) {
     menuAvatar.classList.toggle("profile-avatar-guest", !demoProfile);
@@ -3237,7 +3239,6 @@ let dashboardSidebarTooltipTimer = 0, dashboardSidebarTooltipTarget = null;
 function dashboardSidebarTooltipItem(target) { return target?.closest?.(".reference-nav-item, .reference-footer-button") || null; }
 function dashboardSidebarTooltipLabel(item) {
   if (item?.classList.contains("reference-nav-item")) return item.querySelector(".nav-label")?.textContent.trim() || item.getAttribute("aria-label") || item.title || "";
-  if (item?.id === "dashboardSidebarThemeToggle") return item.querySelector("#dashboardSidebarThemeText")?.textContent.trim() || item.getAttribute("aria-label") || "";
   return item?.getAttribute("aria-label") || item?.title || item?.querySelector(".nav-label")?.textContent.trim() || "";
 }
 function hideDashboardSidebarTooltip() {
@@ -3727,7 +3728,7 @@ LHN_MESSAGING.onMessage.addListener(message=>{
 });
 window.addEventListener("message", event => {
   if (event.origin !== location.origin || event.source !== dashboardDocumentsFrame.contentWindow) return;
-  if(event.data?.type==="KEEPIT_DOCUMENTS_SETTINGS"&&activeDashboardView==="documents"){const tab=event.data.tab==="documents"?"documents":"bilingualReader";openDashboardSettings(tab,event.data.singlePage===true);if(tab==="documents"&&matchMedia("(orientation: portrait)").matches)requestAnimationFrame(()=>document.querySelector('[data-settings-tab="documents"]')?.click());return;}
+  if(event.data?.type==="KEEPIT_DOCUMENTS_SETTINGS"&&activeDashboardView==="documents"){const tab=event.data.tab==="documents"?"documents":"bilingualReader";openDashboardSettings(tab,event.data.singlePage===true);return;}
   if(event.data?.type==="KEEPIT_DOCUMENTS_TOAST"){
     const message=String(event.data.message||"");
     if(!message)return;
@@ -3928,13 +3929,23 @@ $("profileMenu").addEventListener("click", async event => {
   if (!action) return;
   event.preventDefault();
   if (action === "account") openDashboardSettings("account");
-  else if (action === "settings") openDashboardSettings(lastDashboardSettingsTab);
+  else if (action === "settings") openDashboardSettings(lastDashboardSettingsTab, false, false);
   else if (action === "appearance") openDashboardSettings("appearance");
   else if (action === "shortcuts") openDashboardSettings("shortcuts");
   else if (action === "backup") openDashboardSettings("backup");
   else if (action === "about") openDashboardSettings("about");
   else if (action === "login") { closeMenus(); openProfileAuth("login"); }
   else if (action === "logout") await signOutDemoProfile();
+});
+const settingsProfileCard = document.querySelector(".settings-window-profile");
+settingsProfileCard.addEventListener("click", () => {
+  if (!demoProfile) openProfileAuth("login");
+  else document.querySelector('[data-settings-tab="account"]').click();
+});
+settingsProfileCard.addEventListener("keydown", event => {
+  if (event.target === settingsProfileCard && ["Enter", " "].includes(event.key)) {
+    event.preventDefault(); settingsProfileCard.click();
+  }
 });
 $("profileMenuAccountHost").addEventListener("click", e => { if (e.target.closest("#profileMenuSignIn")) { closeMenus(); openProfileAuth("login"); } });
 $("profileOpenSettings").addEventListener("click", openDashboardSettings);
@@ -4467,9 +4478,9 @@ async function toggleDashboardTheme() {
   try { await LHN_SETTINGS.save(dashboardSettings); }
   catch (error) { dashboardSettings = previous; syncDashboardTheme(); console.warn("Could not save dashboard theme", error); }
 }
-$("dashboardSidebarThemeToggle").addEventListener("click", toggleDashboardTheme);
+LHN_PROFILE_MENU.attachHeader(document, { t, isDark:() => document.documentElement.classList.contains("dark"), toggleTheme:toggleDashboardTheme, openSettings:() => openDashboardSettings("notifications"), beforeOpen:closeMenus });
 // v3.5.557: mục "Cài đặt" ở sidebar (dưới nút đổi giao diện) mở đúng bảng cài đặt như mục cũ trong menu hồ sơ
-$("dashboardSidebarSettings")?.addEventListener("click", e => { e.preventDefault(); openDashboardSettings(lastDashboardSettingsTab); });
+$("dashboardSidebarSettings")?.addEventListener("click", e => { e.preventDefault(); openDashboardSettings(lastDashboardSettingsTab, false, false); });
 browser.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
   if (changes.lhnUsageLimitState && $("dashboardSettingsDialog")?.open) refreshUsageLimitSettings();
@@ -4556,7 +4567,7 @@ LHN_MESSAGING.onMessage.addListener((message,sender) => {
   if (message?.type === "OPEN_DASHBOARD_FAVORITES") { openFavoriteVideos(); return; }
   if (message?.type === "OPEN_DASHBOARD_SETTINGS") {
     const shortcut = message.settingsShortcut && ["account","appearance","shortcuts","backup","about"].includes(message.settingsTab) && $("profileMenu").querySelector(`[data-profile-menu-action="${message.settingsTab}"]`);
-    if (shortcut) shortcut.click(); else openDashboardSettings(DASHBOARD_SETTINGS_TAB_NAMES.has(message.settingsTab) ? message.settingsTab : "account");
+    if (shortcut) shortcut.click(); else openDashboardSettings(DASHBOARD_SETTINGS_TAB_NAMES.has(message.settingsTab) ? message.settingsTab : "account", false, message.settingsShortcut !== false && DASHBOARD_SETTINGS_TAB_NAMES.has(message.settingsTab));
     return;
   }
   if (message?.type === "OPEN_DASHBOARD_ACCOUNT") return openAccountEntry();
@@ -4608,6 +4619,6 @@ load().then(async () => {
   }, 500);
   if (new URLSearchParams(location.search).get("openFavorites") === "1") openFavoriteVideos(0, false);
   if (new URLSearchParams(location.search).get("openAccount") === "1") await openAccountEntry();
-  else if (new URLSearchParams(location.search).get("openSettings") === "1") { const params = new URLSearchParams(location.search); openDashboardSettings(params.get("openSettingsTab") || "account",params.get("singlePage")==="1"); if(params.get("openSettingsTab")==="documents"&&matchMedia("(orientation: portrait)").matches)requestAnimationFrame(()=>document.querySelector('[data-settings-tab="documents"]')?.click()); }
+  else if (new URLSearchParams(location.search).get("openSettings") === "1") { const params = new URLSearchParams(location.search); openDashboardSettings(params.get("openSettingsTab") || "account", params.get("singlePage") === "1", DASHBOARD_SETTINGS_TAB_NAMES.has(params.get("openSettingsTab"))); }
 });
 
